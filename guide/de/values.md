@@ -77,14 +77,14 @@ Die Einheiten werden geprüft: `2m*3` ist gültig, `2m*3m` wird abgelehnt.
 <!-- src: 1927e229029b -->
 Direkt nach einer Operation können Sie einen anderen Wert eingeben. Die Operation wird dann mit
 diesem Wert neu ausgeführt und ersetzt die vorherige. Rückgängig zu machen ist weiterhin nur ein
-einziger Schritt. Das funktioniert nach dem Verschieben, Drehen, Strecken, Trennen, Stutzen,
+einziger Schritt. Das funktioniert nach dem Verschieben, Drehen, Strecken, Zerschneiden, Kürzen,
 Kopieren und Verteilen, nach dem Zeichnen einer Form, nach einer Änderung an einem Profil und nach
 dem Setzen einer Hilfslinie oder einer Schnittebene. Je nach Operation geben Sie einen anderen
 Abstand, einen anderen Winkel oder nach dem Kopieren eine Anzahl von Kopien ein. Für einen Quader,
 einen Zylinder oder ein Prisma sind es eine andere Höhe oder andere Maße, für eine Streckung ein
 anderes Maß, für ein [Profil](profile.md) eine andere Stichhöhe, Abrundung oder Verschiebung, für
 eine [Hilfslinie](measure.md) ein anderer Versatz und für eine [Schnittebene](section.md) eine
-andere Tiefe. Bei [“Trennen”](slice.md) und [“Stutzen”](trim.md) geben Sie einen anderen Abstand
+andere Tiefe. Bei [“Zerschneiden”](slice.md) und [“Kürzen”](trim.md) geben Sie einen anderen Abstand
 oder eine andere Aufteilung ein, bei [“Entlang Linie kopieren”](copy-line.md), [“Im Raster
 kopieren”](copy-grid.md) und [“Verteilen”](distribute.md) einen anderen Abstand oder eine andere
 Anzahl. Das ist so lange möglich, bis Sie mit dem Werkzeug neu beginnen, etwas anderes tun, ein

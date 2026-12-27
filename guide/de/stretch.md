@@ -92,9 +92,9 @@ für die nächste Verwendung gespeichert.
 8. **“Zentriert”**: Beide Enden verschieben sich um das gleiche Maß, in entgegengesetzte Richtungen.
 
 <!-- src: da5c542216c3 -->
-Hat das Teil mehrere Instanzen, erscheint zusätzlich die Option “Umfang”. “Alle Instanzen” streckt
-das Teil selbst, sodass sich alle seine Instanzen ändern. “Nur diese” streckt nur die ausgewählten
-Instanzen, die dadurch zu einem eigenen Teil werden.
+Hat das Teil mehrere Instanzen, erscheint zusätzlich die Option “Geltungsbereich”. “Alle Instanzen”
+streckt das Teil selbst, sodass sich alle seine Instanzen ändern. “Nur diese” streckt nur die
+ausgewählten Instanzen, die dadurch zu einem eigenen Teil werden.
 
 <!-- src: 033ee144f2c9 -->
 ## Tasten
@@ -111,7 +111,7 @@ Die Kopiertaste ist auf dem Mac Option, sonst Strg. Die andere Taste ist auf dem
 | Griffe | Option gehalten | Klicken, um eine Trennebene hinzuzufügen |
 | Griffe | Cmd gehalten | Eine Trennebene anklicken, um sie zu löschen |
 | Griffe | Eine Trennebene ziehen | Die Ebene verschieben oder, bis zum Rand des Teils gezogen, löschen |
-| Griffe, Strecken | Cmd kurz drücken | Den “Umfang” auf “Nur diese” umschalten und zurück |
+| Griffe, Strecken | Cmd kurz drücken | Den “Geltungsbereich” auf “Nur diese” umschalten und zurück |
 | Strecken | Option | “Zentriert” ein- oder ausschalten |
 | Strecken | Umschalt, Doppelklick | Das letzte Maß erneut verwenden |
 | Innerer Griff | Umschalt gehalten | Den Startpunkt an einer anderen Stelle wählen |
@@ -175,9 +175,9 @@ auf.
   ![Der Mauszeiger auf dem roten Griff eines Zylinders: Der Tooltip zeigt eine Warnung](../images/de/stretch-08-warning.png)
 
 <!-- src: 433ffd2ab6ae -->
-- Teile, die ein Generator erzeugt hat ([Trennen](slice.md), [Stutzen](trim.md),
+- Teile, die ein Generator erzeugt hat ([Zerschneiden](slice.md), [Kürzen](trim.md),
   [Beplanken](paneling.md)), folgen ihrer Quelle. Wenn Sie das Modul mit den Platten oder ein
-  gestutztes Teil strecken, wird die Quelle gestreckt, und die Teile werden neu erzeugt. Eine
+  gekürztes Teil strecken, wird die Quelle gestreckt, und die Teile werden neu erzeugt. Eine
   Trennebene, die nicht durch diese Teile verläuft, verschiebt sie nur. Strecken Sie dagegen eine
   einzelne Platte oder ein einzelnes Stück ohne die anderen Teile derselben Quelle, wird dieses Teil
   zuerst von seinem Generator abgetrennt und dann wie jedes andere Teil gestreckt. Das Gleiche

@@ -122,10 +122,10 @@ ein.
   steht die Ebene erst mit dem ersten Punkt neben der Achse fest.
 - Das Profil muss auf einer Seite der Achse bleiben. Es darf die Achse berühren, aber nicht kreuzen.
 - “Das halbe Profil kreuzt die Achse: Es kann nicht gedreht werden”.
-- “Zum Schließen des Umrisses sind mindestens drei Punkte nötig”.
-- “Der Umriss kreuzt sich: Er kann nicht geschlossen werden”: Zwei Seiten schneiden sich.
-- “Der Umriss läuft an einer Ecke ohne Winkel in sich zurück (ein zum Nachbarn tangentialer Bogen):
-  Er kann nicht geschlossen werden”.
+- “Zum Schließen der Kontur sind mindestens drei Punkte nötig”.
+- “Die Kontur kreuzt sich: Sie kann nicht geschlossen werden”: Zwei Seiten schneiden sich.
+- “Die Kontur läuft an einer Ecke ohne Winkel in sich zurück (ein zum Nachbarn tangentialer Bogen):
+  Sie kann nicht geschlossen werden”.
 
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch

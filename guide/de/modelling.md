@@ -152,12 +152,12 @@ Der Ausschnitt wurde nur in einer Seite gezeichnet, ist aber in beiden vorhanden
 desselben Teils sind. Was sich wiederholt, muss deshalb nur einmal gezeichnet werden.
 
 <!-- src: f444d4a18860 -->
-Soll nur eine einzelne Instanz geändert werden, lässt sich das bei geöffnetem Teil über den “Umfang”
-in der Karte unter dem Menüband einstellen. Bei jedem Öffnen ist zunächst “Alle Instanzen” gewählt.
-Mit “Nur diese” wird die Instanz zu einem eigenen Teil.
+Soll nur eine einzelne Instanz geändert werden, lässt sich das bei geöffnetem Teil über den
+“Geltungsbereich” in der Karte unter dem Menüband einstellen. Bei jedem Öffnen ist zunächst “Alle
+Instanzen” gewählt. Mit “Nur diese” wird die Instanz zu einem eigenen Teil.
 
 <!-- src: 420dbf0cb7bf -->
-![“Umfang” mit der Einstellung “Nur diese”, um nur diese Instanz zu ändern](../images/de/shelf-07-scope.png)
+![“Geltungsbereich” mit der Einstellung “Nur diese”, um nur diese Instanz zu ändern](../images/de/shelf-07-scope.png)
 
 <!-- src: e56cfcf31945 -->
 Mit “Eindeutig machen” (Registerkarte “Zusammenstellen”, Gruppe “Komponenten”) lässt sich die

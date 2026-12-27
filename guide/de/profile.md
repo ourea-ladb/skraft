@@ -72,7 +72,7 @@ sich in einem einzigen Schritt rückgängig machen.
 - **Eine Seite bei gedrückter Umschalttaste** versetzt die ganze Kontur. Alle Seiten rücken um
   denselben Abstand nach außen oder innen, wie bei einer Parallellinie rund um das Teil. Sobald der
   Mauszeiger dann auf der Seite steht, wird die ganze Kontur hervorgehoben, und am Mauszeiger
-  erscheint “Umriss versetzen”. Die Abrundungen passen sich an: Wird die Kontur größer, wächst der
+  erscheint “Kontur versetzen”. Die Abrundungen passen sich an: Wird die Kontur größer, wächst der
   Radius nach außen gerundeter Ecken, während der Radius nach innen gerundeter Ecken schrumpft, bis
   die Ecke scharf ist. Scharfe Ecken bleiben scharf. Sie können die Umschalttaste auch während des
   Verschiebens drücken oder loslassen, um zwischen der ganzen Kontur und der einzelnen Seite zu
@@ -210,7 +210,7 @@ Die Kopiertaste ist auf dem Mac Option, sonst Strg.
 - Die Dicke wird nicht hier eingestellt, sondern mit [Strecken](stretch.md). Wird das Teil auf der
   Seite gestreckt, auf der das Profil gezeichnet wurde, verschiebt sich das Profil mit der Fläche.
   Wird es auf der anderen Seite gestreckt, bleibt das Profil, wo es ist.
-- “Der Umriss würde sich kreuzen oder hätte keine Fläche mehr: nicht angewendet”: Diese Meldung
+- “Die Kontur würde sich kreuzen oder hätte keine Fläche mehr: nicht angewendet”: Diese Meldung
   erscheint auch, wenn eine Ecke auf einer anderen, nicht benachbarten Ecke abgesetzt wird.
 - “Mindestens drei Ecken oder eine gewölbte Seite sind nötig: nicht angewendet”: Das geschieht zum
   Beispiel, wenn eine Ecke eines Dreiecks entfernt oder verschmolzen wird.

@@ -59,9 +59,10 @@ für die nächste Verwendung gespeichert.
 ![Die Optionen von “Vereinigen”, nummeriert wie unten](../images/de/union-04-options.png)
 
 <!-- src: 147662d4ccc3 -->
-1. **“Umfang”: “Alle Instanzen”**: Das Teil A selbst wird geändert und damit alle seine Instanzen.
-2. **“Umfang”: “Nur diese”**: Nur die angeklickte Instanz wird geändert. Sie wird zu einem eigenen
-   Teil.
+1. **“Geltungsbereich”: “Alle Instanzen”**: Das Teil A selbst wird geändert und damit alle seine
+   Instanzen.
+2. **“Geltungsbereich”: “Nur diese”**: Nur die angeklickte Instanz wird geändert. Sie wird zu einem
+   eigenen Teil.
 3. **“A behalten”**: Das Teil A bleibt unverändert, das Ergebnis wird als neues Teil angelegt.
 4. **“B behalten”**: Die Teile B bleiben nach der Operation erhalten.
 5. **“Unbenutzte löschen”**: Teile B, die nach der Operation keine Instanz mehr haben, werden
@@ -75,7 +76,7 @@ für die nächste Verwendung gespeichert.
 |---|---|---|
 | Teile B | Umschalt + Klick | Ein Teil hinzufügen oder entfernen |
 | Teile B | Eingabe | Die mit der Umschalttaste gewählten Teile bestätigen |
-| Alle | Tab | Zum anderen “Umfang” wechseln |
+| Alle | Tab | Zum anderen “Geltungsbereich” wechseln |
 | Alle | Esc | Einen Schritt zurückgehen |
 
 <!-- src: af1b7967e28a -->

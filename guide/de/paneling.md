@@ -88,8 +88,8 @@ Auch viel später können Sie noch zum ursprünglichen Volumen zurückkehren. Da
 <!-- src: 52d8973fb3b5 -->
 Das Volumen erscheint wieder an seinem Platz, und zwar im aktuellen Zustand der Quelle. Die Platten
 verschwinden mit allen Bearbeitungen, die ihnen hinzugefügt wurden, und mit allem, was danach aus
-ihnen entstanden ist, zum Beispiel einer getrennten Seite. Abgetrennte Platten bleiben erhalten, und
-eine Meldung weist darauf hin. Rückgängig stellt alles wieder her.
+ihnen entstanden ist, zum Beispiel einer zerschnittenen Seite. Abgetrennte Platten bleiben erhalten,
+und eine Meldung weist darauf hin. Rückgängig stellt alles wieder her.
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben
@@ -124,8 +124,9 @@ für die nächste Verwendung gespeichert.
 5. **“Verbindung”: “Gehrung”**: An jeder Kante werden beide Platten auf der Winkelhalbierenden
    geschnitten. Ein Wechsel der Verbindung setzt die Kanten zurück, die einzeln per Klick
    umgeschaltet wurden.
-6. **“Umfang”: “Nur diese”**: Nur die beplankte Instanz ändert sich. Die anderen bleiben Volumen.
-7. **“Umfang”: “Alle Instanzen”**: Alle Instanzen des Teils werden beplankt.
+6. **“Geltungsbereich”: “Nur diese”**: Nur die beplankte Instanz ändert sich. Die anderen bleiben
+   Volumen.
+7. **“Geltungsbereich”: “Alle Instanzen”**: Alle Instanzen des Teils werden beplankt.
 8. **“Teile wiederverwenden”**: Platten gleicher Form sind Instanzen eines einzigen Teils.
 9. **“Spiegelbildliche Anordnung”**: Ergänzt die vorige Option. Auch spiegelbildliche Platten, zum
    Beispiel die gegenüberliegenden Seiten eines Korpus, sind dann ein einziges Teil, das gespiegelt
@@ -147,7 +148,7 @@ Die Kopiertaste ist auf dem Mac Option, sonst Strg. Die andere Taste ist auf dem
 | Flächen | Kopiertaste | Alle Flächen gleicher Form auswählen; sie leuchten auf, wenn der Mauszeiger auf einer davon steht |
 | Flächen | Klick auf eine Kante | Die Verbindung an der Kante zwischen stumpfem Stoß und Gehrung umschalten |
 | Flächen | Umschalt auf einem Punkt | Alle Kanten zwischen dieser Fläche und den ausgewählten Flächen mit einem Klick umschalten |
-| Flächen | Andere Taste | Den “Umfang” umschalten |
+| Flächen | Andere Taste | Den “Geltungsbereich” umschalten |
 | Flächen | Tab | Zur anderen “Richtung” wechseln |
 | Flächen | Eingabe | Die Platten erzeugen |
 | Flächen | Esc | Die Flächen abwählen und zur Auswahl des Teils zurückkehren |
@@ -223,8 +224,8 @@ Die Kopiertaste ist auf dem Mac Option, sonst Strg. Die andere Taste ist auf dem
 ## Siehe auch
 
 <!-- src: abcace32e8cc -->
-- [Trennen](slice.md): ein Teil in Stücke schneiden, die alle mit ihrer Quelle verknüpft bleiben.
-- [Stutzen](trim.md): ein Teil schneiden und nur eine Seite behalten.
+- [Zerschneiden](slice.md): ein Teil in Stücke schneiden, die alle mit ihrer Quelle verknüpft bleiben.
+- [Kürzen](trim.md): ein Teil schneiden und nur eine Seite behalten.
 - [Strecken](stretch.md): das Modul mit seiner ganzen Quelle verlängern oder nur eine einzelne
   Platte, die dabei abgetrennt wird.
 - [Das Modellierprinzip](modelling.md): Teile und ihre Körper.

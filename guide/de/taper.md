@@ -47,7 +47,7 @@ Tastenkürzel ist standardmäßig nicht belegt.
    ![Der Block mit verjüngten Seiten, am Fuß um 3 mm eingezogen](../images/de/taper-03-tapered.png)
 
 <!-- src: 8c95a4103301 -->
-Alle ausgewählten Flächen müssen zum selben Körper gehören. Während der Auswahl sind der Umriss der
+Alle ausgewählten Flächen müssen zum selben Körper gehören. Während der Auswahl sind die Kontur der
 festen Fläche, ihr Punkt und der Pfeil, der von ihr ausgeht, magentafarben. Die Punkte der
 ausgewählten Flächen sind blau, die übrigen grau. Ein Klick auf den magentafarbenen Punkt hebt die
 Auswahl der festen Fläche und der zu neigenden Flächen auf, sodass Sie eine andere feste Fläche
@@ -146,10 +146,10 @@ für die nächste Verwendung gespeichert.
 4. **“max. 35°”**, zum Beispiel: Die stärkste mögliche Neigung. Ein Klick übernimmt sie.
 
 <!-- src: 9c814576de4b -->
-Hat das Teil mehrere Instanzen, legt der **“Umfang”** fest, welche sich ändern. “Alle Instanzen”
-(Standard) verjüngt das Teil selbst. “Nur diese” ändert nur die angeklickte Instanz, die dadurch zu
-einem eigenen Teil wird. In einem geöffneten Teil gilt der “Umfang”, der in der linken Karte für
-dieses Teil eingestellt ist.
+Hat das Teil mehrere Instanzen, legt der **“Geltungsbereich”** fest, welche sich ändern. “Alle
+Instanzen” (Standard) verjüngt das Teil selbst. “Nur diese” ändert nur die angeklickte Instanz, die
+dadurch zu einem eigenen Teil wird. In einem geöffneten Teil gilt der “Geltungsbereich”, der in der
+linken Karte für dieses Teil eingestellt ist.
 
 <!-- src: 033ee144f2c9 -->
 ## Tasten
@@ -169,7 +169,7 @@ Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 | Flächen auswählen | Den blauen Punkt ziehen oder anklicken und bewegen | Die Neigung mit der Maus ändern |
 | Blauen Punkt ziehen | Esc | Die vorherige Neigung wiederherstellen |
 | Flächen auswählen | Tab | Zwischen Winkel und Einzug wechseln |
-| Flächen auswählen | Cmd kurz drücken | Den “Umfang” auf “Nur diese” umschalten und zurück |
+| Flächen auswählen | Cmd kurz drücken | Den “Geltungsbereich” auf “Nur diese” umschalten und zurück |
 | Flächen auswählen | Eingabe | Die Verjüngung anwenden |
 | Flächen auswählen | Esc | Die Auswahl der zu neigenden Flächen aufheben, danach die der festen Fläche |
 
