@@ -1,11 +1,11 @@
 <!-- src: 19f034c3adf9 -->
 # Ein Profil bearbeiten
 
-<!-- src: 7b6f733f587b -->
+<!-- src: a81d6db53ba6 -->
 Ein Teil, das mit [Prisma](prism.md), [Quader](cuboid.md), [Zylinder](cylinder.md) oder
-[Drehkörper](turn.md) erstellt wurde, behält seine Kontur, das sogenannte Profil. Es lässt sich
-später mit dem Werkzeug “Profil” bearbeiten: Sie können eine Ecke oder eine Seite verschieben, die
-ganze Kontur versetzen, eine Ecke abrunden oder eine Seite wölben. Das Teil passt sich an.
+[Drehkörper](turn.md) erstellt wurde, beruht auf einem Profil. Dieses Profil lässt sich später mit
+dem Werkzeug “Profil” bearbeiten: Sie können eine Ecke oder eine Seite verschieben, das ganze Profil
+versetzen, eine Ecke abrunden oder eine Seite wölben. Das Teil passt sich an.
 
 <!-- src: abdf7012e590 -->
 Das Teil mit einem Doppelklick öffnen und anschließend auf seinen Volumenkörper doppelklicken.
