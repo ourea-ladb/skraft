@@ -164,7 +164,7 @@ perdrait sa forme. Le réglage est enregistré avec le document.
 
 **La grille** est posée sur le sol de ce qu'on modifie, autour de l'endroit regardé, et
 s'efface vers ses bords. Ses divisions suivent les unités du document : de dix en dix en
-métrique (1, 10, 100 mm…) ; en pouces et en pieds, par quarts de pouce jusqu'au pouce (1/16",
+métrique (1, 10, 100 mm…) ; en pouces et en pieds, de quatre en quatre jusqu'au pouce (1/16",
 1/4", 1"), puis le pied, et de dix en dix au-delà (1', 10'…). En zoomant, une division plus fine
 apparaît en fondu quand ses carreaux deviennent assez grands, et la plus grosse s'estompe en
 reculant.

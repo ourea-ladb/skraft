@@ -205,7 +205,7 @@ To change how they look, open the “Preferences” and set “Tangent edges”,
 stay softened on anything transparent, such as the bodies of an open part or the model in “X-Ray”.
 Otherwise, you could no longer see the shape of a round. The setting is saved with the document.
 
-<!-- src: 982d0184bf23 -->
+<!-- src: 7b7f67863420 -->
 **The grid** lies on the ground of whatever you are editing, around the area you are looking at, and
 fades out toward its edges. Its divisions follow the units of the document. In metric units, each
 division is ten times the previous one (1, 10, 100 mm…). In inches and feet, the divisions go up by

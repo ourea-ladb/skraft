@@ -217,7 +217,7 @@ Auch bei “Ausgeblendet” bleiben sie überall dort abgeschwächt sichtbar, wo
 ist, also an den Körpern eines geöffneten Teils und in der “Röntgenansicht”. Sonst wäre die Form
 einer Abrundung nicht mehr zu erkennen. Die Einstellung wird mit dem Dokument gespeichert.
 
-<!-- src: 982d0184bf23 -->
+<!-- src: 7b7f67863420 -->
 **Das Raster** liegt auf dem Boden des Elements, das Sie gerade bearbeiten. Es umgibt die
 betrachtete Stelle und verblasst zu den Rändern hin. Seine Teilung richtet sich nach den Einheiten
 des Dokuments. Im metrischen System ist jede Teilung zehnmal so groß wie die vorherige (1, 10, 100
