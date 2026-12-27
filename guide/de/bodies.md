@@ -95,8 +95,8 @@ sind ihre Kanten gestrichelt. Im “Navigator” ist ihr Zeichen mit einem Vorh�
 Farbe und Symbol ist zu erkennen, wem sie folgen:
 
 <!-- src: 5adb5acb4b9b -->
-- **Violett (erzeugter Körper)**: Er wurde mit [Beplanken](paneling.md), [Trennen](slice.md) oder
-  [Stutzen](trim.md) aus einem Quellteil erzeugt. Wird seine Zeile aufgeklappt, erscheint diese
+- **Violett (erzeugter Körper)**: Er wurde mit [Beplanken](paneling.md), [Zerschneiden](slice.md) oder
+  [Kürzen](trim.md) aus einem Quellteil erzeugt. Wird seine Zeile aufgeklappt, erscheint diese
   Quelle auf violettem Grund. Eine Änderung der Quelle wirkt sich auf alle Teile aus, die daraus
   erzeugt wurden. Der Körper hat das Symbol des Werkzeugs, in dem nur ein einziges Stück gefüllt
   ist. Steht der Mauszeiger auf der Zeile, wird angezeigt, wie viele Teile aus der Quelle stammen.

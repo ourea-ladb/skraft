@@ -66,14 +66,15 @@ für die nächste Verwendung gespeichert.
 <!-- src: 8f614a3f7515 -->
 1. **“Radius”**: Der Radius der Abrundungen. Jede Abrundung ist ein Kreisbogen, der tangential in
    beide Flächen übergeht, wie bei einem Abrundfräser. `×` setzt den Radius auf 2 mm zurück.
-2. **“Umfang”: “Alle Instanzen”**: Das Teil selbst wird abgerundet, sodass sich alle seine Instanzen
-   ändern. Während Sie die Kanten auswählen, sind die anderen Instanzen farbig hervorgehoben.
-3. **“Umfang”: “Nur diese”**: Nur die angeklickte Instanz ändert sich. Sie wird zu einem eigenen
-   Teil.
+2. **“Geltungsbereich”: “Alle Instanzen”**: Das Teil selbst wird abgerundet, sodass sich alle seine
+   Instanzen ändern. Während Sie die Kanten auswählen, sind die anderen Instanzen farbig
+   hervorgehoben.
+3. **“Geltungsbereich”: “Nur diese”**: Nur die angeklickte Instanz ändert sich. Sie wird zu einem
+   eigenen Teil.
 
 <!-- src: cd8a6e484f82 -->
-Hat ein Teil nur eine Instanz, wird der “Umfang” nicht angezeigt. In einem geöffneten Teil gilt der
-Umfang, der in der linken Karte für dieses Teil eingestellt ist.
+Hat ein Teil nur eine Instanz, wird der “Geltungsbereich” nicht angezeigt. In einem geöffneten Teil
+gilt der Geltungsbereich, der in der linken Karte für dieses Teil eingestellt ist.
 
 <!-- src: 033ee144f2c9 -->
 ## Tasten
@@ -86,7 +87,7 @@ Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 |---|---|---|
 | Kanten auswählen | Klick | Eine Kante hinzufügen oder eine bereits ausgewählte Kante entfernen |
 | Kanten auswählen | Doppelklick | Die Kante und alle Kanten auswählen, die sie ohne Knick fortsetzen |
-| Kanten auswählen | Cmd kurz drücken | Den “Umfang” auf “Nur diese” umschalten und zurück |
+| Kanten auswählen | Cmd kurz drücken | Den “Geltungsbereich” auf “Nur diese” umschalten und zurück |
 | Kanten auswählen | Eingabe | Die Abrundung anwenden |
 | Kanten auswählen | Esc | Die Auswahl aller Kanten aufheben |
 

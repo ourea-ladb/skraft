@@ -45,7 +45,7 @@ Alle Seiten des Handbuchs beziehen sich auf die Bereiche dieses Fensters. Im Bil
     [KI-Assistenten](ai-assistant.md) einschalten lässt (siehe [Die
     Fernsteuerung](advanced.md#fernsteuerung)).
 11. **Die “Einstellungen”.** Hier wird die Anwendung eingestellt, auf den Registerkarten
-    “Allgemein”, “Modell”, “Navigation”, “Oberfläche”, “Rendern” und “Tastenkürzel”.
+    “Allgemein”, “Modell”, “Navigation”, “Benutzeroberfläche”, “Rendern” und “Tastenkürzel”.
 
 <!-- src: 9023fd36bcdc -->
 In der Mitte zeigt die **Ansicht** das Modell in 3D mit seinen drei Achsen: Rot, Grün und Blau (die

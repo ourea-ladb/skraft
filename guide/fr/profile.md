@@ -1,8 +1,8 @@
 # Modifier un profil
 
 Une pièce faite avec le [Prisme](prism.md), le [Cuboïde](cuboid.md), le [Cylindre](cylinder.md)
-ou le [Tournage](turn.md) garde son contour : son profil. On le modifie après coup avec l'outil
-« Profil » : déplacer un coin ou un côté, décaler tout le contour, arrondir un coin, cintrer
+ou le [Tournage](turn.md) est construite à partir d'un profil. L'outil « Profil » permet de le
+modifier après coup : déplacer un coin ou un côté, le décaler en entier, arrondir un coin, cintrer
 un côté. La pièce suit.
 
 Où : ouvrir la pièce d'un double-clic, puis son solide d'un autre double-clic. Ou cliquer

@@ -1,10 +1,10 @@
 <!-- src: 19f034c3adf9 -->
 # Editing a profile
 
-<!-- src: 7b6f733f587b -->
+<!-- src: a81d6db53ba6 -->
 A part made with [Prism](prism.md), [Cuboid](cuboid.md), [Cylinder](cylinder.md) or
-[Lathe](turn.md) keeps its outline, called its profile. You can edit it later with the “Profile”
-tool: move a corner or a side, offset the whole outline, round a corner or bend a side. The part is
+[Lathe](turn.md) is built from a profile. You can edit this profile later with the “Profile” tool:
+move a corner or a side, offset the whole profile, round a corner or bend a side. The part is
 updated to match.
 
 <!-- src: abdf7012e590 -->

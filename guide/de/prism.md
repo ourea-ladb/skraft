@@ -184,10 +184,10 @@ Achsen an den gesetzten Punkten aus.
 - Die ersten Punkte bestimmen die Ebene der Kontur. Das kann die Ebene der Fläche unter dem
   Mauszeiger sein, der Boden oder die senkrechte Ebene durch die ersten beiden Punkte. Ab drei
   Punkten steht die Ebene fest. Mit einer Pfeiltaste legen Sie sie schon beim ersten Punkt fest.
-- “Zum Schließen des Umrisses sind mindestens drei Punkte nötig”.
-- “Der Umriss kreuzt sich: Er kann nicht geschlossen werden”: Zwei Seiten schneiden sich.
-- “Der Umriss läuft an einer Ecke ohne Winkel in sich zurück (ein zum Nachbarn tangentialer Bogen):
-  Er kann nicht geschlossen werden”.
+- “Zum Schließen der Kontur sind mindestens drei Punkte nötig”.
+- “Die Kontur kreuzt sich: Sie kann nicht geschlossen werden”: Zwei Seiten schneiden sich.
+- “Die Kontur läuft an einer Ecke ohne Winkel in sich zurück (ein zum Nachbarn tangentialer Bogen):
+  Sie kann nicht geschlossen werden”.
 - “Radius zu klein für diese Seite: mindestens 20”: Ein Radius, der mit `r` für eine Raute
   eingegeben wird, muss mindestens halb so groß sein wie die Seitenlänge.
 - Die runden Griffe und die Rauten erscheinen nur an Seiten, die auf dem Bildschirm lang genug sind.
@@ -198,7 +198,7 @@ Achsen an den gesetzten Punkten aus.
 - “Leeres Prisma: Höhe ist null”: Die Dicke ist null.
 - “Der Versatz lässt nichts von der Form übrig”: Der “Versatz” ist negativ und größer als die halbe
   Breite der Kontur.
-- “Durch den Versatz würde sich der Umriss kreuzen”: Der “Versatz” würde eine Kerbe schließen oder
+- “Durch den Versatz würde sich die Kontur kreuzen”: Der “Versatz” würde eine Kerbe schließen oder
   eine Engstelle abschnüren. Eine Kontur kann nicht in zwei Stücke zerfallen.
 
 <!-- src: 77c43a270dc4 -->

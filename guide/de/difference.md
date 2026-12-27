@@ -65,10 +65,10 @@ für die nächste Verwendung gespeichert.
 ![Die Optionen von “Abziehen”, nummeriert wie unten](../images/de/difference-05-options.png)
 
 <!-- src: 386a0aada3c5 -->
-1. **“Umfang”: “Alle Instanzen”**: Das Teil A selbst wird geändert. Damit werden alle seine
+1. **“Geltungsbereich”: “Alle Instanzen”**: Das Teil A selbst wird geändert. Damit werden alle seine
    Instanzen durchbohrt.
-2. **“Umfang”: “Nur diese”**: Nur die angeklickte Instanz wird geändert. Sie wird zu einem eigenen
-   Teil.
+2. **“Geltungsbereich”: “Nur diese”**: Nur die angeklickte Instanz wird geändert. Sie wird zu einem
+   eigenen Teil.
 3. **“A behalten”**: Das Teil A bleibt unverändert, das Ergebnis wird als neues Teil angelegt.
 4. **“B behalten”**: Die Teile B bleiben nach der Operation im Modell erhalten. A wird trotzdem
    genauso ausgeschnitten.
@@ -83,7 +83,7 @@ für die nächste Verwendung gespeichert.
 |---|---|---|
 | Teil A, Teile B | Umschalt + Klick | Ein Teil hinzufügen oder entfernen |
 | Teil A, Teile B | Eingabe | Die mit der Umschalttaste gewählten Teile bestätigen |
-| Alle | Tab | Zum anderen “Umfang” wechseln |
+| Alle | Tab | Zum anderen “Geltungsbereich” wechseln |
 | Alle | Esc | Einen Schritt zurückgehen |
 
 <!-- src: af1b7967e28a -->

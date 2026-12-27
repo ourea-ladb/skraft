@@ -67,16 +67,16 @@ für die nächste Verwendung gespeichert.
    Ebene des geöffneten Kontexts.
 2. **“Auswahl”: “Teile”**: Ein Klick färbt das Teil unter dem Mauszeiger ein, egal wie tief es
    verschachtelt ist.
-3. **“Umfang”: “Alle Instanzen”**: Das Material wird dem Teil selbst zugewiesen und damit allen
-   seinen Instanzen. Bewegen Sie den Mauszeiger auf ein Teil, von dem es Kopien gibt, wird die
+3. **“Geltungsbereich”: “Alle Instanzen”**: Das Material wird dem Teil selbst zugewiesen und damit
+   allen seinen Instanzen. Bewegen Sie den Mauszeiger auf ein Teil, von dem es Kopien gibt, wird die
    Anzahl der Instanzen angezeigt.
-4. **“Umfang”: “Nur diese”**: Nur die eingefärbten Instanzen ändern sich. Sie werden zu einem
-   eigenen Teil.
+4. **“Geltungsbereich”: “Nur diese”**: Nur die eingefärbten Instanzen ändern sich. Sie werden zu
+   einem eigenen Teil.
 
 <!-- src: 54916a7de2e7 -->
 Bei einer “Oberflächenbehandlung” gibt es zusätzlich die Option “Einfärben” mit der Wahl zwischen
-“Das Teil” und “Die Fläche”. Beim Einfärben von Flächen entfällt die Option “Umfang”, weil eine
-Fläche immer bei allen Instanzen ihres Teils eingefärbt wird.
+“Das Teil” und “Die Fläche”. Beim Einfärben von Flächen entfällt die Option “Geltungsbereich”, weil
+eine Fläche immer bei allen Instanzen ihres Teils eingefärbt wird.
 
 <!-- src: 033ee144f2c9 -->
 ## Tasten
@@ -89,7 +89,7 @@ Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 |---|---|---|
 | Einfärben | Cmd gehalten | Material aufnehmen: Ein Klick übernimmt das Material unter dem Mauszeiger. Nach dem Loslassen der Taste ist wieder “Einfärben” aktiv |
 | Einfärben | Ziehen | Rechteck aufziehen: Nach rechts werden alle Teile eingefärbt, die vollständig darin liegen, nach links alle, die es berührt |
-| Einfärben | Tab | Bei der Option “Einfärben” zur anderen Wahl wechseln oder, wenn es diese Option nicht gibt, bei “Umfang” |
+| Einfärben | Tab | Bei der Option “Einfärben” zur anderen Wahl wechseln oder, wenn es diese Option nicht gibt, bei “Geltungsbereich” |
 
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen

@@ -41,9 +41,9 @@ sofort auf.
 <!-- src: 1ba1cedc17e3 -->
 ## Maus einstellen
 
-<!-- src: d92e8a01e0c1 -->
-In den “Einstellungen” auf der Registerkarte “Navigation” legt die Einstellung “Wie” fest, welchem
-Programm die Mausbedienung entspricht: SketchUp, Fusion 360, SolidWorks, Onshape, Rhino oder
+<!-- src: 7d4ef3b22d88 -->
+In den “Einstellungen” auf der Registerkarte “Navigation” legt die Einstellung “Basierend auf” fest,
+welchem Programm die Mausbedienung entspricht: SketchUp, Fusion 360, SolidWorks, Onshape, Rhino oder
 Blender. Im Stil von Onshape rotiert die rechte Taste frei; bei gedrückter Taste Alt (⌥) bleibt die
 Senkrechte erhalten.
 
@@ -199,7 +199,7 @@ Folgende Befehle befinden sich in der Ansichtsleiste unter ▾ und in der
 - “Raster” zeigt ein Raster auf dem Boden an.
 - “Achsen” blendet die Achsen ein oder aus.
 - “Hilfslinien” blendet die Hilfslinien ein oder aus.
-- “Silhouetten” zeichnet den sichtbaren Umriss gekrümmter Flächen, zum Beispiel der Mantelfläche
+- “Silhouetten” zeichnet die sichtbare Kontur gekrümmter Flächen, zum Beispiel der Mantelfläche
   eines Zylinders.
 
 <!-- src: 5f4c60a784f6 -->

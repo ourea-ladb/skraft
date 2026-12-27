@@ -115,8 +115,8 @@ OpenCutList does. The guide's German follows [Writing German](../german.md).
 | Arrondir, arrondi, congé | Round, fillet | Abrunden, Abrundung (f.) | — |
 | Chanfreiner, chanfrein | Chamfer | Anfasen, Fase (f.) | O (Fase) |
 | Effiler, effilement | Taper | Verjüngen, Verjüngung (f.) | — |
-| Trancher | Slice | Trennen | O |
-| Rogner | Trim | Stutzen | — |
+| Trancher | Slice | Zerschneiden | — |
+| Rogner | Trim | Kürzen | — |
 | Panneauter, panneautage | Panel, paneling | Beplanken, Beplankung (f.) | O |
 | Unir | Unite | Vereinigen | — |
 | Soustraire | Subtract | Abziehen | — |

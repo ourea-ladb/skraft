@@ -29,7 +29,7 @@ tournant ; une vue standard la redresse d'un coup.
 
 ## Régler la souris
 
-Dans les « Préférences », onglet « Navigation », le réglage « Comme » reprend les habitudes de
+Dans les « Préférences », onglet « Navigation », le réglage « Basé sur » reprend les habitudes de
 SketchUp, Fusion 360, SolidWorks, Onshape, Rhino ou Blender. Celui d'Onshape tourne librement
 au bouton droit, et garde la verticale avec Alt (⌥).
 

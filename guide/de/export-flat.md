@@ -84,7 +84,7 @@ haben getrennte Einstellungen und Voreinstellungen.
 <!-- src: 7f4b147e35d2 -->
 | Linienart | Was sie ist | Voreingestellter Layer |
 |---|---|---|
-| “Kontur” | Der äußere Umriss des Teils | `KONTUR` |
+| “Kontur” | Die Außenkontur des Teils | `KONTUR` |
 | “Ausschnitt” | Alles, was durch das Teil hindurchgeht, außer Bohrungen | `AUSSCHNITT` |
 | “Durchgangsloch” | Eine Bohrung, die ganz durch das Teil geht | `BOHRUNG_15.0_DURCH` |
 | “Sackloch” | Eine Bohrung, die im Teil endet | `BOHRUNG_15.0_11.0` |
