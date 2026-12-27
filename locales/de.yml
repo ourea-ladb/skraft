@@ -262,7 +262,7 @@ command_about:
     reorient: "Die Achsen eines Teils ändern, ohne es zu bewegen: seine Länge, Breite und Dicke in der Stückliste."
     export_dxf: "Ein flach gesehenes Teil als DXF schreiben, mit Kontur und Bearbeitungen, für eine CNC, ein CAM- oder CAD-Programm."
     export_svg: "Ein flach gesehenes Teil als SVG schreiben, mit Kontur und Bearbeitungen, für einen Laserschneider, eine handgeführte CNC oder ein Zeichenprogramm."
-    stretch: "Ein Teil entlang einer seiner Achsen verlängern oder kürzen, ohne zu verformen, was seine Größe behalten soll."
+    stretch: "Ein Teil entlang einer seiner Achsen verlängern oder verkürzen, ohne zu verformen, was seine Größe behalten soll."
     slice: "Teile mit parallelen Ebenen schneiden und alle Stücke behalten."
     trim: "Teile mit einer Ebene schneiden und nur eine Seite behalten."
     paneling: "Die Flächen eines Teils mit Platten einer Dicke belegen: Aus einem Volumen wird ein Korpus."
