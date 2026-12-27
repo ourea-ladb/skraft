@@ -171,7 +171,7 @@ The Preferences' *Navigation* tab (`apps/skraft/src/dialogs/nav_prefs.rs`): one 
 section, each section a semibold title and a thin line (`style::settings_section`,
 `settings_grid`, the Model tab's too); the tab scrolls down to the screen's bottom.
 
-- **Style de navigation**: « Comme » (the six presets; « Personnalisé (…) » when edited, with
+- **Style de navigation**: « Basé sur » (the six presets; « Personnalisé (…) » when edited, with
   « Rétablir … »), « Pivot de l'orbite ».
 - **Souris**: first the whole mouse's settings, « Molette » (inverser le sens, the style's) and
   its orbit inversions; then a **drawing of the mouse**, centred: the left button dotted (« Gauche : les

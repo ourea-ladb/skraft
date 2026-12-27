@@ -41,7 +41,7 @@ sofort auf.
 <!-- src: 1ba1cedc17e3 -->
 ## Maus einstellen
 
-<!-- src: d92e8a01e0c1 -->
+<!-- src: 7d4ef3b22d88 -->
 In den “Einstellungen” auf der Registerkarte “Navigation” legt die Einstellung “Wie” fest, welchem
 Programm die Mausbedienung entspricht: SketchUp, Fusion 360, SolidWorks, Onshape, Rhino oder
 Blender. Im Stil von Onshape rotiert die rechte Taste frei; bei gedrückter Taste Alt (⌥) bleibt die

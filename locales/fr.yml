@@ -1059,7 +1059,7 @@ prefs:
       trackpad: "Trackpad"
       speeds: "Vitesses"
     style:
-      label: "Comme"
+      label: "Basé sur"
       # A preset edited by the user; {name}: the program (not translated).
       custom: "Personnalisé (%{name})"
       restore: "Rétablir %{name}"
