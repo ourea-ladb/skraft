@@ -162,8 +162,8 @@ pub(super) fn activate(response: &egui::Response, st: &mut SheetState, board: &B
 
 /// The stage: the board of every sheet over `rect`, the active one edited, panned (a drag, a
 /// trackpad's two fingers) and zoomed (the wheel, about the pointer); what is framed is framed in `fit`, what the ribbon and
-/// the side panels leave free: none while it is not known yet. `reversed`: the navigation
-/// preferences'.
+/// the side panels leave free: none while it is not known yet. `nav`: the navigation
+/// preferences.
 #[allow(clippy::too_many_arguments)]
 pub fn ui(
     ui: &mut egui::Ui,
@@ -175,7 +175,7 @@ pub fn ui(
     theme: &Theme,
     ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
     title: &str,
-    reversed: Reversed,
+    nav: &crate::prefs::Navigation,
 ) -> Vec<Wanted> {
     let mut wanted = Vec::new();
     let ink = crate::kit::style::color(theme.ui.view_text);
@@ -184,7 +184,7 @@ pub fn ui(
     crate::kit::handles::publish(|| "sheet".into(), rect);
     if st.framer.is_some() {
         let room = fit.filter(|r| r.width() >= MIN_FIT_ROOM && r.height() >= MIN_FIT_ROOM).unwrap_or(rect);
-        return crate::workspaces::drawing::dialogs::view_framer::ui(ui, room, e, st, ready, reversed);
+        return crate::workspaces::drawing::dialogs::view_framer::ui(ui, room, e, st, ready, nav);
     }
     let paper_room = rect;
     let centre = paper_room.center();
@@ -204,7 +204,7 @@ pub fn ui(
     let active = st.shown(e.document().drawing()).map(|s| s.id);
     follow_active(st, &board, active);
     apply_framing(st, &board, fit.is_some(), fit_room, paper_room);
-    move_camera(ui, &response, st, centre, pinch, reversed);
+    move_camera(ui, &response, st, centre, pinch, nav.zoom_reversed());
     // A click that made another sheet active, or framed it, is not the tool's.
     let taken = activate(&response, st, &board, centre, active);
     let (clicked, double) = (response.clicked() && !taken, response.double_clicked() && !taken);

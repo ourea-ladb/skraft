@@ -125,9 +125,11 @@ and 0052). **The view's frame never moves**, what lies outside it masked, and on
 - the **wheel** zooms gently at the pointer: in parallel the scale shown runs freely (« ≈ 1:3.7 »)
   and settles on the nearest standard one a quarter of a second after it stops; in perspective the
   eye moves towards the point there;
-- the **right button slides the picture**, or two fingers on a trackpad, the point of view
-  unchanged;
-- **Shift + drag moves the point of view** across (in parallel, the same as sliding).
+- **Shift + drag moves the point of view** across (in parallel, the same as sliding);
+- **the other buttons and the trackpad follow the navigation style** ([Navigation
+  styles](navigation-styles.md#small-views)), with the preferences' speeds and directions: its
+  orbit turns the picture, its pan **slides it**, the point of view unchanged, its zoom drag zooms
+  about the point pressed. The **right button slides it** too when the style binds no drag to it.
 
 A part of the subject always stays in the frame. A bar puts it on a standard direction, the subject
 centred. **« Tout montrer »** keeps the frame and adapts the scale (the largest standard one holding
@@ -152,7 +154,7 @@ takes the crop along. Another direction or subject from the entity info drops th
 
 In the framing bar, **Perspective** puts the eye where the subject fills the frame the view has,
 at 50 mm; its slider (14 to 200 mm, on a 24 mm high film) changes the focal length, the eye moving
-so that the subject keeps its size. There, the right button moves the eye across, the wheel towards
+so that the subject keeps its size. There, Shift + drag moves the eye across, the wheel towards
 the subject, and the standard directions stay in perspective. A view others are projected from
 stays parallel.
 

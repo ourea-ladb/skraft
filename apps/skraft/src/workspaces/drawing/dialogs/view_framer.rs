@@ -11,21 +11,19 @@ use glam::{DAffine3, DMat4, DQuat, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::{Crop, Direction, Document, ElementKind, Frame, Id, Look, Operation, Perspective, Subject, View, ViewKind};
 use skraft_tools::Editor;
-use skraft_tools::camera::{Camera, Projection};
+use skraft_tools::camera::{Camera, ORBIT_SPEED, Projection};
+use skraft_tools::navigation::Button;
 
-use crate::kit::scroll::Reversed;
+use crate::kit::navigate::{GESTURE_GAP, factor_of, moves};
 use crate::kit::widgets::{Confirm, confirm_buttons};
+use crate::prefs::Navigation;
 use crate::workspaces::drawing::dialogs::view_picker::first_path;
 use crate::workspaces::drawing::sheet::{Placed, SCALES, SheetState, ViewSlot, Wanted, lens_camera, nearest_scale, scale_label};
 
 /// The picture's slot: no view has this id, so the view's own picture stays as it is.
 const SLOT: ViewSlot = (Id(u64::MAX), None);
-/// Radians per point dragged, the 3D view's.
-const ORBIT_SPEED: f64 = 0.006;
 const MAX_PICTURE: f32 = 4096.0;
-/// The wheel's points that double the size seen, and how long after it stops a parallel view's
-/// scale settles on a standard one (seconds).
-const WHEEL_DOUBLES: f64 = 400.0;
+/// How long after a zoom stops a parallel view's scale settles on a standard one (seconds).
 const SETTLE_S: f64 = 0.25;
 /// What stays of the subject in the frame, at least: this much of its size, or of the frame's.
 const KEPT: f64 = 0.25;
@@ -70,6 +68,8 @@ pub struct ViewFramer {
     start_mid: DVec2,
     /// The point of the subject the drag turns about.
     pivot: Option<DVec3>,
+    /// When two fingers last turned it.
+    last_fingers: Option<f64>,
     /// The wheel under way in parallel: when it last turned, the point of the paper under it,
     /// and the scale and state it started from (back on that scale, nothing was changed).
     zooming: Option<(f64, DVec2, f64, bool)>,
@@ -130,6 +130,7 @@ pub fn open(e: &Editor, st: &mut SheetState, id: Id) -> Result<(), String> {
         parallel: None,
         start_mid: DVec2::ZERO,
         pivot: None,
+        last_fingers: None,
         zooming: None,
         stamp: None,
     };
@@ -469,10 +470,10 @@ impl ViewFramer {
         q * k
     }
 
-    /// The wheel at `p`, at time `now`: the eye nearer the point there; in parallel a scale
+    /// Zoomed by `steps` at `p`, at time `now`: the eye nearer the point there; in parallel a scale
     /// about it, which settles on a standard one when the wheel stops.
-    fn zoom_at(&mut self, e: &Editor, stage: &Stage, p: egui::Pos2, wheel: f64, now: f64) {
-        let k = 2f64.powf(wheel / WHEEL_DOUBLES);
+    fn zoom_at(&mut self, e: &Editor, stage: &Stage, p: egui::Pos2, steps: f64, now: f64) {
+        let k = factor_of(steps);
         if let Some(l) = self.look.frame().1 {
             let target = self.point_at(e, stage, p);
             self.set_lens(Perspective { eye: target + (l.eye - target) / k, ..l });
@@ -611,43 +612,52 @@ impl ViewFramer {
     }
 }
 
-/// Steers the framed view by the pointer over `room`: a drag turns it, the right button or a
-/// trackpad's two fingers slide it, Shift moves the eye, the wheel zooms (docs/ui/drawing.md#framing-a-view).
-fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer, reversed: Reversed) {
+/// Steers the framed view by the pointer over `room`, as the 3D view by the navigation
+/// preferences ([`crate::kit::navigate::moves`]): an orbit turns it, a pan slides it, and so
+/// does the right button when the style has nothing for it; Shift with the left button moves
+/// the eye (docs/ui/drawing.md#framing-a-view).
+fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer, nav: &Navigation) {
     let response = ui.interact(room, egui::Id::unique("view_framer"), egui::Sense::click_and_drag());
     crate::kit::handles::publish(|| "view_framer".into(), room);
     let stage = Stage::of(f.crop, room);
+    let (now, hover, pressed) = ui.input(|i| (i.time, i.pointer.hover_pos(), i.pointer.press_origin()));
+    let mut m = moves(ui, &response, nav);
+    if response.dragged_by(egui::PointerButton::Secondary) && !nav.style.drags_with(Button::Right) {
+        let d = response.drag_delta();
+        m.pan += DVec2::new(d.x as f64, d.y as f64);
+    }
     if response.drag_started() {
-        f.pivot = ui.input(|i| i.pointer.press_origin()).map(|p| f.point_at(e, &stage, p));
-    }
-    let drag = response.drag_delta();
-    let delta = DVec2::new(drag.x as f64, drag.y as f64);
-    if delta != DVec2::ZERO {
-        if ui.input(|i| i.modifiers.shift) {
-            f.move_eye(delta, &stage);
-        } else if response.dragged_by(egui::PointerButton::Secondary) {
-            f.slide(delta, &stage);
-        } else {
-            f.turn(delta);
+        f.pivot = pressed.map(|p| f.point_at(e, &stage, p));
+        f.last_fingers = None;
+    } else if m.orbit != DVec2::ZERO && !response.dragged() {
+        // Two fingers: about the point under the pointer as they began.
+        if f.last_fingers.is_none_or(|t| now - t > GESTURE_GAP) {
+            f.pivot = hover.map(|p| f.point_at(e, &stage, p));
         }
+        f.last_fingers = Some(now);
     }
-    let scroll = crate::kit::scroll::stage_scroll(ui.ctx(), reversed);
+    if m.orbit != DVec2::ZERO {
+        f.turn(m.orbit);
+    }
+    if m.pan != DVec2::ZERO {
+        f.slide(m.pan, &stage);
+    }
+    if m.shift_drag != DVec2::ZERO {
+        f.move_eye(m.shift_drag, &stage);
+    }
+    if m.zoom != 0.0
+        && let Some(p) = m.zoom_from.or(hover)
+    {
+        f.zoom_at(e, &stage, p, m.zoom, now);
+    }
     if response.hovered() {
-        if scroll.fingers != egui::Vec2::ZERO {
-            f.slide(DVec2::new(scroll.fingers.x as f64, scroll.fingers.y as f64), &stage);
-        }
-        let pinch = crate::kit::scroll::zoom(ui.ctx(), reversed) as f64;
-        let at = ui.input(|i| i.pointer.hover_pos());
-        let wheel = scroll.wheel as f64 + pinch.ln() * WHEEL_DOUBLES / std::f64::consts::LN_2;
-        if wheel != 0.0
-            && let Some(p) = at
-        {
-            f.zoom_at(e, &stage, p, wheel, ui.input(|i| i.time));
-        }
         let grabbing = response.dragged();
         ui.ctx().set_cursor_icon(if grabbing { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
     }
-    f.settle(ui.input(|i| i.time), false);
+    // A zoom drag held still is not over.
+    if m.zoom_from.is_none() {
+        f.settle(now, false);
+    }
     if f.zooming.is_some() {
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
     }
@@ -811,13 +821,13 @@ pub fn ui(
     e: &mut Editor,
     st: &mut SheetState,
     ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
-    reversed: Reversed,
+    nav: &Navigation,
 ) -> Vec<Wanted> {
     let Some(mut f) = st.framer.take() else { return Vec::new() };
     if base_of(e, f.view) != Some(f.view) {
         return Vec::new();
     }
-    steer(ui, room, e, &mut f, reversed);
+    steer(ui, room, e, &mut f, nav);
     let stage = Stage::of(f.crop, room);
     let camera = f.camera(&stage);
 
@@ -872,6 +882,7 @@ mod tests {
             parallel: None,
             start_mid: DVec2::ZERO,
             pivot: None,
+            last_fingers: None,
             zooming: None,
             stamp: None,
         };
@@ -1003,7 +1014,7 @@ mod tests {
         let q = stage.to_paper(p);
         let from_window = q - f.crop.lo;
         let model = q / f.scale;
-        f.zoom_at(&e, &stage, p, 40.0, 1.0);
+        f.zoom_at(&e, &stage, p, 0.5, 1.0);
         assert!(f.scale > 0.2 && f.scale < 0.22, "a notch is a small step: {}", f.scale);
         assert!((model * f.scale - f.crop.lo - from_window).length() < 1e-9, "the same place in the frame");
         f.settle(1.1, false);
@@ -1019,7 +1030,7 @@ mod tests {
         let mut f = cube_framer(Look::Standard(Direction::Front));
         let e = Editor::new(Document::new(), Box::new(NoKernel));
         let stage = Stage::of(f.crop, room());
-        f.zoom_at(&e, &stage, egui::pos2(620.0, 330.0), 40.0, 1.0);
+        f.zoom_at(&e, &stage, egui::pos2(620.0, 330.0), 0.5, 1.0);
         f.slide(DVec2::new(30.0, 10.0), &stage);
         f.settle(1.3, false);
         assert_eq!(f.scale, 0.2, "back on its scale");

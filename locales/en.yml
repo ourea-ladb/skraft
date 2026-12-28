@@ -1048,7 +1048,7 @@ drawing:
     grip: "Release to finish · Shift: keep the proportions · Esc: cancel"
     project: "Click on one side of the base view to place the projected view · Space: done"
     place_view: "Click on the sheet to place the view · Esc: cancel"
-    frame_view: "Drag: turn · Right button: shift the image · Shift + drag: move the viewpoint · Wheel: zoom · Enter: confirm"
+    frame_view: "Drag: turn · Shift + drag: move the viewpoint · Wheel: zoom · Other gestures: as in the 3D view · Enter: confirm"
     text: "Click to place a text, then type it in the entity info · Space: done"
     rect: "Click the first corner of the rectangle (or drag) · Space: done"
     rect_second: "Click the opposite corner, or type the size · Esc: cancel"

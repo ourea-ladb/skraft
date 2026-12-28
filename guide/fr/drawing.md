@@ -118,9 +118,11 @@ base quand elle est créée.
 ## Cadrer une vue
 
 « Cadrer la vue », ou un double clic sur une vue, montre ce qu'elle voit derrière son cadre, qui
-ne bouge pas. Glisser fait tourner l'image, la molette zoome, le bouton droit (ou deux
-doigts sur le trackpad) la décale, Maj et glisser déplace le point de vue ; la barre
-du bas la remet dans une direction normalisée, en parallèle ou en perspective. « Tout montrer »
+ne bouge pas. Glisser fait tourner l'image, la molette zoome, Maj et glisser déplace le point de
+vue. Les autres boutons de la souris et le trackpad font comme dans la vue 3D, selon votre style de
+navigation ([La vue](view.md)) : l'orbite tourne l'image, le panoramique la décale. Le bouton droit
+la décale aussi, si votre style ne s'en sert pas. La barre du bas la remet dans une direction
+normalisée, en parallèle ou en perspective. « Tout montrer »
 adapte l'échelle à ce qu'elle montre, « Ajuster le cadre » le cadre. « Valider » ou Entrée change
 la vue, « Annuler » ou Échap la laisse. Sur une vue projetée, « Cadrer la vue » ouvre sa vue de
 base.

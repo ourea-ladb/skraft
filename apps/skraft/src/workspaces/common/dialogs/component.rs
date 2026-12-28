@@ -8,6 +8,7 @@
 
 use skraft_i18n::t;
 use skraft_model::{Component, ComponentKind, Document, Family, Id, Operation, PropTarget, Source};
+use skraft_tools::camera::ORBIT_SPEED;
 
 pub use super::draft::Answer;
 use super::draft::DraftOps;
@@ -30,11 +31,6 @@ const VIEW_BUTTON: f32 = 28.0;
 const VIEW_GLYPH: f32 = 18.0;
 /// The room before « Tout voir », under the views (points).
 const VIEW_GAP: f32 = 8.0;
-/// How far a drag of a point turns it, and a wheel's point zooms it.
-/// How far a drag of a point turns it at speed 1, as the 3D view's camera
-/// (`skraft_tools::camera`), and a zoom step's factor (15 %, as the view's wheel).
-const TURN_PER_POINT: f64 = 0.006;
-const ZOOM_STEP: f64 = 1.0 / 0.85;
 /// The handles' prefix (docs/control-protocol.md).
 const ID: &str = "component_box";
 /// Where the count goes in the notice of several components, set in bold.
@@ -333,73 +329,30 @@ impl Dialog {
     }
 
     /// Its view moved as the 3D view's, by the navigation preferences
-    /// (docs/ui/navigation-styles.md): the left button turns it (no tool here), Shift moves it;
-    /// the other buttons do what the style binds them to, with the modifiers held; a trackpad's
-    /// scroll the style's (orbit or pan, Shift the other); the wheel and a pinch zoom. The
-    /// speeds and directions are the preferences'.
+    /// ([`crate::kit::navigate::moves`]); Shift with the left button moves it too.
     fn navigate(&mut self, ui: &mut egui::Ui, response: &egui::Response, rect: egui::Rect, nav: &crate::prefs::Navigation) {
-        use crate::kit::scroll::{Scroll, scrolls};
-        use skraft_tools::navigation::{Mods, NavAction, Trigger};
-        let sign = |invert: bool| if invert { -1.0 } else { 1.0 };
-        let mouse = glam::DVec2::new(sign(nav.mouse_invert_x), sign(nav.mouse_invert_y)) * nav.orbit_rate();
-        let trackpad = glam::DVec2::new(sign(nav.trackpad_invert_x), sign(nav.trackpad_invert_y)) * nav.orbit_rate();
-        let mac = ui.ctx().os() == egui::os::OperatingSystem::Mac;
-        let (mods, events) = ui.input(|i| (i.modifiers, i.events.clone()));
-        let pinch = crate::kit::scroll::zoom(ui.ctx(), nav.zoom_reversed());
-        let zoom_steps = nav.zoom_rate() * sign(nav.style.wheel_reversed);
-        let nav_mods = Mods { shift: mods.shift, ctrl: mods.ctrl, alt: mods.alt, cmd: mac && mods.mac_cmd };
-        let drag = |this: &mut Self, action: NavAction, d: egui::Vec2, rate: glam::DVec2| match action {
-            NavAction::Orbit | NavAction::FreeOrbit => this.turn(glam::DVec2::new(f64::from(d.x), f64::from(d.y)) * rate),
-            NavAction::Pan => this.pan += glam::DVec2::new(f64::from(d.x / rect.width()), f64::from(d.y / rect.height())),
-            NavAction::ZoomDrag => this.zoom_by(-f64::from(d.y) / 20.0 * zoom_steps),
-            _ => {}
-        };
-        if response.dragged_by(egui::PointerButton::Primary) {
-            let action = if mods.shift { NavAction::Pan } else { NavAction::Orbit };
-            drag(self, action, response.drag_delta(), mouse);
+        let m = crate::kit::navigate::moves(ui, response, nav);
+        self.turn(m.orbit);
+        self.pan += (m.pan + m.shift_drag) / glam::DVec2::new(f64::from(rect.width()), f64::from(rect.height()));
+        if m.zoom != 0.0 {
+            self.zoom_by(m.zoom);
         }
-        for (b, eb) in crate::kit::keys::BUTTONS {
-            if response.dragged_by(eb)
-                && let Some(action) = nav.style.resolve(Trigger::Drag(b), nav_mods)
-            {
-                drag(self, action, response.drag_delta(), mouse);
-            }
-        }
-        if !response.hovered() {
-            return;
-        }
-        // The wheel the view's, not the box's.
-        ui.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
-        for (scroll, modifiers) in scrolls(&events) {
-            match scroll {
-                Scroll::Fingers(delta) => {
-                    let action = nav.style.trackpad.resolve(modifiers.shift, modifiers.alt);
-                    // As the 3D view's: a pan follows the fingers, an orbit goes against them.
-                    match action {
-                        NavAction::Pan => drag(self, NavAction::Pan, delta, trackpad),
-                        _ => drag(self, NavAction::Orbit, -delta, trackpad),
-                    }
-                }
-                Scroll::Wheel(notches) => {
-                    self.zoom_by(f64::from(notches) * zoom_steps);
-                }
-            }
-        }
-        if (pinch - 1.0).abs() > 1e-4 {
-            self.zoom_by(f64::from(pinch).ln() / ZOOM_STEP.ln() * nav.zoom_rate());
+        if response.hovered() {
+            // The wheel the view's, not the box's.
+            ui.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
         }
     }
 
     /// Turned by `d` points of a drag (right: about Z, down: from higher).
     fn turn(&mut self, d: glam::DVec2) {
-        self.yaw -= d.x * TURN_PER_POINT;
+        self.yaw -= d.x * ORBIT_SPEED;
         let half = std::f64::consts::FRAC_PI_2;
-        self.pitch = (self.pitch + d.y * TURN_PER_POINT).clamp(-half, half);
+        self.pitch = (self.pitch + d.y * ORBIT_SPEED).clamp(-half, half);
     }
 
     /// Zoomed by `steps` of 15 % (positive: closer).
     fn zoom_by(&mut self, steps: f64) {
-        self.zoom = (self.zoom * ZOOM_STEP.powf(steps)).clamp(0.2, 20.0);
+        self.zoom = (self.zoom * crate::kit::navigate::factor_of(steps)).clamp(0.2, 20.0);
     }
 
     /// Framed again, as seen from where it looks now.

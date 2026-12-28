@@ -35,6 +35,8 @@ an oblique view placed well in its frame.
 
 - **The right button moving the eye**: what a pan does in 3D, but recentring would then change the
   perspective. To try: Shift does it for now.
+  Since issue #77 (2026-12-28), the buttons follow the navigation style: its pan slides the
+  picture, for the same reason, and the right button does so only when the style leaves it free.
 - **A lens shift on perspective views alone**: parallel views would have no detail framing.
 - **A separate kind of detail view**, linked to a base view: more than a frame on the same view.
 - **A free zoom in parallel**: the scale written on the sheet would no longer be a standard one.
