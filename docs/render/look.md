@@ -322,7 +322,10 @@ drawing a crease the eye would read as one.
   a drawn edge between two distinct faces whose normals, at each of its points, differ by
   0.1° at most (`TANGENT_ANGLE`: strict, a slight crease stays sharp). The mesher gives each
   face its own vertices with its surface's exact normal, so the edge's points are compared on
-  both faces' vertices there. The answer rides with the mesh, `Mesh::edge_smooth`, one flag
+  both faces' vertices there. The ball where three rounds meet has its normals taken along its
+  radius (`exact_ball_normals`): its patch closes on a point at a corner, where the mesher's
+  normal may be rounding noise, which made the joins ending there sharp and shaded the corner
+  wrong. The answer rides with the mesh, `Mesh::edge_smooth`, one flag
   per polyline of `edges` (missing: sharp); a mesh moved by a stretch preview keeps its
   edges' flags, and per tangent join its faces' normal at its points (`Mesh::edge_normals`:
   a drawing's view tells from it where it sees one edge-on). Its cost, measured on real models: 1 to 2.5 % of the meshing (one lookup per
