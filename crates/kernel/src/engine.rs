@@ -284,14 +284,13 @@ impl Solid {
             Quality::Preview | Quality::Tier(_) => self.loose_bounds().ok(),
             Quality::Final => self.bounds().ok(),
         };
-        // Finite too: the diagonal of a record's absurd vertices overflows, and given an infinite
-        // size SolidCore's mesher takes seconds over what it refuses at once at any other
-        // (docs/tests.md#fuzzing).
-        let size = bounds
-            .or_else(|| self.vertex_bounds())
-            .map(|(lo, hi)| (hi - lo).length())
-            .filter(|s| s.is_finite() && *s > 1e-6)
-            .unwrap_or(100.0);
+        // The diagonal of a record's absurd vertices overflows: refused here, SolidCore's mesher
+        // taking seconds over its edges before it does (docs/tests.md#fuzzing).
+        let diagonal = bounds.or_else(|| self.vertex_bounds()).map(|(lo, hi)| (hi - lo).length());
+        if diagonal.is_some_and(|d| !d.is_finite()) {
+            return Err(Error::Mesh("vertices too far to have a size".into()));
+        }
+        let size = diagonal.filter(|s| *s > 1e-6).unwrap_or(100.0);
         guarded("mesh", || {
             let tol = match quality {
                 Quality::Preview => solidcore_tess::preview::tolerance(size, 1),
