@@ -27,12 +27,12 @@ ist standardmäßig nicht belegt.
 4. Die Maus in die gewünschte Richtung bewegen (→ fixiert die rote Achse). Die Kopie folgt der Maus,
    und ihr Abstand wird angezeigt.
 
-<!-- src: a295e8f324a3 -->
-   ![Der Ablauf: Teil anklicken, → drücken, die Kopie folgt der Maus, 100 eingeben, danach 4x](../images/de/copy-line-05-gesture.png)
+<!-- src: ecd4054bb162 -->
+   ![Der Ablauf: Teil anklicken, → drücken, die Kopie folgt der Maus, 100 eingeben, danach x4](../images/de/copy-line-05-gesture.png)
 
-<!-- src: f3ad6b975b10 -->
+<!-- src: c20001e48f16 -->
    Den Abstand eingeben, hier `100`, und mit der Eingabetaste bestätigen. Eine Kopie wird gesetzt.
-5. Die gewünschte Anzahl der Kopien eingeben, hier `4x`, und mit der Eingabetaste bestätigen. Jetzt
+5. Die gewünschte Anzahl der Kopien eingeben, hier `x4`, und mit der Eingabetaste bestätigen. Jetzt
    sind es vier Kopien im gleichen Abstand. Mit `/4` würden stattdessen vier Kopien auf den
    eingegebenen Abstand verteilt.
 
@@ -50,12 +50,12 @@ eingegeben, werden sie entsprechend neu gesetzt.
 Die Werte lassen sich direkt eintippen, ohne vorher in ein Feld zu klicken. Sie erscheinen im Feld
 “Maße” und werden mit der Eingabetaste bestätigt (siehe [Werte eingeben](values.md)).
 
-<!-- src: 1ca334c990fa -->
+<!-- src: b74e8079827c -->
 - **Abstand** (“Abstand”): Zum Beispiel `100`, gemessen gemäß der Option “Messung”.
-- **Anzahl der Kopien**: `4x` ergibt vier Kopien im angegebenen Abstand, `/4` verteilt vier Kopien
+- **Anzahl der Kopien**: `x4` ergibt vier Kopien im angegebenen Abstand, `/4` verteilt vier Kopien
   auf den angegebenen Abstand.
 - **Direkt nach dem Kopieren**: Wird ein anderer Wert eingegeben, werden die Kopien neu gesetzt,
-  ausgehend vom selben Teil und in derselben Richtung. So verteilt `/4` nach `4x` die vier Kopien
+  ausgehend vom selben Teil und in derselben Richtung. So verteilt `/4` nach `x4` die vier Kopien
   auf den Abstand. Rückgängig zu machen ist dabei nur ein einziger Schritt. Das ist möglich, solange
   Sie nichts anderes tun oder auswählen, nicht Esc drücken und nichts rückgängig machen. Beim
   nächsten Kopieren ist die eingegebene Anzahl voreingestellt.

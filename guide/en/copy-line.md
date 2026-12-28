@@ -24,12 +24,12 @@ Where: “Build” tab, “Manipulate” group. No default shortcut.
 4. Move the pointer in the direction you want (press → to lock the red axis). The copy follows, and
    its distance is displayed.
 
-<!-- src: a295e8f324a3 -->
-   ![Click the part, press →, move the pointer and the copy follows, type 100, then 4x](../images/en/copy-line-05-gesture.png)
+<!-- src: ecd4054bb162 -->
+   ![Click the part, press →, move the pointer and the copy follows, type 100, then x4](../images/en/copy-line-05-gesture.png)
 
-<!-- src: f3ad6b975b10 -->
+<!-- src: c20001e48f16 -->
    Type the distance: `100`, then Enter. One copy is placed.
-5. Type the number of copies you want: `4x`, then Enter. There are now four copies with the same
+5. Type the number of copies you want: `x4`, then Enter. There are now four copies with the same
    spacing. `/4` would spread four copies over the distance you typed instead.
 
 <!-- src: d6df3adebeee -->
@@ -45,12 +45,12 @@ Right after, you can type another distance or another number to redo the copies.
 Just start typing: there is no field to click first. The values appear in the “Measurements”, and
 Enter applies them (see [Typing values](values.md)).
 
-<!-- src: 1ca334c990fa -->
+<!-- src: b74e8079827c -->
 - **The distance** (“Distance”): `100`, measured according to the “Measure” option.
-- **The number of copies**: `4x` for four copies with the spacing you gave, or `/4` for four copies
+- **The number of copies**: `x4` for four copies with the spacing you gave, or `/4` for four copies
   spread over the distance you gave.
 - **Right after copying**: type another value to redo the copies from the same part, in the same
-  direction. For example, `/4` after `4x` spreads the four copies over the distance. A single undo
+  direction. For example, `/4` after `x4` spreads the four copies over the distance. A single undo
   reverts the copies. This works until you do or select something else, press Esc or undo. The next
   time you copy, the tool starts with the number you typed.
 

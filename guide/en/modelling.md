@@ -71,9 +71,9 @@ it up by its front left corner, then click the inner corner of the first upright
 to place it there. The shelf stays selected. Click the same corner again and type `<0;0;80>` to
 raise the shelf by 80 mm.
 
-<!-- src: 797dd5f7e417 -->
+<!-- src: c65826a0baaf -->
 For the other two shelves, click the same corner of the shelf again, tap the copy key and type
-`<0;0;351>`. A copy appears 351 mm higher. Then type `2x` to get two copies with the same spacing.
+`<0;0;351>`. A copy appears 351 mm higher. Then type `x2` to get two copies with the same spacing.
 
 <!-- src: 7dfedf85add7 -->
 ![Three shelves between the uprights](../images/en/shelf-05-shelves.png)

@@ -30,10 +30,10 @@ ist standardmäßig nicht belegt.
 <!-- src: f87523c8002e -->
    ![Die diagonal gegenüberliegende Kopie folgt der Maus](../images/de/copy-grid-02-preview.png)
 
-<!-- src: 6237c737ee38 -->
+<!-- src: 65522c813c9f -->
    Die beiden Abstände durch ein Semikolon getrennt eingeben, hier `120;120`, und mit der
    Eingabetaste bestätigen.
-5. Die Anzahl der Kopien je Seite eingeben, hier `3x;2x`, und mit der Eingabetaste bestätigen. Damit
+5. Die Anzahl der Kopien je Seite eingeben, hier `x3;x2`, und mit der Eingabetaste bestätigen. Damit
    kommen entlang der ersten Seite drei Kopien hinzu und entlang der zweiten Seite zwei.
 
 <!-- src: e18e6620165c -->
@@ -50,13 +50,13 @@ eingegeben, werden sie entsprechend neu gesetzt.
 Die Werte lassen sich direkt eintippen, ohne vorher in ein Feld zu klicken. Sie erscheinen im Feld
 “Maße” und werden mit der Eingabetaste bestätigt (siehe [Werte eingeben](values.md)).
 
-<!-- src: 367123cb7c03 -->
+<!-- src: 3c22686fe887 -->
 - **Die beiden Abstände** (“Maße”): Zum Beispiel `120;120`, gemessen gemäß der Option “Messung”.
-- **Anzahl der Kopien je Seite**: `3x;2x` setzt die Kopien in den angegebenen Abständen, `/3;/2`
-  verteilt sie auf die angegebenen Abstände. Beides lässt sich mischen, zum Beispiel `3x;/4`. Bleibt
-  eine Stelle leer, entsteht auf dieser Seite eine Kopie. `3x=` ergibt drei Kopien auf jeder Seite.
+- **Anzahl der Kopien je Seite**: `x3;x2` setzt die Kopien in den angegebenen Abständen, `/3;/2`
+  verteilt sie auf die angegebenen Abstände. Beides lässt sich mischen, zum Beispiel `x3;/4`. Bleibt
+  eine Stelle leer, entsteht auf dieser Seite eine Kopie. `x3=` ergibt drei Kopien auf jeder Seite.
 - **Direkt nach dem Kopieren**: Werden andere Abstände oder andere Anzahlen eingegeben, werden die
-  Kopien neu gesetzt, ausgehend vom selben Teil. So ergibt `2x=` nach `3x;2x` zwei Kopien auf jeder
+  Kopien neu gesetzt, ausgehend vom selben Teil. So ergibt `x2=` nach `x3;x2` zwei Kopien auf jeder
   Seite. Rückgängig zu machen ist dabei nur ein einziger Schritt. Das ist möglich, solange Sie
   nichts anderes tun oder auswählen, nicht Esc drücken und nichts rückgängig machen. Beim nächsten
   Kopieren ist die eingegebene Anzahl voreingestellt.

@@ -27,9 +27,9 @@ Where: “Build” tab, “Manipulate” group. No default shortcut.
 <!-- src: f87523c8002e -->
    ![The copy at the opposite corner follows the pointer](../images/en/copy-grid-02-preview.png)
 
-<!-- src: 6237c737ee38 -->
+<!-- src: 65522c813c9f -->
    Type the two spacings, separated by a semicolon: `120;120`, then Enter.
-5. Type the number of copies along each side: `3x;2x`, then Enter. This adds three copies along the
+5. Type the number of copies along each side: `x3;x2`, then Enter. This adds three copies along the
    first side and two along the second.
 
 <!-- src: e18e6620165c -->
@@ -45,13 +45,13 @@ Right after, you can type other spacings or other numbers to redo the copies.
 Just start typing: there is no field to click first. The values appear in the “Measurements”, and
 Enter applies them (see [Typing values](values.md)).
 
-<!-- src: 367123cb7c03 -->
+<!-- src: 3c22686fe887 -->
 - **The two distances** (“Dimensions”): `120;120`, measured according to the “Measure” option.
-- **The number of copies along each side**: `3x;2x` with the spacings you gave, `/3;/2` spread over
-  the distances you gave, or a mix of both, `3x;/4`. If you leave one side empty, it gets one copy.
-  `3x=` makes three copies along each side.
+- **The number of copies along each side**: `x3;x2` with the spacings you gave, `/3;/2` spread over
+  the distances you gave, or a mix of both, `x3;/4`. If you leave one side empty, it gets one copy.
+  `x3=` makes three copies along each side.
 - **Right after copying**: type other spacings or other numbers to redo the copies from the same
-  part. For example, `2x=` after `3x;2x` makes two copies along each side. A single undo reverts the
+  part. For example, `x2=` after `x3;x2` makes two copies along each side. A single undo reverts the
   copies. This works until you do or select something else, press Esc or undo. The next time you
   copy, the tool starts with the numbers you typed.
 

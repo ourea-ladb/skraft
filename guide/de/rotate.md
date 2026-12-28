@@ -56,12 +56,12 @@ Sie nach einer Vierteldrehung zum Beispiel `45` eingeben, wird daraus eine Achte
 zu machen ist dabei nur ein einziger Schritt. Das ist möglich, solange Sie kein anderes Teil
 auswählen und kein neues Drehzentrum anklicken.
 
-<!-- src: ff5bcb9417dc -->
+<!-- src: ba9d4c0f1b69 -->
 Um eine Kopie zu drehen und das Original an seinem Platz zu lassen, vor dem Festlegen des Winkels
-die Kopiertaste drücken (Option auf dem Mac, sonst Strg). Wird direkt danach `5x` eingegeben,
+die Kopiertaste drücken (Option auf dem Mac, sonst Strg). Wird direkt danach `x5` eingegeben,
 entstehen fünf Kopien, jeweils um denselben Winkel weitergedreht. Mit `/6` werden sechs Kopien auf
 den angegebenen Winkel verteilt, wobei die letzte beim vollen Winkel liegt. Um zum Beispiel sechs
-Stühle um einen runden Tisch zu stellen, eine Kopie bei `60` anlegen und danach `5x` eingeben.
+Stühle um einen runden Tisch zu stellen, eine Kopie bei `60` anlegen und danach `x5` eingeben.
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben
@@ -70,14 +70,14 @@ Stühle um einen runden Tisch zu stellen, eine Kopie bei `60` anlegen und danach
 Die Werte lassen sich direkt eintippen, ohne vorher in ein Feld zu klicken. Sie erscheinen im Feld
 “Maße” und werden mit der Eingabetaste bestätigt (siehe [Werte eingeben](values.md)).
 
-<!-- src: ce8730450daf -->
+<!-- src: 9bf55285b224 -->
 - **Winkel** (“Winkel”): Zum Beispiel `90`, in Grad. Gedreht wird in die Richtung, in die Sie die
   Maus vom Ausgangspunkt aus bewegt haben, mit `-90` in die Gegenrichtung. Auch über eine halbe
   Drehung hinaus folgt der angezeigte Winkel der Maus: `200°`, nicht `-160°`. Solange die Maus noch
   nicht bewegt wurde, wird gegen den Uhrzeigersinn um die Achse gedreht.
 - **Nach dem Drehen** (“Winkel”): Ein neuer Winkel ersetzt den vorherigen, in derselben
   Drehrichtung.
-- **Nach dem Kopieren**: Ein neuer Winkel ersetzt den vorherigen. `5x` ergibt fünf Kopien im
+- **Nach dem Kopieren**: Ein neuer Winkel ersetzt den vorherigen. `x5` ergibt fünf Kopien im
   gleichen Winkelabstand, `/6` verteilt sechs Kopien auf den Winkel.
 
 <!-- src: a6b0c2d92780 -->

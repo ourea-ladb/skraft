@@ -62,9 +62,12 @@ Units are checked: `2m*3` is accepted, but `2m*3m` is rejected.
 <!-- src: 39b9d1e41b3a -->
 ## What some tools also accept
 
-<!-- src: 0dd15992e28d -->
+<!-- src: 8cfdd4542371 -->
 - A number followed by a letter, depending on the tool. For shapes, `3x` sets the “Offset” and `5r`
-  sets the “Fillet”. For copies, `5x` sets the number of copies.
+  sets the “Fillet”.
+- A sign followed by a number, when you copy, distribute or slice. `x5` (or `*5`) makes five, and
+  `/5` divides the distance into five. The sign always comes first: `5x` is an offset, not a number
+  of copies.
 - A point. `[100;0;50]` gives its coordinates along the axes of whatever you have opened. For a
   move, `<100;0;50>` gives the offset from the starting point.
 

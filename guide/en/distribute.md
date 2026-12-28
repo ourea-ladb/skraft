@@ -18,10 +18,10 @@ Where: “Build” tab, “Manipulate” group. No default shortcut.
 <!-- src: 6c208cf27932 -->
    ![“Distribute” in the ribbon's “Manipulate” group](../images/en/distribute-01-tool.png)
 
-<!-- src: 09e5157f912e -->
+<!-- src: aa5b3b447c16 -->
 2. Click the part to distribute. If parts are already selected, the tool uses them.
 3. Click the first measuring point, here the inner face of a post.
-4. Type the number of parts: `5x`.
+4. Type the number of parts: `x5`.
 5. Move the pointer to the inner face of the other post. The five slats appear between the two
    points, with the distance between them. Click to place the slats.
 
@@ -41,15 +41,15 @@ Right after, you can type another number, other gaps or another distance to redo
 Just start typing: there is no field to click first. The values appear in the “Measurements”, and
 Enter applies them (see [Typing values](values.md)).
 
-<!-- src: 588be3597459 -->
-- **The number of parts**: `5x` for five parts in all, or `/5` for five intervals, which makes four
+<!-- src: 3ed1e8b2c364 -->
+- **The number of parts**: `x5` for five parts in all, or `/5` for five intervals, which makes four
   parts.
 - **The distance** (“Distance”): `920` places the second point at that distance along the measuring
   line.
 - **Gaps**: `30;50` sets the first two gaps, and the remaining space is divided evenly. `;;30` sets
   the last gap.
 - **Right after distributing**: type another value to redo the distribution between the same points.
-  For example, `7x` after `5x` places seven slats instead of five. A single undo reverts the
+  For example, `x7` after `x5` places seven slats instead of five. A single undo reverts the
   distribution. This works until you do or select something else, press Esc or undo. The next time
   you distribute parts, the tool starts with the number you typed.
 

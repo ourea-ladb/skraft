@@ -35,14 +35,14 @@ Right after a move, you can type another distance to redo it in the same directi
 `300` after `200`, the part ends up 300 mm from where it started, and a single undo reverts the
 move. This works until you select another part or click a new start point.
 
-<!-- src: 8e7ded8f1698 -->
+<!-- src: 8e0f284b4ed5 -->
 To copy instead of moving, tap the copy key (Option on a Mac, Ctrl on other systems) before you
-click the destination. Right after, type `4x` to make four copies with the same spacing, or `/4` to
+click the destination. Right after, type `x4` to make four copies with the same spacing, or `/4` to
 spread four copies over the distance. Copies of a part are instances of the same part, so they
 change together ([How Skraft models](modelling.md)).
 
-<!-- src: 2b8d1e203343 -->
-![A board copied 150 mm away, then `4x`: five boards in all](../images/en/move-04-row.png)
+<!-- src: 8c211b45cc5f -->
+![A board copied 150 mm away, then `x4`: five boards in all](../images/en/move-04-row.png)
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -51,11 +51,11 @@ change together ([How Skraft models](modelling.md)).
 Just start typing: there is no field to click first. The values appear in the “Measurements”, and
 Enter applies them (see [Typing values](values.md)).
 
-<!-- src: 8ffebfd1578f -->
+<!-- src: b4d294cf81b6 -->
 - **The distance** (“Distance”): `200`, in the direction of the pointer.
 - **A point**: `[0;200;0]` along the axes of the context, or `<0;200;0>` from the start point.
 - **After a move** (“Distance”): type another distance to redo the move.
-- **After a copy**: type another distance to redo the copy, `4x` to make four copies with the same
+- **After a copy**: type another distance to redo the copy, `x4` to make four copies with the same
   spacing, or `/4` to spread four copies over the distance.
 
 <!-- src: a6b0c2d92780 -->

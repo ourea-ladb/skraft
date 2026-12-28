@@ -51,12 +51,12 @@ Right after a rotation, you can type another angle to redo it in the same direct
 `45` after a quarter turn, the part ends up an eighth of a turn from where it started, and a single
 undo reverts the rotation. This works until you select another part or click a new center.
 
-<!-- src: ff5bcb9417dc -->
+<!-- src: ba9d4c0f1b69 -->
 To rotate a copy and leave the original in place, tap the copy key (Option on a Mac, Ctrl on other
-systems) before you set the angle. Right after, type `5x` to make five copies, each at the same
+systems) before you set the angle. Right after, type `x5` to make five copies, each at the same
 angle from the previous one, or `/6` to spread six copies over the angle, with the last one at the
 full angle. To place six chairs around a round table, for example, make a copy at `60`, then type
-`5x`.
+`x5`.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -65,13 +65,13 @@ full angle. To place six chairs around a round table, for example, make a copy a
 Just start typing: there is no field to click first. The values appear in the “Measurements”, and
 Enter applies them (see [Typing values](values.md)).
 
-<!-- src: ce8730450daf -->
+<!-- src: 9bf55285b224 -->
 - **The angle** (“Angle”): `90`, in degrees, in the direction you moved the pointer from the origin.
   `-90` turns the other way. The angle displayed keeps following the pointer past a half turn:
   `200°`, not `-160°`. If you have not moved the pointer yet, the part turns counterclockwise around
   the axis.
 - **After a rotation** (“Angle”): type another angle to redo the rotation in the same direction.
-- **After a copy**: type another angle to redo the copy, `5x` to make five copies at the same angle
+- **After a copy**: type another angle to redo the copy, `x5` to make five copies at the same angle
   from one another, or `/6` to spread six copies over the angle.
 
 <!-- src: a6b0c2d92780 -->

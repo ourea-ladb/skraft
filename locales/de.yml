@@ -2020,7 +2020,7 @@ tool:
     name: "$t(common.move)"
     hint:
       again: "Einen anderen Abstand eingeben, um das Verschieben zu wiederholen"
-      array: "Einen anderen Abstand eingeben, 5x für eine Reihe von 5 Kopien oder /5 für 5 Kopien über den Abstand"
+      array: "Einen anderen Abstand eingeben, x5 für eine Reihe von 5 Kopien oder /5 für 5 Kopien über den Abstand"
       pick: "Das zu verschiebende Teil oder Modul anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       pick_body: "Den zu verschiebenden Körper anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       gather: "Mehrfachauswahl: eine Instanz anklicken, um sie hinzuzufügen oder zu entfernen · Umsch loslassen, um die Auswahl zu verschieben"
@@ -2039,7 +2039,7 @@ tool:
     name: "$t(common.rotate)"
     hint:
       again: "Einen anderen Winkel eingeben, um das Drehen zu wiederholen"
-      array: "Einen anderen Winkel eingeben, 6x für eine Reihe von 6 Kopien oder /6 für 6 Kopien über den Winkel"
+      array: "Einen anderen Winkel eingeben, x6 für eine Reihe von 6 Kopien oder /6 für 6 Kopien über den Winkel"
       pick: "Das zu drehende Teil oder Modul anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       pick_body: "Den zu drehenden Körper anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       gather: "Mehrfachauswahl: eine Instanz anklicken, um sie hinzuzufügen oder zu entfernen · Umsch loslassen, um die Auswahl zu drehen"
@@ -2409,10 +2409,10 @@ tool:
     hint:
       pick: "Ein zu zerschneidendes Teil oder Modul anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       reference: "Die Bezugsfläche an beliebiger Stelle im Modell anklicken · ←↑→: vom Ende der Auswahl aus senkrecht zu einer Achse zerschneiden"
-      slice: "Klicken, um die Teile zu zerschneiden, oder einen Abstand eingeben · 5x: 5 Ebenen, /5: 5 Stücke, 600%{list}: Abstände · Umsch + / −: eine Ebene mehr oder weniger · ←↑→: Achse wechseln, ↓: zurück zur gewählten Ebene · %{alt_key}: dieses Teil oder alle"
-      rest: "Die Ebene anklicken, um sie zu verschieben, oder eine Fläche des Teils für einen anderen Bezug · einen Abstand, 5x, /5 oder Abstände eingeben · Umsch + / −: eine Ebene mehr oder weniger · ←↑→: vom Ende aus entlang einer Achse · außerhalb des Teils klicken oder Esc zum Verlassen"
+      slice: "Klicken, um die Teile zu zerschneiden, oder einen Abstand eingeben · x5: 5 Ebenen, /5: 5 Stücke, 600%{list}: Abstände · Umsch + / −: eine Ebene mehr oder weniger · ←↑→: Achse wechseln, ↓: zurück zur gewählten Ebene · %{alt_key}: dieses Teil oder alle"
+      rest: "Die Ebene anklicken, um sie zu verschieben, oder eine Fläche des Teils für einen anderen Bezug · einen Abstand, x5, /5 oder Abstände eingeben · Umsch + / −: eine Ebene mehr oder weniger · ←↑→: vom Ende aus entlang einer Achse · außerhalb des Teils klicken oder Esc zum Verlassen"
       distribute: "Klicken, um die Teile in %{count} Stücke zu zerschneiden, oder Abstände eingeben · Umsch + / −: eine Ebene mehr oder weniger"
-      again: "Einen anderen Abstand, 5x, /5 oder Abstände (600%{list}) eingeben, um erneut zu zerschneiden"
+      again: "Einen anderen Abstand, x5, /5 oder Abstände (600%{list}) eingeben, um erneut zu zerschneiden"
     step:
       pick: "Die zu zerschneidenden Teile auswählen"
     vcb:
@@ -2488,8 +2488,8 @@ tool:
     hint:
       pick: "Das zu kopierende Teil oder Modul anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       pick_body: "Den zu kopierenden Körper anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
-      place: "Klicken, um die Kopien zu platzieren, oder einen Abstand eingeben · 5x: 5 Kopien im selben Abstand, /5: 5 Kopien über den Abstand · Umsch + / −: eine Kopie mehr oder weniger · Pfeile: Achse fixieren · %{copy_key}: symmetrische Kopie"
-      again: "Einen Abstand, 5x oder /5 eingeben, um die Kopien neu zu erstellen"
+      place: "Klicken, um die Kopien zu platzieren, oder einen Abstand eingeben · x5: 5 Kopien im selben Abstand, /5: 5 Kopien über den Abstand · Umsch + / −: eine Kopie mehr oder weniger · Pfeile: Achse fixieren · %{copy_key}: symmetrische Kopie"
+      again: "Einen Abstand, x5 oder /5 eingeben, um die Kopien neu zu erstellen"
     vcb:
       distance: "Abstand"
   copy_grid:
@@ -2497,8 +2497,8 @@ tool:
     hint:
       pick: "Das zu kopierende Teil oder Modul anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       pick_body: "Den zu kopierenden Körper anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
-      place: "Klicken, um die Kopien zu platzieren, oder zwei Abstände eingeben (x%{list}y) · 3x%{list}/4: Anzahl der Kopien pro Seite · Umsch + / −: eine Kopie mehr oder weniger pro Seite · Pfeile: Normale der Ebene fixieren · %{copy_key}: symmetrische Kopie"
-      again: "Zwei Abstände (x%{list}y) oder zwei Zahlen (3x%{list}/4) eingeben, um die Kopien neu zu erstellen"
+      place: "Klicken, um die Kopien zu platzieren, oder zwei Abstände eingeben (x%{list}y) · x3%{list}/4: Anzahl der Kopien pro Seite · Umsch + / −: eine Kopie mehr oder weniger pro Seite · Pfeile: Normale der Ebene fixieren · %{copy_key}: symmetrische Kopie"
+      again: "Zwei Abstände (x%{list}y) oder zwei Zahlen (x3%{list}/4) eingeben, um die Kopien neu zu erstellen"
     vcb:
       size: "Maße"
   distribute:
@@ -2507,8 +2507,8 @@ tool:
       pick: "Das zu verteilende Teil oder Modul anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       pick_body: "Den zu verteilenden Körper anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       start: "Den ersten Messpunkt anklicken · Doppelklick: letzte Verteilung wiederholen"
-      end: "Den zweiten Messpunkt anklicken oder einen Abstand eingeben · 5x: 5 Teile, /5: 5 Zwischenräume · Umsch + / −: ein Teil mehr oder weniger · 30%{list}50: Abstände · Pfeile: Achse fixieren · %{copy_key} gehalten: bis zum nächsten Hindernis"
-      again: "Eine Anzahl (5x, /5), Abstände (30%{list}50) oder einen Abstand eingeben, um neu zu verteilen"
+      end: "Den zweiten Messpunkt anklicken oder einen Abstand eingeben · x5: 5 Teile, /5: 5 Zwischenräume · Umsch + / −: ein Teil mehr oder weniger · 30%{list}50: Abstände · Pfeile: Achse fixieren · %{copy_key} gehalten: bis zum nächsten Hindernis"
+      again: "Eine Anzahl (x5, /5), Abstände (30%{list}50) oder einen Abstand eingeben, um neu zu verteilen"
     vcb:
       distance: "Abstand"
     say:
@@ -2516,7 +2516,8 @@ tool:
       nothing_to_repeat: "Keine Verteilung zum Wiederholen"
   vcb:
     refused: "%{label} — „%{text}“: %{error}"
-    count_expected: "5x oder /5 eingeben"
+    count_expected: "x5 oder /5 eingeben"
+    sign_first: "das Zeichen steht vor der Zahl, %{count} eingeben"
     not_count: "eine ganze Zahl wird erwartet"
 
 infer:
