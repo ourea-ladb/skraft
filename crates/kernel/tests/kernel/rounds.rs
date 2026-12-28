@@ -339,11 +339,15 @@ fn a_rounded_solid_s_record_stretched_along_its_rounds() {
 
 /// The board 100 × 60 × 20, its twelve edges rounded 5: a ball's eighth at each corner.
 fn pebble() -> Solid {
-    let (l, w, t) = (100.0, 60.0, 20.0);
+    all_rounded(100.0, 60.0, 20.0, R)
+}
+
+/// The board `l × w × t`, its twelve edges rounded `r`.
+fn all_rounded(l: f64, w: f64, t: f64, r: f64) -> Solid {
     let mut picks = top_edges(l, w, t);
     picks.extend(top_edges(l, w, t).into_iter().map(|[x, y, _]| [x, y, 0.0]));
     picks.extend([[0.0, 0.0, t / 2.0], [l, 0.0, t / 2.0], [l, w, t / 2.0], [0.0, w, t / 2.0]]);
-    blended(l, w, t, Blend::Round, R, picks).0
+    blended(l, w, t, Blend::Round, r, picks).0
 }
 
 /// Its volume: the box less `(1 − π/4)·r²` per mm along the edges' straight parts, and at
@@ -424,4 +428,28 @@ fn tangent_edges_are_the_rounds_joins() {
     assert_eq!(smooth(&chamfered()), 0);
     let cylinder = Primitive::Cylinder { origin: DVec3::ZERO, radius: 20.0, height: 50.0 }.build().unwrap();
     assert_eq!(smooth(&cylinder), 0);
+}
+
+/// Every join of a board rounded all around is tangent, its corner balls' too, whatever the
+/// sizes (issue #75): where a ball's patch closes on a point, the mesher's normal was noise,
+/// and the joins ending there were drawn sharp.
+#[test]
+fn a_corner_balls_joins_are_tangent() {
+    for (l, w, t) in [(100.0, 60.0, 20.0), (600.0, 400.0, 18.0), (123.4, 77.7, 31.3)] {
+        for r in [1.0, 1.5, 2.0, 3.0, 3.01, 5.0] {
+            let what = format!("{l} × {w} × {t}, rounded {r}");
+            let m = all_rounded(l, w, t, r).display().unwrap().mesh;
+            assert_eq!(m.edges.len(), 48, "{what}");
+            assert_eq!(m.edge_smooth.iter().filter(|s| !**s).count(), 0, "sharp edges, {what}");
+            // The normals the faces are shaded with: each on its triangle's side.
+            for tri in m.indices.chunks_exact(3) {
+                let [a, b, c] = [0, 1, 2].map(|k| glam::Vec3::from(m.positions[tri[k] as usize]).as_dvec3());
+                let Some(facet) = (b - a).cross(c - a).try_normalize() else { continue };
+                for &v in tri {
+                    let n = glam::Vec3::from(m.normals[v as usize]).as_dvec3();
+                    assert!(n.dot(facet) > 0.9, "a normal {n} on a triangle facing {facet}, {what}");
+                }
+            }
+        }
+    }
 }
