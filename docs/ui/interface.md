@@ -544,8 +544,10 @@ Elsewhere:
 - **`kit::scroll`**: the wheel and a trackpad's two fingers told apart (`scrolls`, the frame's
   events; `stage_scroll`, a flat stage's: fingers pan, the smoothed wheel zooms; `zoom`, a
   pinch's and the scrolls' with Ctrl or ⌘, each in its direction), for the 3D
-  view, a component's preview, the drawing's board and a view being framed. Never
+  view, the small views and the drawing's board. Never
   `smooth_scroll_delta` nor `zoom_delta` for a stage: they mix them.
+- **`kit::navigate`**: a small view (a component's preview, a view being framed) moved by the
+  navigation preferences ([Navigation styles](navigation-styles.md#small-views)).
 - **`kit::list_select`**: a list's or a tree's selection by the system's gestures, its anchor
   and its arrow keys ([Selecting in a list](#selecting-in-a-list)).
 - **The shared slots**: the « Navigateur » and « Infos sur l'entité » cards take their content

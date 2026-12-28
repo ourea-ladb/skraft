@@ -4,12 +4,18 @@
 
 use skraft_i18n::t;
 use skraft_tools::Modifiers;
-use skraft_tools::navigation::Button;
+use skraft_tools::navigation::{Button, Mods};
 
 /// What the copy modifier is on this platform (SketchUp: Option on macOS, Ctrl elsewhere).
 pub fn modifiers(ctx: &egui::Context, m: egui::Modifiers) -> Modifiers {
     let mac = ctx.os() == egui::os::OperatingSystem::Mac;
     Modifiers { toggle: m.shift, copy: if mac { m.alt } else { m.ctrl } }
+}
+
+/// The modifiers held, as the physical keys a navigation style names.
+pub fn nav_mods(ctx: &egui::Context, m: egui::Modifiers) -> Mods {
+    let mac = ctx.os() == egui::os::OperatingSystem::Mac;
+    Mods { shift: m.shift, ctrl: m.ctrl, alt: m.alt, cmd: mac && m.mac_cmd }
 }
 
 /// A modifier key, as the interface names it.

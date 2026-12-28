@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/navigation.rs, crates/tools/src/editor/navigation.rs, crates/tools/src/camera.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/dialogs/nav_prefs.rs, apps/skraft/src/prefs.rs, apps/skraft/src/kit/keys.rs]
+code: [crates/tools/src/navigation.rs, crates/tools/src/editor/navigation.rs, crates/tools/src/camera.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/dialogs/nav_prefs.rs, apps/skraft/src/prefs.rs, apps/skraft/src/kit/keys.rs, apps/skraft/src/kit/navigate.rs]
 ---
 
 # Navigation styles
@@ -150,6 +150,20 @@ pub enum NavAction { Orbit, FreeOrbit, Pan, ZoomDrag, ZoomWindow, Recentre, Zoom
   every style binds to it. SolidWorks, Rhino and Blender keep the two apart too. No gesture
   is bound to it yet.
 
+## Small views
+
+A component's preview ([Parts list](parts-list.md)) and a view being framed
+([Drawing](drawing.md#framing-a-view)) have no tool of their own, and read the same gestures
+through `kit::navigate::moves`:
+
+- the left button orbits, and with Shift does what the view says: a pan, or the eye moved;
+- the other buttons, the trackpad and the wheel do what the style and the preferences say. The
+  free orbit is a plain orbit: these views stay level;
+- the zoom window and the clicks (recentre, zoom extents, previous and next view) do nothing, the
+  style's pivot is not read, and « Cible du zoom » neither: each view has its own rule for these.
+
+**Why:** a view turned by other buttons than the 3D view's is confusing (issue #77).
+
 ## Priority to the button
 
 - Once a navigation gesture is under way, its modifiers belong to the navigation: the editor
@@ -234,6 +248,7 @@ section, each section a semibold title and a thin line (`style::settings_section
   modifiers (`Viewport::tool_modifiers`); the zoom window's dashed rectangle; the cursor (a hand
   for orbit and pan, a magnifier for the zooms). `Viewport::navigating` tells the modifier taps
   (`App::modifier_taps`) to ignore a tap made during a gesture.
+- `apps/skraft/src/kit/navigate.rs`: `moves`, the gestures of the [small views](#small-views).
 - The control protocol's `ui.drag` / `ui.click` send every button (`"button"`: `left`,
   `right`, `middle`, `back`, `forward`; `driving.rs`), with modifiers: the presets can be
   driven from a script.

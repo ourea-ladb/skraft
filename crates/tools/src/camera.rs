@@ -77,7 +77,9 @@ pub enum StandardView {
 const MAX_PITCH: f64 = 89.99 * std::f64::consts::PI / 180.0;
 const DEFAULT_FOV: f64 = 35.0 * std::f64::consts::PI / 180.0;
 /// Radians of orbit per pixel dragged.
-const ORBIT_SPEED: f64 = 0.006;
+pub const ORBIT_SPEED: f64 = 0.006;
+/// What a zoom step leaves of the distance.
+pub const ZOOM_STEP: f64 = 0.85;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Camera {
@@ -347,7 +349,7 @@ impl Camera {
     /// Zooms by `steps` (positive: closer) towards the pixel `px`; `target` is the scene
     /// point under it, if any.
     pub fn zoom(&mut self, steps: f64, px: DVec2, size: DVec2, target: Option<DVec3>) {
-        let factor = 0.85f64.powf(steps);
+        let factor = ZOOM_STEP.powf(steps);
         let (f, r, u) = (self.forward(), self.right(), self.up());
         match self.projection {
             Projection::Perspective { .. } => {

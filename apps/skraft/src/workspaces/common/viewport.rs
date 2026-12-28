@@ -9,7 +9,7 @@ use skraft_model::{Coat, Id, Seen, compose};
 use skraft_render as render;
 use skraft_theme::{Rgba, Theme};
 use skraft_tools::draw;
-use skraft_tools::navigation::{Button, Mods, NavAction, Trigger};
+use skraft_tools::navigation::{Button, NavAction, Trigger};
 use skraft_tools::{Editor, Look, Mark, Modifiers, ToolInput};
 
 use crate::kit::keys::modifiers;
@@ -21,16 +21,12 @@ use marks::{
 };
 use sheet_pictures::SheetPicture;
 
-/// How long without trackpad scrolling ends a trackpad gesture (seconds): the next one picks
-/// a new orbit pivot.
-const GESTURE_GAP: f64 = 0.3;
 /// How long without wheel or pinch zooming ends a burst of them: the next one is another step
 /// of the views gone through (seconds).
 const VIEW_BURST_GAP: f64 = 0.5;
-/// How far a zoom drag moves for one wheel notch (points).
-const ZOOM_DRAG_PX: f64 = 20.0;
 
-use crate::kit::keys::BUTTONS;
+use crate::kit::keys::{BUTTONS, nav_mods};
+use crate::kit::navigate::{GESTURE_GAP, ZOOM_DRAG_PX, steps_of};
 
 /// A navigation gesture under way (docs/ui/navigation-styles.md).
 struct Gesture {
@@ -614,15 +610,13 @@ impl Viewport {
         let local = |p: egui::Pos2| in_view(rect, p);
         let style = &nav.style;
         // The preferences: orbit direction and speed per device, zoom speed and target.
-        let sign = |invert: bool| if invert { -1.0 } else { 1.0 };
-        let mouse_orbit = DVec2::new(sign(nav.mouse_invert_x), sign(nav.mouse_invert_y)) * nav.orbit_rate();
-        let trackpad_orbit = DVec2::new(sign(nav.trackpad_invert_x), sign(nav.trackpad_invert_y)) * nav.orbit_rate();
+        let (mouse_orbit, trackpad_orbit) = (nav.mouse_orbit(), nav.trackpad_orbit());
         let zoom_at =
             |p: egui::Pos2| if nav.zoom_to_cursor { local(p) } else { DVec2::new(rect.width() as f64, rect.height() as f64) / 2.0 };
-        let zoom_steps = nav.zoom_rate() * sign(style.wheel_reversed);
+        let zoom_steps = nav.wheel_steps();
         let (mods, events, time) = ui.input(|i| (i.modifiers, i.events.clone(), i.time));
         let zoom = crate::kit::scroll::zoom(ctx, nav.zoom_reversed());
-        let nav_mods = Mods { shift: mods.shift, ctrl: mods.ctrl, alt: mods.alt, cmd: mac && mods.mac_cmd };
+        let nav_mods = nav_mods(ctx, mods);
 
         // The style's gestures (docs/ui/navigation-styles.md). A drag starts past egui's threshold: a right
         // button released before it is a click, kept for a context menu.
@@ -788,7 +782,7 @@ impl Viewport {
         }
         if (zoom - 1.0).abs() > 1e-4 && !ui.input(|i| i.any_touches()) {
             burst(editor, &mut self.last_zoom);
-            editor.zoom(zoom_at(p), (zoom as f64).ln() / (1.0f64 / 0.85).ln() * nav.zoom_rate());
+            editor.zoom(zoom_at(p), steps_of(zoom as f64) * nav.zoom_rate());
         }
     }
 
@@ -815,8 +809,8 @@ impl Viewport {
             let d = m.translation;
             editor.pan(DVec2::new(d.x as f64, d.y as f64));
             if (m.zoom - 1.0).abs() > 1e-4 {
-                // Exact: the model follows the fingers (a step is 0.85 of the distance).
-                editor.zoom(local(m.center), (m.zoom as f64).ln() / (1.0f64 / 0.85).ln());
+                // Exact: the model follows the fingers.
+                editor.zoom(local(m.center), steps_of(m.zoom as f64));
             }
             return;
         }
@@ -881,10 +875,8 @@ impl Viewport {
             editor.nav_begin_about(local(from), nav.style.pivot);
         }
         if self.touch.orbit && response.dragged_by(Primary) {
-            let sign = |invert: bool| if invert { -1.0 } else { 1.0 };
             let d = response.drag_delta();
-            let rate = DVec2::new(sign(nav.mouse_invert_x), sign(nav.mouse_invert_y)) * nav.orbit_rate();
-            editor.orbit(DVec2::new(d.x as f64, d.y as f64) * rate);
+            editor.orbit(DVec2::new(d.x as f64, d.y as f64) * nav.mouse_orbit());
         }
     }
 

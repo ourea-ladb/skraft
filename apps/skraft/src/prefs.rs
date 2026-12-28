@@ -190,6 +190,21 @@ impl Navigation {
         self.orbit_speed * Self::ORBIT_BASE
     }
 
+    /// What a point of a mouse's orbit drag counts for, each way: its speed and directions.
+    pub fn mouse_orbit(&self) -> glam::DVec2 {
+        glam::DVec2::new(sign(self.mouse_invert_x), sign(self.mouse_invert_y)) * self.orbit_rate()
+    }
+
+    /// The same of two fingers' orbit on a trackpad.
+    pub fn trackpad_orbit(&self) -> glam::DVec2 {
+        glam::DVec2::new(sign(self.trackpad_invert_x), sign(self.trackpad_invert_y)) * self.orbit_rate()
+    }
+
+    /// The zoom steps of a wheel notch forward: their rate, in the style's direction.
+    pub fn wheel_steps(&self) -> f64 {
+        self.zoom_rate() * sign(self.style.wheel_reversed)
+    }
+
     /// Which scrolls zoom the other way: the wheel by the style, the trackpad by its preference.
     pub fn zoom_reversed(&self) -> crate::kit::scroll::Reversed {
         crate::kit::scroll::Reversed { wheel: self.style.wheel_reversed, fingers: self.trackpad_invert_zoom }
@@ -199,6 +214,10 @@ impl Navigation {
     pub fn zoom_rate(&self) -> f64 {
         self.zoom_speed * Self::ZOOM_BASE
     }
+}
+
+fn sign(invert: bool) -> f64 {
+    if invert { -1.0 } else { 1.0 }
 }
 
 impl Default for Navigation {

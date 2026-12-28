@@ -1163,7 +1163,7 @@ drawing:
     grip: "Relâcher pour finir · Maj : garder les proportions · Échap : annuler"
     project: "Cliquer d'un côté de la vue de base pour poser la vue projetée · Espace : terminer"
     place_view: "Cliquer sur la feuille pour poser la vue · Échap : annuler"
-    frame_view: "Glisser : tourner · Bouton droit : décaler l'image · Maj + glisser : changer le point de vue · Molette : zoomer · Entrée : valider"
+    frame_view: "Glisser : tourner · Maj + glisser : changer le point de vue · Molette : zoomer · Autres gestes : comme dans la vue 3D · Entrée : valider"
     text: "Cliquer pour poser un texte, à écrire dans les infos sur l'entité · Espace : terminer"
     rect: "Cliquer le premier coin du rectangle (ou glisser) · Espace : terminer"
     rect_second: "Cliquer le coin opposé, ou taper ses dimensions · Échap : annuler"
