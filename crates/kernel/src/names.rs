@@ -405,7 +405,7 @@ fn sample(r: &Record, i: usize, inside: bool) -> DVec3 {
         _ => {}
     }
     if inside {
-        let net = f.nurbs.as_ref().unwrap_or(&f.surface);
+        let net = f.nurbs.as_deref().unwrap_or(&f.surface);
         let mean = |ps: &mut dyn Iterator<Item = DVec3>| {
             let (sum, n) = ps.fold((DVec3::ZERO, 0usize), |(s, n), p| (s + p, n + 1));
             (n > 0).then(|| sum / n as f64)

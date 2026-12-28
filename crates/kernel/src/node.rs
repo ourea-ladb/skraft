@@ -478,7 +478,7 @@ fn lean(
         use solidcore_ops::{Error as E, OffsetRefusal as O};
         let why = match e {
             E::OffsetRefused { why: O::DraftClosesWall { largest }, .. } => too_steep(Some(largest.to_degrees())),
-            E::OffsetRefused { why: O::DraftConeCloses | O::EdgeVanishes | O::FaceCloses { .. }, .. }
+            E::OffsetRefused { why: O::DraftConeCloses | O::EdgeVanishes { .. } | O::FaceCloses { .. }, .. }
             | E::DraftCutsThrough { .. }
             | E::WallFolds { .. }
             | E::FaceClosesToPoint { .. } => too_steep(None),

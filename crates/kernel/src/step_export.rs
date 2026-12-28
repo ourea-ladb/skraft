@@ -103,7 +103,14 @@ pub(crate) mod write {
                 });
             }
             let children = p.children.iter().map(|(c, t, name)| (*c, row_major(t), name.clone())).collect();
-            list.push(StepProduct { name: p.name.clone(), bodies, children });
+            list.push(StepProduct {
+                name: p.name.clone(),
+                // No part number nor revision: Skraft's products have a name only.
+                part_number: String::new(),
+                revision: String::new(),
+                bodies,
+                children,
+            });
         }
         let header = Header {
             file_name: export.file_name.clone(),
