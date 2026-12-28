@@ -8,7 +8,7 @@
 //! (a negative angle the other way; before the cursor turned, counter-clockwise about the axis). A tap of the copy modifier (Option on macOS, Ctrl elsewhere) toggles
 //! copying. Once done, the tool restarts, kept as the previous one
 //! (docs/tools/interaction.md#the-previous-tool): an angle typed then turns again, in the same
-//! sense, and after a copy `6x` makes a circular array of 6 at the same angle, `/6` spreads 6
+//! sense, and after a copy `x6` makes a circular array of 6 at the same angle, `/6` spreads 6
 //! copies over it. What turns is picked first (docs/tools/selection.md, [`Picker`]): the
 //! selection, else a click, Shift clicks or a rectangle; once turned, the selection is kept and
 //! taken again (Esc lets it go), once copied, it is let go and the tool picks again. The box of what turns gives its corners, its faces' centres and

@@ -46,7 +46,7 @@ too.
 The measurements box takes more than a distance, over the selection's
 extent from its end nearest the reference (OCL's `_set_distribution`):
 
-- **`5x`**: five planes, **`/5`**: five pieces;
+- **`x5`**: five planes, **`/5`**: five pieces;
 - **spacings** `600;` the first pieces, `;300` the last, the others sharing what is left;
 - **Shift with + / −**: one plane more or fewer.
 
@@ -58,7 +58,7 @@ each plane.
 ## Slicing again
 
 Right after it slices, the tool is the previous tool ([The previous
-tool](interaction.md#the-previous-tool)): another value typed — a distance, `5x`, `/5`,
+tool](interaction.md#the-previous-tool)): another value typed — a distance, `x5`, `/5`,
 spacings — slices again in its place, from the parts and reference it sliced
 (`SliceTool::done`, the tool as it was, its parts kept: `CutPlane::kept`); a distance after
 planes spread makes one plane, planes spread are sliced at once (`Replays::play`). The next

@@ -28,11 +28,11 @@ annuler. Cela vaut tant qu'aucune autre pièce n'est sélectionnée et qu'aucun 
 départ n'est cliqué.
 
 Pour copier au lieu de déplacer, taper la touche de copie (Option sur Mac, Ctrl ailleurs) avant
-la destination. Juste après, `4x` aligne quatre copies au même pas, et `/4` en met quatre sur
+la destination. Juste après, `x4` aligne quatre copies au même pas, et `/4` en met quatre sur
 la distance donnée. Les copies d'une pièce sont des exemplaires de la même pièce : elles
 changent ensemble ([Le principe de modélisation](modelling.md)).
 
-![Une planche copiée à 150 de pas, puis `4x` : cinq planches](../images/fr/move-04-row.png)
+![Une planche copiée à 150 de pas, puis `x4` : cinq planches](../images/fr/move-04-row.png)
 
 ## Taper les cotes
 
@@ -42,7 +42,7 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 - **La distance** (« Distance ») : `200`, dans la direction de la souris.
 - **Un point** : `[0;200;0]` dans les axes du contexte, `<0;200;0>` depuis le point de départ.
 - **Après un déplacement** (« Distance ») : une autre distance refait le déplacement.
-- **Après une copie** : une autre distance refait la copie, `4x` en fait quatre au même pas,
+- **Après une copie** : une autre distance refait la copie, `x4` en fait quatre au même pas,
   `/4` quatre copies sur la distance.
 
 ## Les options

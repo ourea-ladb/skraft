@@ -53,7 +53,7 @@ par son coin avant gauche et le poser en cliquant le coin intérieur du premier 
 Il reste sélectionné : cliquer de nouveau ce coin, taper `<0;0;80>`, et il monte de 80.
 
 Pour les deux autres tablettes, cliquer encore son coin, taper la touche de copie puis
-`<0;0;351>` : une copie apparaît 351 plus haut. Taper alors `2x` : il y a maintenant deux copies
+`<0;0;351>` : une copie apparaît 351 plus haut. Taper alors `x2` : il y a maintenant deux copies
 au même intervalle.
 
 ![Trois tablettes entre les montants](../images/fr/shelf-05-shelves.png)

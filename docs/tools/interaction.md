@@ -75,7 +75,7 @@ typed next goes to it, to do its operation again with the new value.
   the commands of a value played have run, compared at each value typed. A name given in the creation's own step (the naming dialog) follows it
   (`follow_previous`); one given by the toast's button is a step of its own, which lets it go.
 - **Built for** Move (another distance, along the same direction) and Rotate (another angle, in
-  the sense the cursor turned): both keep a `MotionStep` (`Made`, `kit/carried.rs`); copied, `5x` and `/5` make it an array
+  the sense the cursor turned): both keep a `MotionStep` (`Made`, `kit/carried.rs`); copied, `x5` and `/5` make it an array
   ([Copies and arrays](#copies-and-arrays)).
 - **And the drawing tools**: Cuboid (alone, its height; two values, its base, the height kept;
   three, both), Cylinder and Regular prism (its height; the base's length as measured, and
@@ -98,14 +98,14 @@ typed next goes to it, to do its operation again with the new value.
   same curve or point, on the side or along the direction the cursor gave then (a line through
   two points clicked, taking none, leaves no previous tool); another depth places the section
   plane again from the same face.
-- **And Slice, Trim**: Slice takes again any value of its plane step (a distance, `5x`, `/5`,
+- **And Slice, Trim**: Slice takes again any value of its plane step (a distance, `x5`, `/5`,
   spacings: one plane becomes planes spread, and back), Trim another distance on the same
   side, both from the parts and reference they cut (`CutPlane::kept`, the selection let go
   once they cut); the turning arc on their plane.
 - **Not** « Arrondir », « Chanfreiner », « Effiler », « Panneauter »: there a value typed at
   rest sets the next operation's size (their option), right after Enter too.
 - **And the copy tools**: « Copier en ligne », « Copier en grille », « Répartir » take again
-  what their placing step takes — a distance (the grid: two), a count `5x` or `/5`, Distribute's
+  what their placing step takes — a distance (the grid: two), a count `x5` or `/5`, Distribute's
   spacings — from the same parts, axes, direction and measure (`kit/copying.rs`, `Copying::done`);
   the next copies keep the count typed. A part clicked then is the next tool's, as after any
   previous tool.
@@ -321,7 +321,7 @@ points. A list only splits outside parentheses and brackets.
 ### Typed lists
 
 **Every list typed goes through one helper**, `measure::list`, as OCL's `_split_user_text`:
-lengths, a point's coordinates, the copies' counts (`5x=` is `5x;5x`), Distribute's spacings
+lengths, a point's coordinates, the copies' counts (`x5=` is `x5;x5`), Distribute's spacings
 (`10==;20`), and the bubbles showing what is typed. It splits, trims, unfolds `=` (a lone `=`
 is no repeat, refused), and says of each value which item typed it and whether it is a
 repeat. Values beyond those a field takes are left out, typed or repeated (`600===` for two
@@ -347,7 +347,7 @@ bubble of the first value is framed 2 px, without a caret (`PreviewLabel::waits`
 editor): where typing goes is seen before it starts, among several bubbles (a rectangle's
 sides). Already typed bubbles keep their text and the others keep the cursor's measure. The preview's geometry still follows the
 cursor: Enter applies the text. A value with no bubble on screen (the height typed with the
-base, a count `5x`, a point `[x;y;z]`) shows only in the box. A bubble too short to write (a
+base, a count `x5`, a point `[x;y;z]`) shows only in the box. A bubble too short to write (a
 move not started) shows only while it is typed (`hidden`). Every drawing tool ties its
 bubbles: shapes (with the prism's bulge and tangent radius), Move, Rotate, Stretch, the tape,
 and the Profile tool, whose grips have bubbles for this (way moved, bulge, fillet, radius,
@@ -355,9 +355,9 @@ thickness).
 
 ## Copies and arrays
 
-SketchUp's, in Move and Rotate: a short tap of the copy modifier (Option on macOS, Ctrl
-elsewhere), alone, toggles copying, before or during the gesture; the cursor carries a "+" and
-copying drops once done. Right after a copy, typing `5x` (or `x5`, `*5`) makes it an array of 5 with
+SketchUp's, in Move and Rotate, but for the count's sign, always first (`5x` is the shapes'
+offset): a short tap of the copy modifier (Option on macOS, Ctrl elsewhere), alone, toggles copying, before or during the gesture; the cursor carries a "+" and
+copying drops once done. Right after a copy, typing `x5` (or `*5`) makes it an array of 5 with
 the same step, `/5` spreads 5 copies over the same way; one can retype to correct, a count or
 another distance or angle ([The previous tool](#the-previous-tool)). The array
 is an operation (`Operation::Array`: `count` copies, the k-th transformed k times by `step`),

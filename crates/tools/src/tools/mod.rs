@@ -225,7 +225,7 @@ pub enum Command {
     /// Starts the tool `ToolKind`, as choosing it does.
     Start(ToolKind),
     /// Undoes the last step, which must be `previous`, and applies `op` instead (a copy
-    /// turned into an array by a typed `5x`).
+    /// turned into an array by a typed `x5`).
     Replace {
         previous: Box<Operation>,
         op: Box<Operation>,
@@ -2183,7 +2183,7 @@ impl Moved {
 
 /// A move or a turn done (docs/tools/interaction.md#the-previous-tool), the step a value typed
 /// after it does again (kept in a `Made`, `kit/again.rs`): what was carried, by which motion,
-/// moved or copied, the count typed after a copy. Another motion does it again; copied, `5x`
+/// moved or copied, the count typed after a copy. Another motion does it again; copied, `x5`
 /// (or `*5`) makes an array of 5 at the same step, `/5` 5 copies spread over it (SketchUp's).
 /// Not played through the tool's steps (`Replays`): the motion is the one done, not read again
 /// from the locks and the cursor, and a count is no step of the tool.

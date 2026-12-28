@@ -21,7 +21,7 @@ Où : onglet « Construire », groupe « Manipuler ». Pas de raccourci par déf
    ![La copie en diagonale suit la souris](../images/fr/copy-grid-02-preview.png)
 
    Taper les deux pas, séparés par un point-virgule : `120;120`, puis Entrée.
-5. Taper le nombre de copies par côté : `3x;2x`, puis Entrée. Trois de plus le long du premier
+5. Taper le nombre de copies par côté : `x3;x2`, puis Entrée. Trois de plus le long du premier
    côté, deux le long du second.
 
    ![Douze carreaux : quatre sur trois, 120 de pas](../images/fr/copy-grid-03-tiles.png)
@@ -34,10 +34,10 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 ([Taper des valeurs](values.md)).
 
 - **Les deux distances** (« Dimensions ») : `120;120`, mesurées comme le dit la « Mesure ».
-- **Le nombre de copies par côté** : `3x;2x` au pas donné, `/3;/2` sur les distances données,
-  ou un mélange, `3x;/4`. Une place vide vaut une copie ; `3x=` en met trois de chaque côté.
+- **Le nombre de copies par côté** : `x3;x2` au pas donné, `/3;/2` sur les distances données,
+  ou un mélange, `x3;/4`. Une place vide vaut une copie ; `x3=` en met trois de chaque côté.
 - **Juste après les copies** : d'autres pas ou d'autres nombres les refont à leur place, depuis
-  la même pièce, en une seule étape à annuler : `2x=` après `3x;2x` en met deux de chaque côté. Cela vaut tant que rien d'autre n'a été fait ni sélectionné ; Échap ou une annulation y
+  la même pièce, en une seule étape à annuler : `x2=` après `x3;x2` en met deux de chaque côté. Cela vaut tant que rien d'autre n'a été fait ni sélectionné ; Échap ou une annulation y
   met fin. Les copies suivantes reprennent le nombre tapé.
 
 ## Les options

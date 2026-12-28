@@ -14,7 +14,7 @@ Où : onglet « Construire », groupe « Manipuler ». Pas de raccourci par déf
 
 2. Cliquer la pièce à répartir. Si des pièces sont déjà sélectionnées, l'outil les prend.
 3. Cliquer le premier point de mesure : ici la face intérieure d'un poteau.
-4. Taper le nombre de pièces : `5x`.
+4. Taper le nombre de pièces : `x5`.
 5. Amener la souris sur la face intérieure de l'autre poteau : les cinq barreaux s'affichent
    entre les deux points, avec la distance mesurée. Cliquer pour les poser.
 
@@ -30,13 +30,13 @@ répartition à sa place.
 Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entrée les applique
 ([Taper des valeurs](values.md)).
 
-- **Le nombre de pièces** : `5x` pour cinq pièces en tout ; `/5` pour cinq intervalles, soit
+- **Le nombre de pièces** : `x5` pour cinq pièces en tout ; `/5` pour cinq intervalles, soit
   quatre pièces.
 - **La distance** (« Distance ») : `920`, le second point le long de la ligne de mesure.
 - **Des espacements** : `30;50` fixe les deux premiers écarts, le reste se répartit ;
   `;;30` fixe le dernier.
 - **Juste après la répartition** : une autre valeur la refait à sa place, entre les mêmes
-  points, en une seule étape à annuler : `7x` après `5x` met sept barreaux au lieu de cinq. Cela vaut tant que rien d'autre n'a été fait ni sélectionné ; Échap ou une annulation y
+  points, en une seule étape à annuler : `x7` après `x5` met sept barreaux au lieu de cinq. Cela vaut tant que rien d'autre n'a été fait ni sélectionné ; Échap ou une annulation y
   met fin. La répartition suivante reprend le nombre tapé.
 
 ## Les options

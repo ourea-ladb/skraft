@@ -1374,11 +1374,8 @@ impl Editor {
     }
 
     /// The active tool's first length option, if `text` is meant for it: a text ending in `x`
-    /// (OpenCutList's offset), unless the measurements box takes a count of copies now.
+    /// (OpenCutList's offset; a count of copies has its sign first, `x5`).
     fn length_typed<'t>(&self, text: &'t str) -> Option<(&'static str, &'t str)> {
-        if self.takes_count() {
-            return None;
-        }
         // A suffix the tool gives one of its length options (the prism tool's `5r`, its fillet).
         let text = text.trim();
         if let Some(last) = text.chars().last()

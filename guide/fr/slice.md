@@ -65,7 +65,7 @@ panneau de son [panneautage](paneling.md).
 ([Taper des valeurs](values.md))
 
 - **La distance** (« Distance ») : `300`, la distance du plan à la face de référence.
-- **Plusieurs plans** : `5x` place cinq plans, `/5` coupe en cinq morceaux ; dans les deux
+- **Plusieurs plans** : `x5` place cinq plans, `/5` coupe en cinq morceaux ; dans les deux
   cas, les morceaux sont égaux sur toute la sélection, depuis son bout le plus proche de la
   référence.
 - **Des espacements** (« Espacements ») : `600;` donne au premier morceau 600, `;300` au
@@ -73,7 +73,7 @@ panneau de son [panneautage](paneling.md).
 - **Juste après la tranche** : une autre valeur la refait à sa place, sur les mêmes pièces et
   depuis la même référence, en une seule étape à annuler. Par exemple, après `/4`, taper `/5` :
   la planche est coupée en cinq au lieu de quatre. Une distance après une répartition ne met
-  qu'un plan, et `5x` après une distance répartit. La tranche suivante reprend ces valeurs.
+  qu'un plan, et `x5` après une distance répartit. La tranche suivante reprend ces valeurs.
 
 ## Les options
 

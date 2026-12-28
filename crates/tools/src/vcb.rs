@@ -24,7 +24,7 @@ pub struct Vcb {
     /// How many of the last lengths may be left out (the height typed with the base): they
     /// are given only if typed, and not shown.
     pub optional: usize,
-    /// How many counts (`5x`, `/5`, separated by `;`) are taken too, instead of the lengths
+    /// How many counts (`x5`, `/5`, separated by `;`) are taken too, instead of the lengths
     /// (the copy tools, docs/tools/copy-array.md).
     pub counts: usize,
     /// A list of spacings is taken too (Distribute, docs/tools/copy-array.md): two lengths or more, `;`
@@ -83,7 +83,7 @@ pub enum VcbKind {
     Lengths(Vec<f64>),
     /// An angle (radians), at its current value.
     Angle(f64),
-    /// A number of copies (`5x`, `/5`).
+    /// A number of copies (`x5`, `/5`).
     Count,
 }
 
@@ -119,7 +119,10 @@ pub enum VcbValue {
 /// Reads `text` for `vcb`; `context` is the context's frame (to world), for points. The error
 /// is the status bar's message.
 pub fn read(vcb: &Vcb, text: &str, units: &Units, context: &DAffine3) -> Result<VcbValue, String> {
-    let refused = |e: &dyn std::fmt::Display| t!("tool.vcb.refused", label = vcb.label, text = text.trim(), error = e);
+    let refused = |e: &dyn std::fmt::Display| {
+        let error = sign_first(vcb, text).map_or_else(|| e.to_string(), |count| t!("tool.vcb.sign_first", count = count));
+        t!("tool.vcb.refused", label = vcb.label, text = text.trim(), error = error)
+    };
     if let Some(c) = counts(text, vcb.counts) {
         return Ok(VcbValue::Counts(c));
     }
@@ -225,8 +228,9 @@ fn says_more(typed: &str, shown: &str) -> bool {
     typed.replace(',', ".").parse::<f64>().is_err() && bare(typed) != bare(shown)
 }
 
-/// A count typed after a copy (SketchUp): `5x`, `x5`, `*5`, `5*` repeat it 5 times; `/5`
-/// or `5/` spread 5 copies over its way.
+/// A count typed after a copy: `x5` or `*5` repeat it 5 times; `/5` spreads 5 copies over its
+/// way. The sign comes first (OpenCutList's): a length followed by `x` is an option's (`5x`, the
+/// shapes' offset).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Repeat {
     Times(u32),
@@ -235,7 +239,7 @@ pub enum Repeat {
 
 impl Repeat {
     /// What a tool spreading things inside a way places (Distribute's pieces, Slice's planes):
-    /// `nx` places n, `/n` the n − 1 between n intervals; a divisor under 2 is refused (`Err`:
+    /// `xn` places n, `/n` the n − 1 between n intervals; a divisor under 2 is refused (`Err`:
     /// the divisor, each tool saying it its way).
     pub fn inner(self) -> Result<u32, u32> {
         match self {
@@ -257,7 +261,7 @@ pub fn split_spacings(spacings: &[Option<f64>], n: usize) -> (Vec<f64>, Vec<f64>
     (heads, tails)
 }
 
-/// `n` counts, a list ([`measure::list`]: `5x=` is `5x;5x`; an empty slot: `None`, those
+/// `n` counts, a list ([`measure::list`]: `x5=` is `x5;x5`; an empty slot: `None`, those
 /// beyond `n` left out), at least one typed, all those taken reading; none for `n` zero.
 pub fn counts(text: &str, n: usize) -> Option<Vec<Option<Repeat>>> {
     let items = measure::list(text);
@@ -280,11 +284,21 @@ fn spacings(vcb: &Vcb, text: &str) -> Option<Vec<measure::Item>> {
 pub fn repeat(s: &str) -> Option<Repeat> {
     let t: String = s.trim().to_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
     let n = |x: &str| x.parse::<u32>().ok().filter(|n| (1..=skraft_model::MAX_ARRAY).contains(n));
-    let strip = |marks: &[char]| marks.iter().find_map(|m| t.strip_suffix(*m).or_else(|| t.strip_prefix(*m)));
-    if let Some(x) = strip(&['x', '*']) {
-        return n(x).map(Repeat::Times);
+    match t.strip_prefix(['x', '*']) {
+        Some(x) => n(x).map(Repeat::Times),
+        None => t.strip_prefix('/').and_then(n).map(Repeat::Divide),
     }
-    strip(&['/']).and_then(n).map(Repeat::Divide)
+}
+
+/// `text` with the signs of its counts put first (`5x;/2`: `x5; /2`), when that makes it counts
+/// `vcb` takes: what its refusal says to type.
+fn sign_first(vcb: &Vcb, text: &str) -> Option<String> {
+    let turned = |i: &measure::Item| match i.value.trim_end().char_indices().last() {
+        Some((at, sign @ ('x' | 'X' | '*' | '/'))) => format!("{}{}", sign.to_ascii_lowercase(), i.value[..at].trim()),
+        _ => i.value.clone(),
+    };
+    let fixed = measure::join(measure::list(text).iter().take(vcb.counts).map(turned));
+    counts(&fixed, vcb.counts).map(|_| fixed)
 }
 
 /// A length (mm) for display in `units`, without needless decimals.
@@ -341,7 +355,7 @@ mod tests {
         let angle = Vcb::new("Angle", VcbKind::Angle(90f64.to_radians()));
         assert_eq!(read(&angle, "@/2", &mm, &id), Ok(VcbValue::Angle(45f64.to_radians())));
         let count = Vcb::new("Copies", VcbKind::Count);
-        assert_eq!(read(&count, "5x", &mm, &id), Ok(VcbValue::Count(Repeat::Times(5))));
+        assert_eq!(read(&count, "x5", &mm, &id), Ok(VcbValue::Count(Repeat::Times(5))));
         assert!(read(&count, "5", &mm, &id).is_err());
         // An optional height: given only if typed (`600==`: a cube).
         let with_height = Vcb::new("Dimensions", VcbKind::Lengths(vec![100.0, -50.0, 0.0])).optional(1);
@@ -389,10 +403,10 @@ mod tests {
         // Counts (Copy along grid).
         let grid = Vcb::new("", VcbKind::Lengths(vec![100.0, 50.0])).counts(2);
         let times = |n| Some(Repeat::Times(n));
-        assert_eq!(read(&grid, "5x=", &mm, &id), Ok(VcbValue::Counts(vec![times(5), times(5)])));
-        assert_eq!(read(&grid, ";3x", &mm, &id), Ok(VcbValue::Counts(vec![None, times(3)])));
-        assert_eq!(read(&grid, "5x;3x;2x", &mm, &id), Ok(VcbValue::Counts(vec![times(5), times(3)])));
-        assert_eq!(read(&grid, "5x;3x;oops", &mm, &id), Ok(VcbValue::Counts(vec![times(5), times(3)])), "left out, not read");
+        assert_eq!(read(&grid, "x5=", &mm, &id), Ok(VcbValue::Counts(vec![times(5), times(5)])));
+        assert_eq!(read(&grid, ";x3", &mm, &id), Ok(VcbValue::Counts(vec![None, times(3)])));
+        assert_eq!(read(&grid, "x5;x3;x2", &mm, &id), Ok(VcbValue::Counts(vec![times(5), times(3)])));
+        assert_eq!(read(&grid, "x5;x3;oops", &mm, &id), Ok(VcbValue::Counts(vec![times(5), times(3)])), "left out, not read");
         // Spacings (Distribute): `10=` is two.
         let distribute = Vcb::new("", VcbKind::Lengths(vec![100.0])).counts(1).spacings();
         assert_eq!(read(&distribute, "10==;20", &mm, &id), Ok(VcbValue::Spacings(vec![Some(10.0), Some(10.0), Some(10.0), Some(20.0)])));
@@ -400,7 +414,7 @@ mod tests {
         assert_eq!(read(&distribute, "40", &mm, &id), Ok(VcbValue::Lengths(vec![40.0])));
         // On a system writing `12.5`, `,` separates too, and lists are written with it.
         skraft_i18n::with_separators('.', None, || {
-            assert_eq!(read(&grid, "5x,3x", &mm, &id), Ok(VcbValue::Counts(vec![times(5), times(3)])));
+            assert_eq!(read(&grid, "x5,x3", &mm, &id), Ok(VcbValue::Counts(vec![times(5), times(3)])));
             assert_eq!(read(&grid, "12.5,3", &mm, &id), Ok(VcbValue::Lengths(vec![12.5, 3.0])));
             assert_eq!(read(&grid, "60;4", &mm, &id), Ok(VcbValue::Lengths(vec![60.0, 4.0])), "`;` always");
             let tenths = Units { decimals: 1, ..Default::default() };
@@ -474,17 +488,43 @@ mod tests {
         assert_eq!(one("45"), r("45", None));
         assert_eq!(one("45°"), r("45°", None));
         assert_eq!(one("@/2"), r("@/2", Some("45°")));
-        assert!(typed(&Vcb::new("", VcbKind::Count), "5x", &mm).is_empty());
+        assert!(typed(&Vcb::new("", VcbKind::Count), "x5", &mm).is_empty());
     }
 
     #[test]
     fn repeats() {
-        assert_eq!(repeat("5x"), Some(Repeat::Times(5)));
+        assert_eq!(repeat("x5"), Some(Repeat::Times(5)));
         assert_eq!(repeat(" X 3"), Some(Repeat::Times(3)));
         assert_eq!(repeat("*4"), Some(Repeat::Times(4)));
         assert_eq!(repeat("/6"), Some(Repeat::Divide(6)));
-        assert_eq!(repeat("6/"), Some(Repeat::Divide(6)));
-        assert_eq!(repeat("0x"), None);
+        assert_eq!(repeat("x0"), None);
         assert_eq!(repeat("250"), None);
+        for behind in ["5x", "5*", "6/"] {
+            assert_eq!(repeat(behind), None, "{behind}: the sign comes first");
+        }
+    }
+
+    #[test]
+    fn a_count_with_its_sign_behind_is_refused_saying_what_to_type() {
+        let (mm, id) = (Units::default(), DAffine3::IDENTITY);
+        let line = Vcb::new("Distance", VcbKind::Lengths(vec![100.0])).counts(1);
+        let grid = Vcb::new("Distances", VcbKind::Lengths(vec![100.0, 50.0])).counts(2);
+        let slice = Vcb::new("Espacements", VcbKind::Count).counts(1).spacings();
+        let says = |vcb: &Vcb, text: &str, count: &str| {
+            let error = t!("tool.vcb.sign_first", count = count);
+            assert_eq!(read(vcb, text, &mm, &id), Err(t!("tool.vcb.refused", label = vcb.label, text = text, error = error)));
+        };
+        says(&line, "5x", "x5");
+        says(&line, "5 X", "x5");
+        says(&line, "5*", "*5");
+        says(&line, "5/", "/5");
+        says(&grid, "3x;/2", "x3; /2");
+        says(&grid, ";3x", "; x3");
+        says(&slice, "5x", "x5");
+        // No count either way, or a box taking none: the usual refusal.
+        for (vcb, text) in [(&line, "0x"), (&line, "2.5x"), (&Vcb::new("Distance", VcbKind::Lengths(vec![100.0])), "5x")] {
+            assert!(read(vcb, text, &mm, &id).is_err(), "{text}");
+            assert_eq!(sign_first(vcb, text), None, "{text}");
+        }
     }
 }

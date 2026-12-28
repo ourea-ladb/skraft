@@ -45,7 +45,7 @@ world points you computed, and check every stage against those numbers with `mod
   negative value goes the other way.
 - **Arrow keys lock an axis or a plane**: `right` red (X), `left` green (Y), `up` blue (Z),
   `down` frees it (the face's plane in the shape tools). Lock, then hover, then type.
-- **Copies**: the copy tools and Move with its `copy` option take `"5x"` (5 copies at the step
+- **Copies**: the copy tools and Move with its `copy` option take `"x5"` (5 copies at the step
   typed) or `"/5"` (5 copies over the distance) after the distance.
 - **Options**: `tool_state`'s `options` lists them with their `key` and `choices`; set one
   with `{"option": {"key": "...", "value": {"toggle": true}}}` (or `choice`, `length`,

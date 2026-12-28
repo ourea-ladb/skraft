@@ -18,10 +18,10 @@ Où : onglet « Construire », groupe « Manipuler ». Pas de raccourci par déf
 4. Amener la souris dans la direction voulue (→ bloque l'axe rouge) : la copie suit, sa
    distance écrite.
 
-   ![Le geste : la pièce cliquée, →, la copie qui suit la souris, 100 tapé, puis 4x](../images/fr/copy-line-05-gesture.png)
+   ![Le geste : la pièce cliquée, →, la copie qui suit la souris, 100 tapé, puis x4](../images/fr/copy-line-05-gesture.png)
 
    Taper la distance : `100`, puis Entrée. Une copie se pose.
-5. Taper le nombre de copies voulu : `4x`, puis Entrée. Il y en a maintenant quatre, au même
+5. Taper le nombre de copies voulu : `x4`, puis Entrée. Il y en a maintenant quatre, au même
    pas. `/4` en mettrait quatre sur la distance tapée.
 
    ![Cinq barreaux, 100 de pas](../images/fr/copy-line-04-slats.png)
@@ -34,10 +34,10 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 ([Taper des valeurs](values.md)).
 
 - **La distance** (« Distance ») : `100`, mesurée comme le dit la « Mesure ».
-- **Le nombre de copies** : `4x` pour quatre copies au pas donné, `/4` pour quatre copies sur
+- **Le nombre de copies** : `x4` pour quatre copies au pas donné, `/4` pour quatre copies sur
   la distance donnée.
 - **Juste après les copies** : une autre valeur les refait à leur place, depuis la même pièce,
-  dans la même direction, en une seule étape à annuler : `/4` après `4x` met les quatre copies
+  dans la même direction, en une seule étape à annuler : `/4` après `x4` met les quatre copies
   sur la distance. Cela vaut tant que rien d'autre n'a été fait ni sélectionné ; Échap ou une annulation y
   met fin. Les copies suivantes reprennent le nombre tapé.
 

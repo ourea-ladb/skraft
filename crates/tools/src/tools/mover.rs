@@ -4,7 +4,7 @@
 //! tap of the copy modifier (Option on macOS, Ctrl elsewhere), before or while moving, toggles
 //! copying. Once done, the tool restarts, kept as the previous one
 //! (docs/tools/interaction.md#the-previous-tool): a distance typed then moves again along the
-//! same direction, and after a copy `5x` makes an array of 5 at the same step, `/5` spreads 5
+//! same direction, and after a copy `x5` makes an array of 5 at the same step, `/5` spreads 5
 //! copies over the same distance. A typed distance finishes the move along the current
 //! direction (`@/2`: half the way so far), a typed point at it (`[x;y;z]` in the context's
 //! axes, `<dx;dy;dz>` from the start). What is moved is picked first (docs/tools/selection.md, [`Picker`]):

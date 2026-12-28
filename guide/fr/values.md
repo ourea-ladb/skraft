@@ -48,7 +48,10 @@ Les unités se vérifient : `2m*3` se lit, `2m*3m` est refusé.
 ## Ce que certains outils acceptent en plus
 
 - Une lettre après le nombre, selon l'outil : le « Décalage » `3x` et le « Congé » `5r` des
-  formes, un nombre de copies `5x` pour les copies.
+  formes.
+- Un signe devant le nombre, pour les copies, les répartitions et les tranches : `x5` (ou `*5`)
+  en fait cinq, `/5` partage la distance en cinq. Le signe vient toujours en premier : `5x` est
+  un décalage, pas un nombre de copies.
 - Un point : `[100;0;50]` donne ses coordonnées dans les axes du contexte ouvert ;
   `<100;0;50>` le décalage depuis le point de départ, pour un déplacement.
 
