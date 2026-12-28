@@ -38,15 +38,15 @@ Direkt nach dem Verschieben lässt sich der Abstand noch ändern. Wenn Sie nach 
 Rückgängig zu machen ist dabei nur ein einziger Schritt. Das ist möglich, solange Sie kein anderes
 Teil auswählen und keinen neuen Startpunkt anklicken.
 
-<!-- src: 8e7ded8f1698 -->
+<!-- src: 8e0f284b4ed5 -->
 Um das Teil zu kopieren statt zu verschieben, vor dem Anklicken des Ziels die Kopiertaste drücken
-(Option auf dem Mac, sonst Strg). Wird direkt danach `4x` eingegeben, entstehen vier Kopien im
+(Option auf dem Mac, sonst Strg). Wird direkt danach `x4` eingegeben, entstehen vier Kopien im
 gleichen Abstand. Mit `/4` werden vier Kopien auf den angegebenen Abstand verteilt. Die Kopien eines
 Teils sind Instanzen desselben Teils und ändern sich daher gemeinsam ([Das
 Modellierprinzip](modelling.md)).
 
-<!-- src: 2b8d1e203343 -->
-![Ein Brett, im Abstand von 150 mm kopiert, danach `4x`: insgesamt fünf Bretter](../images/de/move-04-row.png)
+<!-- src: 8c211b45cc5f -->
+![Ein Brett, im Abstand von 150 mm kopiert, danach `x4`: insgesamt fünf Bretter](../images/de/move-04-row.png)
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben
@@ -55,11 +55,11 @@ Modellierprinzip](modelling.md)).
 Die Werte lassen sich direkt eintippen, ohne vorher in ein Feld zu klicken. Sie erscheinen im Feld
 “Maße” und werden mit der Eingabetaste bestätigt (siehe [Werte eingeben](values.md)).
 
-<!-- src: 8ffebfd1578f -->
+<!-- src: b4d294cf81b6 -->
 - **Abstand** (“Abstand”): Zum Beispiel `200`, in Richtung der Maus.
 - **Punkt**: `[0;200;0]` bezieht sich auf die Achsen des Kontexts, `<0;200;0>` auf den Startpunkt.
 - **Nach dem Verschieben** (“Abstand”): Ein neuer Abstand ersetzt den vorherigen.
-- **Nach dem Kopieren**: Ein neuer Abstand ersetzt den vorherigen. `4x` ergibt vier Kopien im
+- **Nach dem Kopieren**: Ein neuer Abstand ersetzt den vorherigen. `x4` ergibt vier Kopien im
   gleichen Abstand, `/4` verteilt vier Kopien auf den Abstand.
 
 <!-- src: a6b0c2d92780 -->

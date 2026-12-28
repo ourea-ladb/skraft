@@ -19,11 +19,11 @@ ist standardmäßig nicht belegt.
 <!-- src: 6c208cf27932 -->
    ![“Verteilen” in der Gruppe “Handhaben” des Menübands](../images/de/distribute-01-tool.png)
 
-<!-- src: 09e5157f912e -->
+<!-- src: aa5b3b447c16 -->
 2. Das Teil anklicken, das verteilt werden soll. Sind bereits Teile ausgewählt, verwendet das
    Werkzeug diese.
 3. Den ersten Messpunkt anklicken, hier auf der Innenfläche eines Pfostens.
-4. Die Anzahl der Teile eingeben, hier `5x`.
+4. Die Anzahl der Teile eingeben, hier `x5`.
 5. Die Maus auf die Innenfläche des anderen Pfostens bewegen. Die fünf Stäbe erscheinen zwischen den
    beiden Punkten, und der gemessene Abstand wird angezeigt. Klicken, um die Stäbe zu setzen.
 
@@ -44,15 +44,15 @@ Zwischenräume oder ein anderer Abstand eingegeben, werden die Teile entsprechen
 Die Werte lassen sich direkt eintippen, ohne vorher in ein Feld zu klicken. Sie erscheinen im Feld
 “Maße” und werden mit der Eingabetaste bestätigt (siehe [Werte eingeben](values.md)).
 
-<!-- src: 588be3597459 -->
-- **Anzahl der Teile**: `5x` ergibt insgesamt fünf Teile, `/5` ergibt fünf Zwischenräume, also vier
+<!-- src: 3ed1e8b2c364 -->
+- **Anzahl der Teile**: `x5` ergibt insgesamt fünf Teile, `/5` ergibt fünf Zwischenräume, also vier
   Teile.
 - **Abstand** (“Abstand”): Zum Beispiel `920`. Der zweite Punkt wird in diesem Abstand auf der
   Messlinie gesetzt.
 - **Zwischenräume**: `30;50` legt die ersten beiden Zwischenräume fest, der restliche Platz wird
   gleichmäßig aufgeteilt. `;;30` legt den letzten Zwischenraum fest.
 - **Direkt nach dem Verteilen**: Wird ein anderer Wert eingegeben, werden die Teile zwischen
-  denselben Punkten neu verteilt. So ergibt `7x` nach `5x` sieben Stäbe statt fünf. Rückgängig zu
+  denselben Punkten neu verteilt. So ergibt `x7` nach `x5` sieben Stäbe statt fünf. Rückgängig zu
   machen ist dabei nur ein einziger Schritt. Das ist möglich, solange Sie nichts anderes tun oder
   auswählen, nicht Esc drücken und nichts rückgängig machen. Beim nächsten Verteilen ist die
   eingegebene Anzahl voreingestellt.

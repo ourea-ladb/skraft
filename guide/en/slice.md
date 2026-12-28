@@ -84,17 +84,17 @@ you sliced a panel, it becomes a panel of its [paneling](paneling.md) again.
 <!-- src: de43e68064a3 -->
 See [Typing values](values.md).
 
-<!-- src: 99ec82a0a9ed -->
+<!-- src: a3704767de23 -->
 - **The distance** (“Distance”): for example `300`, the distance from the reference face to the
   plane.
-- **Several planes**: `5x` places five planes, and `/5` cuts into five pieces. In both cases, the
+- **Several planes**: `x5` places five planes, and `/5` cuts into five pieces. In both cases, the
   pieces are equal across the whole selection, starting from the end closest to the reference.
 - **Spacings** (“Spacings”): `600;` makes the first piece 600 mm long, `;300` makes the last piece
   300 mm long, and `600;;300` does both. The other pieces share the remaining length equally.
 - **Right after slicing**: type another value to redo the slicing in the same place, on the same
   parts and from the same reference. A single undo reverts it. For example, if you type `/5` after
   `/4`, the board is cut into five pieces instead of four. A distance typed after several planes
-  gives a single plane, and `5x` typed after a distance gives several. The next slicing starts with
+  gives a single plane, and `x5` typed after a distance gives several. The next slicing starts with
   these values.
 
 <!-- src: a6b0c2d92780 -->

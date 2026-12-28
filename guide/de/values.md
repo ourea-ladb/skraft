@@ -65,9 +65,12 @@ Die Einheiten werden geprüft: `2m*3` ist gültig, `2m*3m` wird abgelehnt.
 <!-- src: 39b9d1e41b3a -->
 ## Weitere Eingaben bei manchen Werkzeugen
 
-<!-- src: 0dd15992e28d -->
+<!-- src: 8cfdd4542371 -->
 - Eine Zahl mit einem Buchstaben dahinter, je nach Werkzeug: Bei Formen steht `3x` für den “Versatz”
-  und `5r` für die “Abrundung”, beim Kopieren `5x` für die Anzahl der Kopien.
+  und `5r` für die “Abrundung”.
+- Eine Zahl mit einem Zeichen davor, beim Kopieren, Verteilen und Zerschneiden: `x5` (oder `*5`)
+  ergibt fünf, `/5` teilt den Abstand in fünf. Das Zeichen steht immer vorn: `5x` ist ein Versatz,
+  keine Anzahl von Kopien.
 - Einen Punkt: `[100;0;50]` gibt seine Koordinaten in den Achsen des geöffneten Kontexts an. Beim
   Verschieben gibt `<100;0;50>` den Versatz vom Startpunkt aus an.
 

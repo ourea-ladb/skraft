@@ -73,9 +73,9 @@ Diesen Regalboden mit “Verschieben” an seiner vorderen linken Ecke greifen u
 Ecke der ersten Seite klicken, um ihn dort abzusetzen. Er bleibt ausgewählt. Dieselbe Ecke noch
 einmal anklicken und `<0;0;80>` eingeben. Der Regalboden rückt um 80 mm nach oben.
 
-<!-- src: 797dd5f7e417 -->
+<!-- src: c65826a0baaf -->
 Für die beiden anderen Regalböden noch einmal die Ecke des ersten anklicken, die Kopiertaste drücken
-und `<0;0;351>` eingeben. 351 mm weiter oben erscheint eine Kopie. Jetzt `2x` eingeben, um zwei
+und `<0;0;351>` eingeben. 351 mm weiter oben erscheint eine Kopie. Jetzt `x2` eingeben, um zwei
 Kopien im gleichen Abstand zu erhalten.
 
 <!-- src: 7dfedf85add7 -->

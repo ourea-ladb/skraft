@@ -95,9 +95,9 @@ wird sie wieder zu einer Platte dieser Beplankung.
 <!-- src: de43e68064a3 -->
 Siehe [Werte eingeben](values.md).
 
-<!-- src: 99ec82a0a9ed -->
+<!-- src: a3704767de23 -->
 - **Abstand** (“Abstand”): Der Abstand der Ebene von der Bezugsfläche, zum Beispiel `300`.
-- **Mehrere Ebenen**: `5x` setzt fünf Ebenen, `/5` schneidet in fünf Stücke. In beiden Fällen sind
+- **Mehrere Ebenen**: `x5` setzt fünf Ebenen, `/5` schneidet in fünf Stücke. In beiden Fällen sind
   die Stücke über die ganze Auswahl hinweg gleich groß. Gemessen wird von dem Ende aus, das der
   Bezugsfläche am nächsten liegt.
 - **Einzelne Abstände** (“Abstände”): Mit `600;` wird das erste Stück 600 mm lang, mit `;300` das
@@ -106,7 +106,7 @@ Siehe [Werte eingeben](values.md).
 - **Direkt nach dem Zerschneiden**: Wird ein anderer Wert eingegeben, werden dieselben Teile von
   derselben Bezugsfläche aus neu zerschnitten. Ein einziges Rückgängig genügt, um alles
   zurückzunehmen. Wenn Sie zum Beispiel nach `/4` den Wert `/5` eingeben, wird das Brett in fünf
-  statt in vier Stücke geschnitten. Ein Abstand nach einer Aufteilung ergibt nur eine Ebene, `5x`
+  statt in vier Stücke geschnitten. Ein Abstand nach einer Aufteilung ergibt nur eine Ebene, `x5`
   nach einem Abstand dagegen eine Aufteilung. Beim nächsten Zerschneiden gelten diese Werte weiter.
 
 <!-- src: a6b0c2d92780 -->
