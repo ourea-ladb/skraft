@@ -12,7 +12,7 @@
 //!   ones, spread evenly between the two points — centre to centre, or with even gaps between
 //!   them and the points (between the parts, OCL's default). While the tool works, what is
 //!   distributed is drawn where it goes only.
-//! - **Typed**: a count `5x` (5 pieces in all) or `/5` (5 intervals: 4 pieces), a distance (the
+//! - **Typed**: a count `x5` (5 pieces in all) or `/5` (5 intervals: 4 pieces), a distance (the
 //!   end point along the line), a list of spacings `30; 50` (the first gaps fixed, the rest
 //!   spread; `;; 30` fixes the last); then, the pieces placed, the tool is the previous one
 //!   (docs/tools/interaction.md#the-previous-tool): any of them typed after makes it again.

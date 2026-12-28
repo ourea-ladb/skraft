@@ -11,7 +11,7 @@
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "move" }, { "click": { "at": [482, -560, 18] } }, { "click": { "at": [200, -700, 0] } }, { "click": { "at": [18, 0, 0] } }] } },
     { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [18, 0, 0] } }, { "vcb": "<0;0;80>" }, { "tool": "select" }] } },
-    { "call": "tool.input", "params": { "inputs": [{ "tool": "move" }, { "click": { "at": [18, 0, 80] } }, { "key": { "name": "copy" } }, { "vcb": "<0;0;351>" }, { "vcb": "2x" }, { "tool": "select" }] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "move" }, { "click": { "at": [18, 0, 80] } }, { "key": { "name": "copy" } }, { "vcb": "<0;0;351>" }, { "vcb": "x2" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "A top on the uprights, 600 × 300, 25 thick: no sheet of that thickness.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 800] } }, { "click": { "at": [600, 300, 800] } }, { "vcb": "25" }, { "tool": "select" }] } },

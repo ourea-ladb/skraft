@@ -107,7 +107,7 @@ something, on Esc, or on a reset.
 
 ## Amendment: Slice and Trim, the value played where the step started (2026-12-18)
 
-- **Slice** takes again any value its plane step takes — a distance, `5x`, `/5`, spacings —,
+- **Slice** takes again any value its plane step takes — a distance, `x5`, `/5`, spacings —,
   from the same parts and reference: a single plane can become planes spread, and back.
   **Trim** takes another distance, the side kept as chosen, not asked again. Their step keeps
   the parts they cut (`CutPlane::kept`): the selection is let go once they cut.

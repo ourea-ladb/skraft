@@ -2020,7 +2020,7 @@ tool:
     name: "$t(common.move)"
     hint:
       again: "Type another distance to move again"
-      array: "Type another distance, 5x for an array of 5 copies, or /5 for 5 copies over the distance"
+      array: "Type another distance, x5 for an array of 5 copies, or /5 for 5 copies over the distance"
       pick: "Click the part or module to move · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       pick_body: "Click the body to move · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       gather: "Multiple selection: click an instance to add or remove it · release Shift to move the selection"
@@ -2039,7 +2039,7 @@ tool:
     name: "$t(common.rotate)"
     hint:
       again: "Type another angle to rotate again"
-      array: "Type another angle, 6x for an array of 6 copies, or /6 for 6 copies over the angle"
+      array: "Type another angle, x6 for an array of 6 copies, or /6 for 6 copies over the angle"
       pick: "Click the part or module to rotate · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       pick_body: "Click the body to rotate · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       gather: "Multiple selection: click an instance to add or remove it · release Shift to rotate the selection"
@@ -2409,10 +2409,10 @@ tool:
     hint:
       pick: "Click a part or a module to slice · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       reference: "Click the reference face, anywhere in the model · ←↑→: slice along an axis, from the end of the selection"
-      slice: "Click to slice the parts, or type a distance · 5x: 5 planes, /5: 5 pieces, 600%{list}: spacings · Shift + / −: add or remove a plane · ←↑→: change the axis, ↓: back to the reference plane · %{alt_key}: this part or all"
-      rest: "Click the plane to move it, or a face of the part to use it as the reference · type a distance, 5x, /5 or spacings · Shift + / −: add or remove a plane · ←↑→: start from the end along an axis · click outside the part or press Esc: exit"
+      slice: "Click to slice the parts, or type a distance · x5: 5 planes, /5: 5 pieces, 600%{list}: spacings · Shift + / −: add or remove a plane · ←↑→: change the axis, ↓: back to the reference plane · %{alt_key}: this part or all"
+      rest: "Click the plane to move it, or a face of the part to use it as the reference · type a distance, x5, /5 or spacings · Shift + / −: add or remove a plane · ←↑→: start from the end along an axis · click outside the part or press Esc: exit"
       distribute: "Click to slice the parts into %{count} pieces, or type spacings · Shift + / −: add or remove a plane"
-      again: "Type another distance, 5x, /5 or spacings (600%{list}) to slice again"
+      again: "Type another distance, x5, /5 or spacings (600%{list}) to slice again"
     step:
       pick: "Select the parts to slice"
     vcb:
@@ -2488,8 +2488,8 @@ tool:
     hint:
       pick: "Click the part or module to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       pick_body: "Click the body to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
-      place: "Click to place the copies, or type a distance · 5x: 5 copies with the same spacing, /5: 5 copies over the distance · Shift + / −: add or remove a copy · arrows: lock an axis · %{copy_key}: mirrored copy"
-      again: "Type a distance, 5x or /5 to redo the copies"
+      place: "Click to place the copies, or type a distance · x5: 5 copies with the same spacing, /5: 5 copies over the distance · Shift + / −: add or remove a copy · arrows: lock an axis · %{copy_key}: mirrored copy"
+      again: "Type a distance, x5 or /5 to redo the copies"
     vcb:
       distance: "Distance"
   copy_grid:
@@ -2497,8 +2497,8 @@ tool:
     hint:
       pick: "Click the part or module to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       pick_body: "Click the body to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
-      place: "Click to place the copies, or type two distances (x%{list}y) · 3x%{list}/4: number of copies in each direction · Shift + / −: add or remove a copy in each direction · arrows: lock the plane · %{copy_key}: mirrored copy"
-      again: "Type two distances (x%{list}y) or two numbers (3x%{list}/4) to redo the copies"
+      place: "Click to place the copies, or type two distances (x%{list}y) · x3%{list}/4: number of copies in each direction · Shift + / −: add or remove a copy in each direction · arrows: lock the plane · %{copy_key}: mirrored copy"
+      again: "Type two distances (x%{list}y) or two numbers (x3%{list}/4) to redo the copies"
     vcb:
       size: "Dimensions"
   distribute:
@@ -2507,8 +2507,8 @@ tool:
       pick: "Click the part or module to distribute · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       pick_body: "Click the body to distribute · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       start: "Click the first point to measure from · double-click: repeat the last distribution"
-      end: "Click the second point, or type a distance · 5x: 5 parts, /5: 5 intervals · Shift + / −: add or remove a part · 30%{list}50: spacings · arrows: lock an axis · hold %{copy_key}: up to the next obstacle"
-      again: "Type a number (5x, /5), spacings (30%{list}50) or a distance to redo the distribution"
+      end: "Click the second point, or type a distance · x5: 5 parts, /5: 5 intervals · Shift + / −: add or remove a part · 30%{list}50: spacings · arrows: lock an axis · hold %{copy_key}: up to the next obstacle"
+      again: "Type a number (x5, /5), spacings (30%{list}50) or a distance to redo the distribution"
     vcb:
       distance: "Distance"
     say:
@@ -2516,7 +2516,8 @@ tool:
       nothing_to_repeat: "There is no distribution to repeat"
   vcb:
     refused: "%{label} — “%{text}”: %{error}"
-    count_expected: "type 5x or /5"
+    count_expected: "type x5 or /5"
+    sign_first: "the sign goes before the number, type %{count}"
     not_count: "enter a whole number"
 
 infer:

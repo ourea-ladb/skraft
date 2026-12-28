@@ -1092,8 +1092,10 @@ the border's colour at rest, the hovered ink's, the selection's when not zero, t
 when focused. Focused, all of it selected; Enter or a click away applies it, Esc puts the value
 back (as the entity info's: decided 2026-12-07, a value typed was lost by a click in the view). Read like the measurements box (`measure::coordinate`, `@` the current value). No modal
 dialog, unlike OCL. The measurements box sets it too, at any step: a text ending in `x` (`3x`,
-`-2mmx`) goes to the active tool's first length option (OCL's `_read_offset`), unless the box
-takes a count of copies (Move's `5x`).
+`-2mmx`) goes to the active tool's first length option (OCL's `_read_offset`). A count of
+copies has its sign first (`x5`, `*5`, `/5`), as in OCL: the two never clash, even right after a
+quick copy, when both are taken; `5x` typed where only a count is taken is refused, saying to
+type `x5` (`vcb::read`).
 
 ### Count options
 

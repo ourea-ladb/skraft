@@ -7,7 +7,7 @@
 //!   plane (its ray, off the geometry; the point inferred, projected, on it). The grid's red
 //!   side is the axes' red one, or their green one when the plane is normal to red (OCL's
 //!   `_get_handle_axes`). Each side stops at the least length the measure allows.
-//! - **Typed**: two distances `x; y` (what the measure says), two counts `3x; /4` (an empty one
+//! - **Typed**: two distances `x; y` (what the measure says), two counts `x3; /4` (an empty one
 //!   is one copy); `/1; /1` by default. The copy modifier tapped toggles the mirror (one copy
 //!   per side only): the side copies mirrored, the corner one turned half a turn.
 //! - **Then**: the copies made, the tool is the previous one (docs/tools/interaction.md#the-previous-tool):

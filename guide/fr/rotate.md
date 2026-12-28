@@ -37,9 +37,9 @@ un quart de tour donne un huitième de tour, en une seule étape à annuler. Cel
 qu'aucune autre pièce n'est sélectionnée et qu'aucun nouveau centre n'est cliqué.
 
 Pour tourner une copie, l'original restant en place, taper la touche de copie (Option sur Mac,
-Ctrl ailleurs) avant l'angle. Juste après, `5x` en fait cinq copies au même angle, et `/6`
+Ctrl ailleurs) avant l'angle. Juste après, `x5` en fait cinq copies au même angle, et `/6`
 répartit six copies sur l'angle donné, la dernière à l'angle entier. Six chaises autour d'une
-table ronde : une copie à `60`, puis `5x`.
+table ronde : une copie à `60`, puis `x5`.
 
 ## Taper les cotes
 
@@ -51,7 +51,7 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
   demi-tour : `200°`, pas `-160°`. Avant que la souris ait tourné, le sens est l'inverse des
   aiguilles d'une montre autour de l'axe.
 - **Après une rotation** (« Angle ») : un autre angle refait la rotation, dans le même sens.
-- **Après une copie** : un autre angle refait la copie, `5x` en fait cinq au même angle, `/6`
+- **Après une copie** : un autre angle refait la copie, `x5` en fait cinq au même angle, `/6`
   six copies sur l'angle.
 
 ## Les options

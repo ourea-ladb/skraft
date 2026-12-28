@@ -10,7 +10,7 @@
 //!   the arrow keys lock an axis. The cursor stops at the least distance the measure allows (the
 //!   copies never overlap).
 //! - **Typed**: a distance (what the measure option says: edge to edge, centre to centre,
-//!   between the copies), a count `5x` (5 copies at the step) or `/5` (5 copies over the way;
+//!   between the copies), a count `x5` (5 copies at the step) or `/5` (5 copies over the way;
 //!   `/1` by default). The copy modifier tapped toggles the mirror (one copy only).
 //! - **Then**: the copies made, the tool is the previous one (docs/tools/interaction.md#the-previous-tool):
 //!   a distance or a count typed after them makes them again, in their place in the history

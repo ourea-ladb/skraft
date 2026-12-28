@@ -5,7 +5,7 @@
 //! past them:
 //!
 //! - **Slice**: a click slices. Every part crossed becomes a module of its source and its slabs.
-//! - **Distribute**: `5x` planes, `/5` pieces, spacings `600;` (the first pieces,
+//! - **Distribute**: `x5` planes, `/5` pieces, spacings `600;` (the first pieces,
 //!   `;300` the last), over the selection's extent from its end nearest the reference; Shift with
 //!   `+` / `−` one plane more or fewer. A click or Enter slices.
 //!
@@ -207,7 +207,7 @@ impl SliceTool {
         self.number = self.number.max(typed).max(1);
     }
 
-    /// The pieces typed (`5x`, `/5`): the planes spread, none for `0x`; a divisor under 2
+    /// The pieces typed (`x5`, `/5`): the planes spread, none for `x0`; a divisor under 2
     /// refused.
     fn count(&mut self, c: &[Option<Repeat>]) -> Vec<Command> {
         match c.first().copied().flatten().map(Repeat::inner) {
@@ -276,7 +276,7 @@ impl CutTool for SliceTool {
             }
             Rest::Other => match input {
                 ToolInput::Value(VcbValue::Counts(c)) => {
-                    // `0x`: the generator keeps its planes.
+                    // `x0`: the generator keeps its planes.
                     if matches!(c.first().copied().flatten(), None | Some(Repeat::Times(0))) {
                         return vec![];
                     }
@@ -297,7 +297,7 @@ impl CutTool for SliceTool {
 }
 
 /// A value typed after the slicing (docs/tools/interaction.md#the-previous-tool): the planes
-/// placed again from the same parts and reference — a distance, or planes spread (`5x`, `/5`,
+/// placed again from the same parts and reference — a distance, or planes spread (`x5`, `/5`,
 /// spacings), whichever was done —, in its place.
 impl Replays for SliceTool {
     cut_replays!();

@@ -499,7 +499,7 @@ fn shape_offset_moves_the_outline() {
     let (lo, _) = bounds_of(&e, &EntityPath::root(drawn(&e)));
     assert!((lo.x + 172.0).abs() < 1e-3, "diameter 50, radius 28: {lo}");
 
-    // Move keeps `5x` for its copies.
+    // Move has none.
     e.set_tool(ToolKind::Move);
     assert!(e.tool_options().iter().all(|o| o.key != "offset"));
 }
@@ -1139,10 +1139,14 @@ fn move_with_axis_lock_and_typed_distance_then_copy() {
     let dz = lo.z;
     assert!((dz.abs() - 100.0).abs() < 1e-6, "{lo}");
 
-    // `3x`: an array of 3 at the same step, in place of the copy; retyped `/4`: 4 copies
+    // `x3`: an array of 3 at the same step, in place of the copy; retyped `/4`: 4 copies
     // spread over the step; both one undo step.
     let steps = e.history().journal().count();
+    // Its sign behind: refused, saying what to type, the copy left as it is.
     e.input(ToolInput::Vcb("3x".into()));
+    assert_eq!(e.document().root_module().children().len(), 2);
+    assert!(e.last_notice().contains(&skraft_i18n::t!("tool.vcb.sign_first", count = "x3")), "{}", e.last_notice());
+    e.input(ToolInput::Vcb("x3".into()));
     assert_eq!(e.document().root_module().children().len(), 4);
     assert_eq!(e.selection().len(), 3);
     let top =
@@ -2122,7 +2126,7 @@ fn copies_and_arrays_need_no_kernel_and_a_refused_array_gives_the_copy_back() {
     assert!(matches!(e.apply(copy.clone()), Ok(Some(_))), "done at once, more occurrences of the part");
     assert_eq!(e.document().root_module().children().len(), 2);
 
-    // `5x` typed after the copy: the copy is replaced by the array, at once, in one step.
+    // `x5` typed after the copy: the copy is replaced by the array, at once, in one step.
     e.run(Command::Replace {
         previous: Box::new(copy.clone()),
         op: Box::new(Operation::Array { context: root, entities: vec![s], step: t, count: 5 }),
@@ -2789,14 +2793,14 @@ fn machinings_are_picked_moved_copied_arrayed_and_erased_in_the_open_part() {
     assert!(close(machinings(&e, board)[0].placement.translation, DVec3::new(150.0, 100.0, -5.0)));
     assert_eq!(e.selection(), &[hole], "moved, kept");
 
-    // A copy 50 further, then `3x`: an array of three, every occurrence shows them.
+    // A copy 50 further, then `x3`: an array of three, every occurrence shows them.
     e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
     click(&mut e, DVec3::new(150.0, 100.0, 25.0));
     e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(300.0, 100.0, 25.0)) });
     e.input(ToolInput::Vcb("50".into()));
     assert_eq!(machinings(&e, board).len(), 2, "{}", e.status());
-    e.input(ToolInput::Vcb("3x".into()));
+    e.input(ToolInput::Vcb("x3".into()));
     let ms = machinings(&e, board);
     assert_eq!(ms.len(), 4, "{}", e.status());
     let mut xs: Vec<f64> = ms.iter().map(|m| m.placement.translation.x).collect();
@@ -7159,7 +7163,7 @@ fn copy_along_a_line_by_a_click_then_a_count_and_a_distance() {
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(500.0, 600.0, 0.0)) });
     let badge = |e: &Editor| e.overlay_points().iter().any(|p| p.shape == crate::tools::PointShape::Mirror);
     assert!(badge(&e), "the mirror's badge past the copy");
-    e.input(ToolInput::Vcb("2x".into()));
+    e.input(ToolInput::Vcb("x2".into()));
     assert!(!badge(&e), "not for several copies");
     e.input(ToolInput::Vcb("/1".into()));
     e.input(ToolInput::Vcb("200".into()));
@@ -7275,7 +7279,7 @@ fn distribute_between_two_points_then_spacings_and_a_double_click() {
     assert_eq!(shown(&e), 0);
     assert!(e.view().highlights.iter().any(|h| h.mark == Mark::Ghost));
     // Three pieces, even gaps between the parts: (600 − 54) / 4.
-    e.input(ToolInput::Vcb("3x".into()));
+    e.input(ToolInput::Vcb("x3".into()));
     e.input(ToolInput::Click { px: px(&e, DVec3::new(700.0, 160.0, 0.0)), mods: Modifiers::default() });
     assert!(near(&los(&e), &[236.5, 391.0, 545.5]), "{:?}", los(&e));
     assert!(e.document().root_module().children().iter().any(|o| o.id == shelf), "the source moved, not copied");
@@ -7329,7 +7333,7 @@ fn copy_along_a_grid_by_a_click_then_counts_and_sides() {
     assert!(e.selection().is_empty());
 
     // Two at the step along red, two over the way along green: 3 × 3.
-    e.input(ToolInput::Vcb("2x;/2".into()));
+    e.input(ToolInput::Vcb("x2;/2".into()));
     assert_eq!(occurrences(&e), 9);
     assert!(lows(&e).contains(&(800.0, 150.0)), "{:?}", lows(&e));
     // Then the sides: 1 000 × 600.
@@ -7487,7 +7491,12 @@ fn move_started_as_a_quick_tool_hands_back_after_its_copy_and_takes_a_count() {
     click(&mut e, DVec3::new(200.0, 100.0, 0.0));
     assert_eq!(occurrences(&e), 2);
     assert_eq!(e.tool_kind(), ToolKind::Cuboid);
+    // `3x` is the cuboid's offset, `x3` the copies' count: both taken at the same step.
     e.input(ToolInput::Vcb("3x".into()));
+    assert_eq!(occurrences(&e), 2);
+    let offset = e.tool_options().into_iter().find(|o| o.key == "offset").map(|o| o.value);
+    assert_eq!(offset, Some(OptionValue::Length(3.0)));
+    e.input(ToolInput::Vcb("x3".into()));
     assert_eq!(occurrences(&e), 4, "{}", e.status());
 }
 
@@ -7500,12 +7509,12 @@ fn distribute_and_paint_started_as_quick_tools_hand_back_at_their_action() {
     click(&mut e, DVec3::new(100.0, 150.0, 0.0));
     assert_eq!(e.tool_kind(), ToolKind::Distribute);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(700.0, 160.0, 0.0)) });
-    e.input(ToolInput::Vcb("3x".into()));
+    e.input(ToolInput::Vcb("x3".into()));
     e.input(ToolInput::Click { px: px(&e, DVec3::new(700.0, 160.0, 0.0)), mods: Modifiers::default() });
     assert_eq!(e.document().root_module().children().len(), 3);
     assert_eq!(e.tool_kind(), ToolKind::Cuboid);
     assert_eq!(e.previous_tool(), Some(ToolKind::Distribute));
-    e.input(ToolInput::Vcb("4x".into()));
+    e.input(ToolInput::Vcb("x4".into()));
     assert_eq!(e.document().root_module().children().len(), 4, "{}", e.status());
     e.undo();
 

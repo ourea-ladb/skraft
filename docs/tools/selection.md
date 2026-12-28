@@ -27,7 +27,7 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
   centre (SketchUp's chained moves); Esc lets it go and the tool picks again. Once copied
   (the copy modifier), the selection is let go, as the copy tools' (OCL's restart).
   **Why:** a part is often moved or turned in several goes (two quarter turns, a position
-  adjusted); a tool that makes entities lets them go, its count typed after (`5x`) changing
+  adjusted); a tool that makes entities lets them go, its count typed after (`x5`) changing
   the last copy, and neither the source nor the copies being the obvious one to keep.
 - **Erase and Paint keep the click that acts** (eraser, bucket): Erase lets the selection go
   when it starts (it never erases it; Delete does), then erases what it clicks; Paint still
@@ -133,7 +133,7 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
   together, one history step; `Document::shared_along(occurrences)`. An operation `At` / `Batch`
   selects nothing it makes (its ids are not the context's).
 - `Moved::Deep { groups, unique }` (`Cx::moved_deep(paths, guides)`): Move / Rotate (copies
-  and `5x` arrays too), Delete (`Cx::erase_deep`), Erase (click, sweep, Shift hides) at each
+  and `x5` arrays too), Delete (`Cx::erase_deep`), Erase (click, sweep, Shift hides) at each
   parent; `unique` = the editor's part scope « only this one » and a path shared.
 - **Guides at each component**: a module's guides join its group, whose operation splits
   them from the occurrences as at the context; a part's make a group of their own

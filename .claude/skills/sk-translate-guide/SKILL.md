@@ -36,7 +36,7 @@ change of the French: between two tags they lag, and `scripts/check.sh` says by 
    written, reordering and splitting sentences freely inside a segment. For English, read
    `docs/english.md` first and follow it; its rules on calques hold for any language. For German, `docs/german.md` too. For
    anyone, as the French is: the user's words, not the code's. Keep the structure (one heading for one heading, one list for one list), the values typed
-   (`18;300`, `<582;0;0>`, `2x`) and the code blocks unchanged. Images: the same file names,
+   (`18;300`, `<582;0;0>`, `x2`) and the code blocks unchanged. Images: the same file names,
    from `../images/<language>/`; their alt text translated. Keys named by their platform
    names (Option on Mac, Ctrl elsewhere).
 6. **Check the texts.** Read the translation alone, without the French, and rewrite what has to
