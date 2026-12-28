@@ -2,7 +2,7 @@
 //! (docs/model/undo.md#memory-cap) adds up what its past states hold alone.
 //!
 //! An estimate: the structs' sizes and their vectors' lengths, not the allocator's overhead nor
-//! spare capacity. Walking a record is linear in its size, far cheaper than meshing it.
+//! spare capacity; geometry two records share (`Shared`) counts in each. Walking a record is linear in its size, far cheaper than meshing it.
 
 use std::mem::size_of;
 
@@ -65,11 +65,11 @@ fn face(f: &Face) -> u64 {
         Loop::Edges { edges } => items(edges) + edges.iter().map(|e| curve2(&e.pcurve)).sum::<u64>(),
         Loop::Vertex { .. } => 0,
     });
-    surface(&f.surface) + f.nurbs.as_ref().map_or(0, surface) + items(&f.loops) + loops.sum::<u64>()
+    surface(&f.surface) + f.nurbs.as_deref().map_or(0, surface) + items(&f.loops) + loops.sum::<u64>()
 }
 
 fn edge(e: &Edge) -> u64 {
-    curve(&e.curve) + e.nurbs.as_ref().map_or(0, curve) + items(&e.uses)
+    curve(&e.curve) + e.nurbs.as_deref().map_or(0, curve) + items(&e.uses)
 }
 
 fn brep(b: &Brep) -> u64 {

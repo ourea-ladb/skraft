@@ -433,7 +433,7 @@ fn a_countersunk_hole_is_a_bore_and_a_cone() {
     let mut r = s.record().clone();
     let turned: Vec<usize> = (0..r.faces.len()).filter(|&f| s.face_turned(f as u32).is_some()).collect();
     for f in &turned {
-        r.faces[*f].surface = r.faces[*f].nurbs.take().unwrap();
+        r.faces[*f].surface = r.faces[*f].nurbs.take().unwrap().into_inner();
     }
     let splined = Solid::from_record(r);
     assert!(turned.len() == 2 && turned.iter().all(|&f| splined.face_turned(f as u32).is_none()));

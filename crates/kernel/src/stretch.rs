@@ -384,9 +384,12 @@ impl Stretch {
                     if e.vertices.iter().any(|&v| (plan.vertex_moves[v as usize] - m).abs() > EPS) {
                         return Err(StretchError::Meets(e.uses.first().map_or(0, |u| u.face)));
                     }
-                    translate_curve(&mut e.curve, a * m);
-                    if let Some(n) = &mut e.nurbs {
-                        translate_curve(n, a * m);
+                    // Unmoved, it stays shared with the record it comes from: writing copies it.
+                    if m != 0.0 {
+                        translate_curve(&mut e.curve, a * m);
+                        if let Some(n) = &mut e.nurbs {
+                            translate_curve(n, a * m);
+                        }
                     }
                     kinds.push(EdgeKind::Rigid(m));
                 }
@@ -435,6 +438,7 @@ impl Stretch {
                     scale_face(f, &plan.groups[g].scale, a).map_err(|_| StretchError::Unsupported(fi as u32))?;
                     continue;
                 }
+                FaceRole::Rigid(0.0) => continue,
                 FaceRole::Rigid(m) => {
                     translate_surface(&mut f.surface, a * m);
                     if let Some(n) = &mut f.nurbs {
@@ -449,10 +453,13 @@ impl Stretch {
                 let Loop::Edges { edges } = lp else { continue };
                 for oe in edges {
                     match kinds[oe.edge as usize] {
+                        EdgeKind::Rigid(0.0) => {}
                         EdgeKind::Rigid(m) => shift_pcurve(&mut oe.pcurve, map.shift(m)),
                         EdgeKind::Scaled(scale) => map_pcurve(&mut oe.pcurve, |p| p + map.shift(scale.delta(map.along_at(self, p)))),
                         EdgeKind::Across { old, new, moves } => {
-                            let Curve2::Spline { knots, points } = &mut oe.pcurve else { return Err(StretchError::Unsupported(fi as u32)) };
+                            let Curve2::Spline { knots, points } = &mut *oe.pcurve else {
+                                return Err(StretchError::Unsupported(fi as u32));
+                            };
                             if points.len() != 2 || knots.len() != 4 {
                                 return Err(StretchError::Unsupported(fi as u32));
                             }
@@ -639,7 +646,8 @@ fn scaled_conic(frame: &Frame, radii: [f64; 2], s: &Scale, a: DVec3) -> Curve {
 /// becoming the face's surface; a plane squared again ([`square_plane`]). An analytic surface
 /// without its NURBS form cannot.
 fn scale_face(f: &mut Face, s: &Scale, a: DVec3) -> Result<(), ()> {
-    if let Some(mut n) = f.nurbs.take() {
+    if let Some(n) = f.nurbs.take() {
+        let mut n = n.into_inner();
         scale_surface(&mut n, s, a)?;
         f.surface = n;
         return Ok(());
@@ -782,7 +790,7 @@ impl FaceMap {
                 }
                 let origin = v3(frame.origin);
                 let s = a.dot(z);
-                match &f.nurbs {
+                match f.nurbs.as_deref() {
                     // `origin + v z + …`: v is the height from the origin.
                     None => Ok(FaceMap::Extrusion { z, origin, s, dir: 1, rate: 1.0, t0: 0.0, h0: z.dot(origin), net: Net::None }),
                     Some(Surface::RationalSpline { u_knots, v_knots, homogeneous, .. }) => {
@@ -874,7 +882,7 @@ impl FaceMap {
                 }
                 f.domain[*dir] = domain;
                 if *net != Net::None {
-                    let net = if *net == Net::Shadow { f.nurbs.as_mut() } else { Some(&mut f.surface) };
+                    let net = if *net == Net::Shadow { f.nurbs.as_deref_mut() } else { Some(&mut f.surface) };
                     let Some(Surface::RationalSpline { u_knots, v_knots, homogeneous, .. }) = net else { unreachable!() };
                     let knots = if *dir == 0 { u_knots } else { v_knots };
                     let (k0, k1) = (knots[0], knots[3]);
@@ -958,7 +966,7 @@ fn arc_span(a: DVec3, e: &Edge, frame: &Frame, radii: [f64; 2], ends: [DVec3; 2]
         None => Some((e.interval[0], e.interval[1] - e.interval[0])),
         Some(_) if e.vertices[0] == e.vertices[1] => None,
         Some(n) => {
-            let inner = match n {
+            let inner = match &**n {
                 Curve::Spline { points, .. } if points.len() >= 3 => Some(v3(points[1])),
                 Curve::RationalSpline { homogeneous, .. } if homogeneous.len() >= 3 => Some(dehomogenise(&homogeneous[1])),
                 _ => None,

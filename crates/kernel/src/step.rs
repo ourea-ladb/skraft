@@ -206,7 +206,7 @@ pub(crate) mod read {
                             Curve2::Spline { knots: vec![a, a, b, b], points: vec![[0.0; 2]; 2] }
                         }
                     };
-                    oriented.push(rb::OrientedEdge { edge: new, forward: u.forward, pcurve });
+                    oriented.push(rb::OrientedEdge { edge: new, forward: u.forward, pcurve: pcurve.into() });
                 }
                 loops.push(rb::Loop::Edges { edges: oriented });
             }
@@ -227,7 +227,7 @@ pub(crate) mod read {
                 });
                 edges.push(rb::Edge {
                     curve: e.curve.clone(),
-                    nurbs: e.nurbs.cloned(),
+                    nurbs: e.nurbs.cloned().map(rb::Shared::from),
                     interval: e.interval,
                     vertices: ends,
                     tolerance: e.tolerance,
@@ -239,7 +239,12 @@ pub(crate) mod read {
                 tolerance: face.tolerance,
                 regions: vec![rb::Region { shells: vec![0], void: false }],
                 shells: vec![rb::Shell::Faces { faces: vec![rb::OrientedFace { face: 0, forward: true }], wires: Vec::new() }],
-                faces: vec![rb::Face { surface: face.surface.clone(), nurbs: face.nurbs.cloned(), domain: face.domain, loops }],
+                faces: vec![rb::Face {
+                    surface: face.surface.clone(),
+                    nurbs: face.nurbs.cloned().map(rb::Shared::from),
+                    domain: face.domain,
+                    loops,
+                }],
                 edges,
                 vertices,
             };
@@ -286,7 +291,7 @@ pub(crate) mod read {
                             rb::Loop::Vertex { .. } => None,
                         })
                         .ok_or("the kernel dropped an edge use")?;
-                    let mut pcurve = pc.pcurve.clone();
+                    let mut pcurve = Curve2::clone(&pc.pcurve);
                     if moved > 0.0 && got[1] > got[0] {
                         let knots = match &mut pcurve {
                             Curve2::Spline { knots, .. } | Curve2::RationalSpline { knots, .. } => knots,
