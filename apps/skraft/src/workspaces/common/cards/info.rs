@@ -100,6 +100,9 @@ const INFO_LABELS: &[&str] = &[
     "panel.materials.kind_label",
     "panel.materials.color",
     "panel.materials.look",
+    "panel.entity_info.of_view",
+    "drawing.parts_table.by_material",
+    "drawing.parts_table.columns",
 ];
 
 /// An entity info's grid: label and value columns, the labels' as wide whatever the entity
