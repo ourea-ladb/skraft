@@ -154,11 +154,13 @@ as its base view.
 <!-- src: 76c787ebd9ea -->
 ## Framing a view
 
-<!-- src: d5216a5a5958 -->
+<!-- src: cb888e58c802 -->
 Choose “Frame View”, or double-click a view, to adjust what is visible inside its frame. The frame
-itself does not move. Drag to rotate the image, and use the wheel to zoom. Drag with the right
-button, or slide two fingers on a trackpad, to shift the image. Hold Shift and drag to move the
-viewpoint. Use the bar at the bottom to return to a standard direction, in parallel or perspective
+itself does not move. Drag to rotate the image, and use the wheel to zoom. Hold Shift and drag to
+move the viewpoint. The other mouse buttons and the trackpad work as they do in the 3D view,
+according to your navigation style (see [The view](view.md)): orbiting rotates the image, and panning
+shifts it. The right button also shifts the image, unless your style already uses it for something
+else. Use the bar at the bottom to return to a standard direction, in parallel or perspective
 projection. “Show All” adjusts the scale to fit the content in the frame, while “Fit Frame” adjusts
 the frame to fit the content. Click “Confirm” or press Enter to apply the changes, or click “Cancel”
 or press Esc to leave the view as it was. On a projected view, “Frame View” opens its base view.

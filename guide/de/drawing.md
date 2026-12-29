@@ -165,13 +165,15 @@ Grundansicht.
 <!-- src: 76c787ebd9ea -->
 ## Den Ausschnitt einer Ansicht anpassen
 
-<!-- src: d5216a5a5958 -->
+<!-- src: cb888e58c802 -->
 “Ansichtsausschnitt anpassen” oder ein Doppelklick auf eine Ansicht zeigt, was hinter dem Rahmen der
 Ansicht liegt. Der Rahmen selbst bewegt sich nicht. Ziehen dreht das Bild, das Mausrad zoomt. Ziehen
-mit der rechten Maustaste oder mit zwei Fingern auf dem Trackpad verschiebt das Bild, Ziehen bei
-gedrückter Umschalttaste bewegt den Blickpunkt. Über die Leiste unten lässt sich wieder eine
-genormte Richtung einstellen, parallel oder perspektivisch. “Alles zeigen” passt den Maßstab an den
-Inhalt an, “Rahmen anpassen” den Rahmen. “Bestätigen” oder die Eingabetaste übernimmt die
+bei gedrückter Umschalttaste bewegt den Blickpunkt. Die übrigen Maustasten und das Trackpad
+funktionieren wie in der 3D-Ansicht, je nach Navigationsstil (siehe [Die Ansicht](view.md)): Beim
+Orbit dreht sich das Bild, beim Schwenken verschiebt es sich. Auch die rechte Maustaste verschiebt
+das Bild, sofern der Navigationsstil sie nicht anders belegt. Über die Leiste unten lässt sich wieder
+eine genormte Richtung einstellen, parallel oder perspektivisch. “Alles zeigen” passt den Maßstab an
+den Inhalt an, “Rahmen anpassen” den Rahmen. “Bestätigen” oder die Eingabetaste übernimmt die
 Änderungen, “Abbrechen” oder Esc lässt die Ansicht, wie sie war. Bei einer projizierten Ansicht
 öffnet “Ansichtsausschnitt anpassen” die Grundansicht.
 
