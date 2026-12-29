@@ -373,8 +373,8 @@ pub fn printed(
 /// [`e_key`]'s.
 pub(super) type LookKey = [u64; 22];
 
-/// What of a view's look changes its picture and lines: how far apart its parts are, its direction, and a perspective's eye,
-/// opening and frame.
+/// What of a view's look changes its picture and lines: how far apart its parts are, its
+/// direction, and a perspective's eye, opening and frame.
 pub(super) fn e_key(r: &Resolved<'_>) -> LookKey {
     let f = &r.frame;
     let mut k = LookKey::default();

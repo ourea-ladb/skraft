@@ -613,8 +613,7 @@ fn draw_dimension(
     let Ink { painter, e, d, accent, .. } = *k;
     let el = shown.element;
     let r = d.resolve_as(dim.view, shown.projection)?;
-    let centre = views.get(e, dim.view, &r).centre()?;
-    let shape = skraft_model::drawing::dims::shape(e.document(), &r, centre, dim);
+    let shape = views.dim(e, el.id, dim, &r)?;
     if !shape.drawn() {
         return None;
     }

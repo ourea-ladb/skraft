@@ -411,8 +411,7 @@ pub(super) fn dim_lines(e: &Editor, st: &mut SheetState, sheet: Id, skip: Option
         if shown.hidden || Some(el.id) == skip {
             continue;
         }
-        let Some((r, c)) = view_map(e, d, &mut st.views, other.view, shown.projection) else { continue };
-        let s = skraft_model::drawing::dims::shape(e.document(), &r, c, other);
+        let Some(s) = d.resolve_as(other.view, shown.projection).and_then(|r| st.views.dim(e, el.id, other, &r)) else { continue };
         let t = shown.transform;
         out.push((t.transform_point2(s.grip), t.transform_vector2(DVec2::from_angle(s.text_angle))));
     }

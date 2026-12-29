@@ -17,7 +17,8 @@ pub const EXPLODE_MAX: f64 = 3.0;
 #[derive(Clone, Copy, Debug)]
 pub struct Shown<'a> {
     pub subject: &'a Subject,
-    /// Along each of the subject's axes. 0: as in the model; 1: what stands in the model itself half as far again from its middle.
+    /// Along each of the subject's axes. 0: as in the model; 1: what stands in the model itself
+    /// half as far again from its middle.
     pub explode: DVec3,
 }
 

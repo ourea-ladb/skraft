@@ -15,7 +15,12 @@ pub struct ViewsCache {
     pub(super) views: HashMap<(Id, LookKey), Arc<ViewData>>,
     /// What the parts list says of them.
     pub(super) parts: PartsCache,
+    /// The dimensions as drawn, each for what it is and how its view looks.
+    dims: HashMap<Id, (DimKey, Arc<skraft_model::drawing::dims::DimShape>)>,
 }
+
+/// What a dimension is drawn from: itself, its view's look, scale and place.
+type DimKey = (Dimension, LookKey, [u64; 3]);
 
 /// What a view shows.
 pub(super) struct ViewData {
@@ -170,6 +175,7 @@ impl ViewsCache {
         if key != self.key {
             self.key = key;
             self.views.clear();
+            self.dims.clear();
         }
         // Turned by a gesture, a look a frame: the last few kept.
         let look = (id, e_key(r));
@@ -198,6 +204,26 @@ impl ViewsCache {
                 })
             })
             .clone()
+    }
+
+    /// Dimension `id`, `dim`, on its view `r`, as drawn: finding what it measures walks every part
+    /// its view shows, too long for each frame.
+    pub(super) fn dim(
+        &mut self,
+        e: &Editor,
+        id: Id,
+        dim: &Dimension,
+        r: &Resolved<'_>,
+    ) -> Option<Arc<skraft_model::drawing::dims::DimShape>> {
+        let centre = self.get(e, dim.view, r).centre()?;
+        let place = [r.scale, r.at.x, r.at.y].map(f64::to_bits);
+        let look = e_key(r);
+        if let Some((_, shape)) = self.dims.get(&id).filter(|((d, l, p), _)| *l == look && *p == place && d == dim) {
+            return Some(shape.clone());
+        }
+        let shape = Arc::new(skraft_model::drawing::dims::shape(e.document(), r, centre, dim));
+        self.dims.insert(id, ((dim.clone(), look, place), shape.clone()));
+        Some(shape)
     }
 }
 
