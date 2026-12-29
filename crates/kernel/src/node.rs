@@ -20,6 +20,7 @@ use crate::names::{
     TreeBody, TreeNode, leaf_names, relative, under,
 };
 use crate::snaps::plane_of;
+use crate::topo::faces_of_edge;
 use crate::{Error, Plane, Result, Solid};
 
 /// The attribute the tags are stored under, among the application's ids.
@@ -99,19 +100,7 @@ fn read(k: &mut Kernel, b: &mut Brep, call: &str) -> Result<Read> {
                 .unwrap_or_default()
         })
         .collect();
-    let mut edge_faces = vec![Vec::new(); record.edges.len()];
-    for (fi, f) in record.faces.iter().enumerate() {
-        for l in &f.loops {
-            if let Loop::Edges { edges } = l {
-                for e in edges {
-                    let list: &mut Vec<usize> = &mut edge_faces[e.edge as usize];
-                    if !list.contains(&fi) {
-                        list.push(fi);
-                    }
-                }
-            }
-        }
-    }
+    let edge_faces = record.edges.iter().map(|e| faces_of_edge(e).into_iter().map(|f| f as usize).collect()).collect();
     Ok(Read { record, order, tags, edge_faces })
 }
 
