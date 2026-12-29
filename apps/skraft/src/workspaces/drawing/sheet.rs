@@ -879,8 +879,8 @@ pub fn add_view(e: &mut Editor, st: &mut SheetState) -> Result<(), String> {
     Ok(())
 }
 
-/// The dialog's answer: a new view to place, or view `id` showing `subject`, its scale and place
-/// kept.
+/// The dialog's answer: a new view to place, or view `id` showing `subject`, its scale, its place
+/// and its frame, when it is free, kept.
 pub fn picked(e: &mut Editor, st: &mut SheetState, purpose: Purpose, subject: Subject) -> Result<(), String> {
     match purpose {
         Purpose::New => {
@@ -893,14 +893,54 @@ pub fn picked(e: &mut Editor, st: &mut SheetState, purpose: Purpose, subject: Su
         }
         Purpose::Change(id) => {
             let Some(ElementKind::View(view)) = e.document().drawing().element(id).map(|el| el.kind.clone()) else { return Ok(()) };
-            let ViewKind::Base { subject: was, look, scale, at } = view.kind.clone() else { return Ok(()) };
-            if was == subject {
+            if matches!(&view.kind, ViewKind::Base { subject: was, .. } if *was == subject) {
                 return Ok(());
             }
-            let kind = ElementKind::View(View { kind: ViewKind::Base { subject, look, scale, at }, crop: None, ..view });
-            e.apply(Operation::SetElement { element: id, kind }).map(|_| ())
+            let (view, moved) = showing(e, view, subject);
+            // The bubbles put by hand stay on the paper as the picture does.
+            let d = e.document().drawing();
+            let marks = st.container(d).and_then(|c| d.elements_in(c)).into_iter().flatten().filter_map(|el| match &el.kind {
+                ElementKind::Marks(m) if m.view == id && moved != DVec2::ZERO && !m.moved.is_empty() => {
+                    let mut m = m.clone();
+                    m.moved.iter_mut().for_each(|b| b.at -= moved);
+                    Some(Operation::SetElement { element: el.id, kind: ElementKind::Marks(m) })
+                }
+                _ => None,
+            });
+            let mut all: Vec<Operation> = marks.collect();
+            let set = Operation::SetElement { element: id, kind: ElementKind::View(view) };
+            if all.is_empty() {
+                return e.apply(set).map(|_| ());
+            }
+            all.insert(0, set);
+            e.apply(Operation::Batch(all)).map(|_| ())
         }
     }
+}
+
+/// Base view `view` showing `subject`, and how far on the paper what it hangs on moves. A free
+/// frame stays where it is: what it showed and still shows does not move in it, else the new
+/// subject comes at its middle. An automatic one is the new subject's box, its middle kept.
+fn showing(e: &Editor, view: View, subject: Subject) -> (View, DVec2) {
+    let ViewKind::Base { subject: was, look, scale, at } = view.kind.clone() else { return (view, DVec2::ZERO) };
+    let (frame, perspective) = look.frame();
+    let resolved = |subject| Resolved { subject, frame, perspective, scale, at, crop: view.crop, explode: view.explode };
+    let (mut to, mut crop) = (at, view.crop);
+    // A perspective's eye stands from the subject's middle: its frame alone is kept.
+    if let (Some(c), true) = (view.crop, perspective.is_none()) {
+        // A component is seen in its own axes, the other subjects in the model's.
+        let alike = !matches!(was, Subject::Component(_)) && !matches!(subject, Subject::Component(_));
+        let boxes = alike.then(|| subject_box(e, &resolved(&was)).zip(subject_box(e, &resolved(&subject)))).flatten();
+        let held = boxes.and_then(|((lo, hi), (new_lo, new_hi))| {
+            let by = ((new_lo + new_hi) - (lo + hi)) / 2.0 * scale;
+            let half = (new_hi - new_lo) * scale / 2.0;
+            // In sight still?
+            ((by - half).cmplt(c.hi).all() && (by + half).cmpgt(c.lo).all()).then_some(by)
+        });
+        to = at + held.unwrap_or_else(|| c.middle());
+        crop = Some(skraft_model::Crop { lo: c.lo + at - to, hi: c.hi + at - to });
+    }
+    (View { kind: ViewKind::Base { subject, look, scale, at: to }, crop, ..view }, to - at)
 }
 
 /// The view picked on the sheet shown, if it is still there.
@@ -1375,6 +1415,63 @@ mod tests {
         // The pointer read in its axes: the paper's (287, 10) is its origin.
         let lv = Paperview::new(egui::Pos2::ZERO, DVec2::ZERO, 1.0).placed(place);
         assert!(lv.to_sheet(egui::pos2(287.0, -10.0)).length() < 1e-3);
+    }
+
+    /// A free frame stays on the paper as what its view shows changes, what it still shows not
+    /// moving in it, a bubble put by hand neither; nothing left in sight, the new subject at its
+    /// middle.
+    #[test]
+    fn a_free_frame_stays_as_its_subject_changes() {
+        use skraft_model::{Crop, EntityPath, Marks, MovedMark, Subject};
+        let mut h = skraft_model::History::new(skraft_model::Document::new());
+        let context = h.document().root();
+        let [a, b, far] = [0.0, 200.0, 9000.0].map(|x| {
+            let primitive = skraft_model::Primitive::Box { origin: DVec3::new(x, 0.0, 0.0), size: DVec3::splat(100.0) };
+            let add = Operation::AddPrimitive { context, primitive, placement: DAffine3::IDENTITY, material: None };
+            EntityPath::new(vec![], h.apply(add).unwrap().created[0])
+        });
+        let hold = skraft_kernel::Held::default();
+        let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
+        hold.settle(|| e.poll());
+        let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
+        let (at, crop) = (DVec2::new(200.0, 150.0), Crop { lo: DVec2::splat(-12.0), hi: DVec2::new(20.0, 15.0) });
+        let shows = |paths: &[&EntityPath]| Subject::Occurrences(paths.iter().map(|p| (*p).clone()).collect());
+        let look = Look::Standard(Direction::Front);
+        let view = View {
+            name: "V".into(),
+            kind: ViewKind::Base { subject: shows(&[&a]), look, scale: 0.1, at },
+            style: ViewStyle::Lines,
+            crop: Some(crop),
+            transparent: false,
+            tangent_edges: Default::default(),
+            explode: DVec3::ZERO,
+        };
+        let to = Container::Sheet(sheet);
+        let add = |e: &mut Editor, element| e.apply(Operation::AddElement { to, element }).unwrap().unwrap().element.unwrap();
+        let id = add(&mut e, ElementKind::View(view));
+        let moved = vec![MovedMark { of: a.clone(), at: DVec2::new(3.0, 4.0) }];
+        let marks = add(&mut e, ElementKind::Marks(Marks { moved, ..Marks::new(id) }));
+        let mut st = SheetState::default();
+        st.show_sheet(sheet);
+        // Where the frame and part `a`'s middle are on the paper.
+        let seen = |e: &Editor| {
+            let r = e.document().drawing().resolve(id).unwrap();
+            let (lo, hi) = subject_box(e, &r).unwrap();
+            let middle = r.frame.project(DVec3::splat(50.0)).truncate();
+            (view_frame(e, &r), r.at + (middle - (lo + hi) / 2.0) * r.scale, r.at)
+        };
+        let before = seen(&e);
+        picked(&mut e, &mut st, Purpose::Change(id), shows(&[&a, &b])).unwrap();
+        let after = seen(&e);
+        let same = |a: DVec2, b: DVec2| (a - b).length() < 1e-6;
+        assert!(same(before.0.0, after.0.0) && same(before.0.1, after.0.1), "{before:?} {after:?}");
+        assert!(same(before.1, after.1) && !same(before.2, after.2), "{before:?} {after:?}");
+        let Some(ElementKind::Marks(m)) = e.document().drawing().element(marks).map(|el| el.kind.clone()) else { panic!() };
+        assert!(same(after.2 + m.moved[0].at, before.2 + DVec2::new(3.0, 4.0)));
+        // Far away: at the frame's middle.
+        picked(&mut e, &mut st, Purpose::Change(id), shows(&[&far])).unwrap();
+        let last = seen(&e);
+        assert!(same(last.0.0, before.0.0) && same(last.0.1, before.0.1) && same(last.2, (before.0.0 + before.0.1) / 2.0));
     }
 
     #[test]

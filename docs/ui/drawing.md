@@ -113,7 +113,11 @@ stand. For a new view the 3D selection (or the part open) comes ticked; it is th
 click, its frame following the pointer over the active sheet, at the largest standard scale
 fitting half the paper, Esc giving up. A group chosen stays one, following the model, until a row
 is ticked or unticked: the view then shows the rows ticked. A view's marks and parts lists have the
-« Montre » field too, their view's. A view whose content changes keeps its scale and place; a
+« Montre » field too, their view's.
+
+A view whose content changes keeps its scale and place, and its frame when it is free: what it
+shows before and after does not move in it (`sheet::showing`); a subject out of its sight comes at
+its middle. A
 dimension whose anchor is no longer shown becomes an orphan.
 
 ### Framing a view
@@ -150,7 +154,7 @@ cropped becomes free. A perspective view's frame is always free.
 view without one shows its whole subject. A parallel view keeps its exact scale, so its dimensions
 stay right; they stay drawn outside the frame. The **handles** crop it: the corner moves, the
 opposite one and the picture stay. With Shift, a parallel view's handle changes its scale, which
-takes the crop along. Another direction or subject from the entity info drops the crop.
+takes the crop along. Another direction from the entity info drops the crop.
 
 ### Perspective views
 

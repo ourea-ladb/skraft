@@ -49,5 +49,5 @@ an oblique view placed well in its frame.
 
 - `View::crop` is optional in the file: files without one read as before.
 - A dimension may stand outside its view's crop: it stays drawn.
-- A crop falls when the view's direction or subject changes from the entity info: what it framed
-  is no longer there.
+- A crop falls when the view's direction changes from the entity info: what it framed is no
+  longer there. It stays when the subject changes: parts are added to a sheet laid out by hand.
