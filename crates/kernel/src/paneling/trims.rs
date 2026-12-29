@@ -151,7 +151,8 @@ impl<'a> Body<'a> {
     }
 
     /// Where the segment `a`–`b` may enter or leave it: the middles of its pieces between its
-    /// faces, and between even steps.
+    /// faces, and between even steps; none in a piece under a micron, what rounding leaves
+    /// between two faces that lie on one another.
     fn stops(&self, a: DVec3, b: DVec3) -> Vec<DVec3> {
         let mut at: Vec<f64> = (0..=PIECES).map(|k| k as f64 / PIECES as f64).collect();
         let d = b - a;
@@ -172,7 +173,7 @@ impl<'a> Body<'a> {
             }
         }
         at.sort_by(f64::total_cmp);
-        at.windows(2).filter(|w| w[1] - w[0] > 1e-9).map(|w| a + d * ((w[0] + w[1]) / 2.0)).collect()
+        at.windows(2).filter(|w| (w[1] - w[0]) * d.length() > super::geom::GROW).map(|w| a + d * ((w[0] + w[1]) / 2.0)).collect()
     }
 
     /// Its edges moved `depth` under both their faces (over them when negative), those near the

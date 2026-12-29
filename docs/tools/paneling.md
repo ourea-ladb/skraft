@@ -157,7 +157,8 @@ the kernel's booleans (`Panel::settled`), only on the panels concerned:
 The face a cut leaves is named by the source's face it lies on, or by the one the other panel
 lines (its side's own source for a side). Such panels are compared as they are made, by their
 solids. What runs out or overlaps by less than 0.3 mm is left when the source has curved faces,
-their facets lying up to 0.1 mm off them (0.05 mm else).
+their facets lying up to 0.1 mm off them (0.05 mm else); a panel lying on the source's faces but
+for rounding is within it, not cut.
 
 ## What it makes
 

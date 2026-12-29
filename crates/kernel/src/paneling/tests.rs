@@ -1694,3 +1694,18 @@ fn sides_under_two_chamfers_that_meet_are_lined() {
     }
     assert!(failed.is_empty(), "{} failed:\n{}", failed.len(), failed.join("\n"));
 }
+
+/// A panel that lies on the source's faces, but for the display mesh's rounding, is within it: not
+/// cut, the kernel not asked.
+#[cfg(feature = "engine")]
+#[test]
+fn a_panel_on_the_source_s_faces_is_not_cut() {
+    let source = chamfered_corner(DVec3::new(376.46546031286925, 300.6691767109587, 35.783727404051305), 20.0);
+    let (mesh, _) = source.panel_mesh().unwrap();
+    for normal in [DVec3::NEG_Y, DVec3::NEG_X] {
+        let side =
+            (0..mesh.faces.len()).find(|&f| super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize().distance(normal) < 1e-6);
+        let p = Paneling { faces: vec![side.unwrap()], thickness: -9.0, joint: Joint::Flat, joints: HashMap::new() };
+        assert!(panels(&mesh, &p)[0].is_plain(), "cut with no need: {normal}");
+    }
+}
