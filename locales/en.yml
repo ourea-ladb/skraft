@@ -286,6 +286,7 @@ command_about:
     purge: "Delete the parts and modules that are no longer used anywhere in the model."
   edit:
     move_out: "Move the selected bodies up one level, out of the composition or out of the part."
+    select_all: "Select everything at the open level, or on the sheet shown."
     erase: "Erase the selection."
     group: "Group the selection: parts into a module, bodies into a composition."
     ungroup: "Break up a module or a composition. Its contents stay in place."

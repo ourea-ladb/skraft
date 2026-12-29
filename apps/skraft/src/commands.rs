@@ -687,6 +687,7 @@ pub fn about(id: &str) -> Option<String> {
     Some(match id {
         "tool.select" => t!("command_about.tool.select"),
         "tool.erase" => t!("command_about.tool.erase"),
+        "edit.select_all" => t!("command_about.edit.select_all"),
         "edit.move_out" => t!("command_about.edit.move_out"),
         "components.purge" => t!("command_about.components.purge"),
         "app.journal" => t!("command_about.app.journal"),

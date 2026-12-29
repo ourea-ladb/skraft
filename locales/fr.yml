@@ -326,6 +326,7 @@ command_about:
     purge: "Supprimer du document les pièces et modules qui ne servent plus nulle part."
   edit:
     move_out: "Remonter les corps sélectionnés d'un niveau : hors de la composition, ou hors de la pièce."
+    select_all: "Sélectionner tout ce qui est au niveau ouvert, ou sur la feuille affichée."
     erase: "Effacer la sélection."
     group: "Réunir la sélection : des pièces en un module, des corps en une composition."
     ungroup: "Défaire un module ou une composition : ce qu'il réunissait revient à sa place."

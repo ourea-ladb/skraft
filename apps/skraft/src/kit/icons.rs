@@ -9,6 +9,7 @@ macro_rules! icon {
 }
 
 icon!(SELECT, "select");
+icon!(SELECT_ALL, "select_all");
 icon!(CUBOID, "cuboid");
 icon!(CYLINDER, "cylinder");
 icon!(REGULAR_PRISM, "regular_prism");
@@ -211,6 +212,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.difference" => SUBTRACT,
         "tool.intersection" => INTERSECT,
         "edit.erase" => ERASE,
+        "edit.select_all" => SELECT_ALL,
         "edit.group" => MAKE_GROUP,
         "edit.ungroup" => UNGROUP,
         "edit.make_unique" => UNIQUE,

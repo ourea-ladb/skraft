@@ -72,8 +72,8 @@ Each tab a list of groups, each group a list of commands of the registry
   [Export Flat](../tools/export-flat.md)). **Why** a tab: these tools make a file of one part, for a
   machine; Inspect only looks at the model. Importing and exporting the whole model in 3D stay in
   the file menu.
-- A fixed **Selection** group (Select, Eraser) stays at the left of every tab, before the tabs'
-  own groups.
+- A fixed **Selection** group (Select, Eraser, Select all; Select and Eraser pinned) stays at the
+  left of every tab, before the tabs' own groups.
 - The tab shown is remembered per workspace (preference). A shortcut runs its command whatever
   the tab (among the workspace's commands, [Workspaces](workspaces.md#commands-available)): the
   ribbon does not switch tabs. A running tool out of sight lights what holds it, as a command
