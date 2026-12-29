@@ -27,11 +27,6 @@ pub struct PartsCache {
     marks: Vec<(MarksKey, Arc<Vec<PartMark>>)>,
 }
 
-/// A shape's box, its mesh's or its vertices'.
-fn bounds(e: &Editor, shape: &Arc<skraft_model::kernel::Solid>) -> Option<(DVec3, DVec3)> {
-    e.scene().bounds_of(shape).or_else(|| shape.vertex_bounds())
-}
-
 impl PartsCache {
     /// The parts view `view` of `d` shows, grouped, sorted and numbered as the parts list does.
     pub fn shown(&mut self, e: &Editor, d: &Drawing, view: Id) -> Arc<Vec<Group>> {
@@ -50,7 +45,7 @@ impl PartsCache {
         let doc = e.document();
         let options = doc.parts_options().cloned().unwrap_or_default();
         let whole = self.whole_kept(e);
-        cutlist::shown(doc, subject, &options, &whole, |shape| bounds(e, shape))
+        cutlist::shown(doc, subject, &options, &whole, |shape| e.scene().box_of(shape))
     }
 
     /// Starts over once the document or its meshes changed.
@@ -66,7 +61,7 @@ impl PartsCache {
         let doc = e.document();
         let make = || {
             let options = doc.parts_options().cloned().unwrap_or_default();
-            Arc::new(cutlist::whole(doc, cutlist::rows(doc, |shape| bounds(e, shape)), &options))
+            Arc::new(cutlist::whole(doc, cutlist::rows(doc, |shape| e.scene().box_of(shape)), &options))
         };
         self.whole.get_or_insert_with(make).clone()
     }
@@ -265,7 +260,7 @@ impl ViewsCache {
             Some(laid) => laid,
             None => {
                 let frame = frame_of(&r, data.bx3.map(|(lo, hi)| (lo.truncate(), hi.truncate())));
-                let bounds = |p: &skraft_model::PlacedPart| e.scene().bounds_of(&p.shape).or_else(|| p.shape.vertex_bounds());
+                let bounds = |p: &skraft_model::PlacedPart| e.scene().box_of(&p.shape);
                 let laid = Arc::new(skraft_model::drawing::marks::marks(&r, data.centre()?, frame, &data.placed, &groups, m, bounds));
                 self.parts.marks.push((key, laid.clone()));
                 laid

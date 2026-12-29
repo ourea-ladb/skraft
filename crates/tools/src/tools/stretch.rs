@@ -220,7 +220,7 @@ fn turned_bodies(cx: &Cx<'_>, part: &skraft_model::Part, t: DAffine3, only: Opti
             let at = t * b.placement;
             // Exact corners of its own box, placed.
             let shape = part.solid_of(b);
-            let (lo, hi) = cx.scene.bounds_of(shape).or_else(|| shape.vertex_bounds())?;
+            let (lo, hi) = cx.scene.box_of(shape)?;
             let (lo, hi) = skraft_kernel::placed_bounds(&at, lo, hi);
             Some((lo, hi, at.matrix3.z_axis.normalize()))
         })

@@ -220,7 +220,7 @@ impl PartsListState {
         if !fresh {
             let scene = editor.scene();
             let doc = editor.document();
-            let all = rows(doc, |shape| scene.bounds_of(shape).or_else(|| shape.vertex_bounds()));
+            let all = rows(doc, |shape| scene.box_of(shape));
             // The whole model's groups, in the strategy's order, numbered (decision 0081).
             let whole = whole(doc, all.clone(), &options);
             // The selection's parts only, as OpenCutList's list of a selection: each row its

@@ -1035,6 +1035,11 @@ impl DisplayScene {
         matches!(c.state, State::Ready | State::Preview).then_some(c.part.bounds).flatten()
     }
 
+    /// [`DisplayScene::bounds_of`], its vertices' box until the kernel has given its display.
+    pub fn box_of(&self, solid: &Arc<Solid>) -> Option<(DVec3, DVec3)> {
+        self.bounds_of(solid).or_else(|| solid.vertex_bounds())
+    }
+
     /// Roughly the bytes `solid` holds: its record, and the mesh and snaps kept for it here
     /// (the undo history's weight, docs/model/undo.md#memory-cap).
     pub fn solid_bytes(&self, solid: &Arc<Solid>) -> u64 {
