@@ -27,13 +27,15 @@ pub struct PartsCache {
     marks: Vec<(MarksKey, Arc<Vec<PartMark>>)>,
 }
 
+/// A shape's box, its mesh's or its vertices'.
+fn bounds(e: &Editor, shape: &Arc<skraft_model::kernel::Solid>) -> Option<(DVec3, DVec3)> {
+    e.scene().bounds_of(shape).or_else(|| shape.vertex_bounds())
+}
+
 impl PartsCache {
     /// The parts view `view` of `d` shows, grouped, sorted and numbered as the parts list does.
     pub fn shown(&mut self, e: &Editor, d: &Drawing, view: Id) -> Arc<Vec<Group>> {
-        let key = (e.history().revision(), e.scene().generation());
-        if key != self.key {
-            *self = PartsCache { key, ..PartsCache::default() };
-        }
+        self.refresh(e);
         if let Some(groups) = self.shown.get(&view) {
             return groups.clone();
         }
@@ -47,9 +49,26 @@ impl PartsCache {
     fn groups_of(&mut self, e: &Editor, subject: &Subject) -> Vec<Group> {
         let doc = e.document();
         let options = doc.parts_options().cloned().unwrap_or_default();
-        let bounds = |shape: &Arc<skraft_model::kernel::Solid>| e.scene().bounds_of(shape).or_else(|| shape.vertex_bounds());
-        let whole = self.whole.get_or_insert_with(|| Arc::new(cutlist::whole(doc, cutlist::rows(doc, bounds), &options)));
-        cutlist::shown(doc, subject, &options, whole, bounds)
+        let whole = self.whole_kept(e);
+        cutlist::shown(doc, subject, &options, &whole, |shape| bounds(e, shape))
+    }
+
+    /// Starts over once the document or its meshes changed.
+    fn refresh(&mut self, e: &Editor) {
+        let key = (e.history().revision(), e.scene().generation());
+        if key != self.key {
+            *self = PartsCache { key, ..PartsCache::default() };
+        }
+    }
+
+    /// The whole model's groups.
+    fn whole_kept(&mut self, e: &Editor) -> Arc<Vec<Group>> {
+        let doc = e.document();
+        let make = || {
+            let options = doc.parts_options().cloned().unwrap_or_default();
+            Arc::new(cutlist::whole(doc, cutlist::rows(doc, |shape| bounds(e, shape)), &options))
+        };
+        self.whole.get_or_insert_with(make).clone()
     }
 
     /// Table `t` laid out for a view of `subject` not there yet.
@@ -321,6 +340,12 @@ impl SheetState {
     /// The parts view `view` shows, as the parts list groups them.
     pub fn shown_parts(&mut self, e: &Editor, view: Id) -> Arc<Vec<Group>> {
         self.views.parts.shown(e, e.document().drawing(), view)
+    }
+
+    /// The groups of the parts list, the whole model's.
+    pub fn whole_parts(&mut self, e: &Editor) -> Arc<Vec<Group>> {
+        self.views.parts.refresh(e);
+        self.views.parts.whole_kept(e)
     }
 }
 

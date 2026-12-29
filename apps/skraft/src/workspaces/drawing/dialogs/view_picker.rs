@@ -1,16 +1,18 @@
 //! The dialog choosing what a view shows (docs/ui/drawing.md#choosing-what-a-view-shows, decision
-//! 0051): the whole model, or occurrences ticked in the model's tree.
+//! 0051): the whole model, a group of the parts list, or occurrences ticked in the model's tree.
 
 use crate::workspaces::common::occurrence_name::{self, NameInk};
 use std::collections::HashSet;
 
 use skraft_i18n::t;
-use skraft_model::{ComponentKind, Document, EntityPath, Id, Subject};
+use skraft_model::cutlist::Group;
+use skraft_model::{ComponentKind, Document, EntityPath, Id, PartsGroup, Subject};
 use skraft_tools::Editor;
 use skraft_tools::search::Matcher;
 
 use crate::kit::widgets::{Confirm, ModalBox, Tick, confirm_buttons, tick, tree_row};
 use crate::workspaces::common::cards::catalog::{LIST_ROW, LIST_THUMB};
+use crate::workspaces::common::parts_table::{self, group_title, swatch, title_text};
 
 /// The list's height and the dialog's width (points); a level's indent.
 const LIST_HEIGHT: f32 = 340.0;
@@ -53,7 +55,8 @@ struct Row {
 #[derive(Clone, Debug)]
 pub struct ViewPicker {
     pub purpose: Purpose,
-    /// What it was opened on: kept as it is unless the user changes the ticks.
+    /// What it was opened on, or the group chosen since: kept as it is unless the user changes the
+    /// ticks.
     original: Subject,
     checked: Vec<EntityPath>,
     touched: bool,
@@ -123,19 +126,47 @@ pub fn subject_of_paths(doc: &Document, paths: &[EntityPath]) -> Subject {
 impl ViewPicker {
     /// Opened on `subject`, what it shows ticked and in sight.
     pub fn new(doc: &Document, purpose: Purpose, subject: Subject) -> ViewPicker {
-        let checked = match &subject {
+        let checked = Self::ticked_by(doc, &subject);
+        let mut picker =
+            ViewPicker { purpose, original: subject, checked, touched: false, search: String::new(), unfolded: HashSet::new(), rows: None };
+        picker.unfold_ticked();
+        picker
+    }
+
+    /// The rows `subject` ticks.
+    fn ticked_by(doc: &Document, subject: &Subject) -> Vec<EntityPath> {
+        match subject {
             Subject::Model => Vec::new(),
             Subject::Component(c) => first_path(doc, doc.root(), *c, &mut Vec::new()).into_iter().collect(),
             Subject::Occurrences(paths) => paths.clone(),
             Subject::Group(g) => skraft_model::cutlist::paths_in_group(doc, g),
-        };
-        let mut unfolded = HashSet::new();
-        for p in &checked {
+        }
+    }
+
+    /// Puts the rows ticked in sight.
+    fn unfold_ticked(&mut self) {
+        for p in &self.checked {
             for n in 1..=p.occurrences.len() {
-                unfolded.insert(p.occurrences[..n].to_vec());
+                self.unfolded.insert(p.occurrences[..n].to_vec());
             }
         }
-        ViewPicker { purpose, original: subject, checked, touched: false, search: String::new(), unfolded, rows: None }
+        self.rows = None;
+    }
+
+    /// Chooses group `of`, which stays one as the model changes; its parts now ticked.
+    fn choose_group(&mut self, doc: &Document, of: PartsGroup) {
+        self.original = Subject::Group(of);
+        self.checked = Self::ticked_by(doc, &self.original);
+        self.touched = false;
+        self.unfold_ticked();
+    }
+
+    /// The group chosen, its ticks left alone.
+    fn group(&self) -> Option<PartsGroup> {
+        match self.original {
+            Subject::Group(g) if !self.touched => Some(g),
+            _ => None,
+        }
     }
 
     fn tick(&self, path: &EntityPath) -> Tick {
@@ -175,8 +206,15 @@ impl ViewPicker {
         if self.touched { subject_of_paths(doc, &self.checked) } else { self.original.clone() }
     }
 
-    /// The dialog, this frame.
-    pub fn show(&mut self, ctx: &egui::Context, e: &Editor, thumbnails: &mut crate::system::thumbnails::Thumbnails, doc_id: u64) -> Answer {
+    /// The dialog, this frame; `groups`, the parts list's.
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        e: &Editor,
+        groups: &[Group],
+        thumbnails: &mut crate::system::thumbnails::Thumbnails,
+        doc_id: u64,
+    ) -> Answer {
         let doc = e.document();
         let typing = ctx.memory(|m| m.focused().is_some());
         let revision = e.history().revision();
@@ -198,8 +236,9 @@ impl ViewPicker {
                 .clone();
                 let searching = !self.search.trim().is_empty();
                 // The whole model, above the tree.
-                let (whole, ticked) = tree_row(ui, LIST_ROW, self.checked.is_empty(), false, crate::kit::widgets::Band::None, |ui| {
-                    let ticked = tick(ui, if self.checked.is_empty() { Tick::Yes } else { Tick::No }).clicked();
+                let all = self.checked.is_empty() && self.group().is_none();
+                let (whole, ticked) = tree_row(ui, LIST_ROW, all, false, crate::kit::widgets::Band::None, |ui| {
+                    let ticked = tick(ui, if all { Tick::Yes } else { Tick::No }).clicked();
                     ui.add(egui::Label::new(t!("drawing.subject.model")).selectable(false));
                     ticked
                 });
@@ -208,7 +247,12 @@ impl ViewPicker {
                     self.whole_model();
                 }
                 ui.separator();
-                let (mut toggled, mut folded) = (None, None);
+                let units = &doc.settings().units;
+                let m = Matcher::new(&self.search);
+                let groups: Vec<(&Group, (String, Option<String>))> = groups.iter().map(|g| (g, parts_table::title(g, units))).collect();
+                let groups: Vec<_> =
+                    groups.into_iter().filter(|(_, (name, dim))| m.name([title_text(name, dim.as_deref()).0.as_str()])).collect();
+                let (mut toggled, mut folded, mut grouped) = (None, None, None);
                 // The library's size: one thumbnail each, drawn once.
                 let px = ((crate::system::thumbnails::TILE * ctx.pixels_per_point()).round() as u32).clamp(16, 512);
                 egui::ScrollArea::vertical()
@@ -217,9 +261,32 @@ impl ViewPicker {
                     .min_scrolled_height(LIST_HEIGHT)
                     .auto_shrink(false)
                     .scroll_source(crate::kit::touch::scroll(ui.ctx()))
-                    .show_rows(ui, LIST_ROW, rows.len(), |ui, range| {
+                    // The parts list's groups, then the model's tree.
+                    .show_rows(ui, LIST_ROW, groups.len() + rows.len(), |ui, range| {
                         ui.set_min_width(ui.available_width());
-                        for row in &rows[range] {
+                        for k in range {
+                            if let Some((g, (name, dim))) = groups.get(k) {
+                                let of = g.kind.group();
+                                let on = self.group() == Some(of);
+                                let (response, ticked) = tree_row(ui, LIST_ROW, on, false, crate::kit::widgets::Band::None, |ui| {
+                                    let ticked = tick(ui, if on { Tick::Yes } else { Tick::No }).clicked();
+                                    swatch(ui, e, g);
+                                    ui.add(
+                                        egui::Label::new(group_title(ui, name, dim.as_deref(), false, true)).selectable(false).truncate(),
+                                    );
+                                    ticked
+                                });
+                                crate::kit::handles::publish(|| format!("view_picker.group:{k}"), response.rect);
+                                if k + 1 == groups.len() && !rows.is_empty() {
+                                    let y = response.rect.bottom() + ui.spacing().item_spacing.y / 2.0;
+                                    ui.painter().hline(ui.max_rect().x_range(), y, ui.visuals().widgets.noninteractive.bg_stroke);
+                                }
+                                if (response.clicked() || ticked) && !on {
+                                    grouped = Some(of);
+                                }
+                                continue;
+                            }
+                            let row = &rows[k - groups.len()];
                             let ticks = self.tick(&row.path);
                             let key = chain(&row.path);
                             let open = self.unfolded.contains(&key);
@@ -254,6 +321,9 @@ impl ViewPicker {
                             }
                         }
                     });
+                if let Some(of) = grouped {
+                    self.choose_group(doc, of);
+                }
                 if let Some(path) = toggled {
                     self.toggle(&path);
                 }
@@ -307,6 +377,18 @@ mod tests {
         assert_eq!(p.checked, vec![path(&[1])], "a covered row does not change");
         p.toggle(&path(&[1]));
         assert!(p.checked.is_empty());
+    }
+
+    #[test]
+    fn a_group_chosen_stays_one_until_a_row_is_ticked() {
+        let doc = Document::new();
+        let mut p = ViewPicker::new(&doc, Purpose::New, Subject::Model);
+        p.toggle(&path(&[1]));
+        p.choose_group(&doc, PartsGroup::Bare);
+        assert_eq!((p.subject(&doc), p.group()), (Subject::Group(PartsGroup::Bare), Some(PartsGroup::Bare)));
+        p.toggle(&path(&[1]));
+        p.toggle(&path(&[2]));
+        assert_eq!((p.subject(&doc), p.group()), (Subject::Occurrences(vec![path(&[1]), path(&[2])]), None));
     }
 
     #[test]

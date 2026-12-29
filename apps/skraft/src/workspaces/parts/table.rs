@@ -16,7 +16,7 @@ use skraft_tools::Editor;
 
 use crate::commands::Action;
 use crate::kit::style::{Tip, bold};
-use crate::workspaces::common::parts_table::{Column, columns, title, title_text};
+use crate::workspaces::common::parts_table::{Column, columns, group_title, swatch, title};
 
 use skraft_model::cutlist::{Category, Group, GroupKind, PartsOptions, Row, RowKey, Total, dim_key, part_of, rows, whole};
 
@@ -1172,38 +1172,6 @@ fn centre(ui: &mut egui::Ui, text: &str) {
     let font = egui::TextStyle::Body.resolve(ui.style());
     let width = ui.painter().layout_no_wrap(text.to_owned(), font, egui::Color32::WHITE).size().x;
     ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
-}
-
-/// A group's title (« CP Bouleau / 25 »), in a summary row and its block's title: the material
-/// and the slash in the regular weight, the dimension in bold — off standard, in the warning's
-/// colour; faint while the group is hidden. Without a dimension (no material, the bought
-/// items), its name alone, regular.
-fn group_title(ui: &egui::Ui, name: &str, dim: Option<&str>, off: bool, shown: bool) -> egui::text::LayoutJob {
-    let v = ui.visuals();
-    let (ink, warn) = if shown { (v.text_color(), v.warn_fg_color) } else { (v.weak_text_color(), v.warn_fg_color.gamma_multiply(0.5)) };
-    let regular = egui::TextStyle::Body.resolve(ui.style());
-    let bold = crate::kit::style::semibold(regular.size);
-    let format = |font_id: &egui::FontId, color| egui::TextFormat { font_id: font_id.clone(), color, ..Default::default() };
-    let (full, at) = title_text(name, dim);
-    let mut job = egui::text::LayoutJob::default();
-    job.append(&full[..at], 0.0, format(&regular, ink));
-    if at < full.len() {
-        job.append(&full[at..], 0.0, format(&bold, if off { warn } else { ink }));
-    }
-    job
-}
-
-/// A group's mark before its title, its texts lined up: its material's swatch; the « Aucune »
-/// swatch without material, its room empty for the bought items (their type's mark says them).
-fn swatch(ui: &mut egui::Ui, editor: &Editor, g: &Group) {
-    let (rect, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
-    let materials = crate::workspaces::common::cards::materials::paint_material;
-    match &g.kind {
-        GroupKind::Material { material, .. } => materials(ui, editor.document(), rect, *material, 2.0),
-        GroupKind::None => crate::workspaces::common::cards::materials::paint_none(ui, rect, ui.visuals().weak_text_color(), 2.0),
-        // No material: its type's mark says it ([`kind_of`]).
-        GroupKind::Bought => {}
-    }
 }
 
 /// Is the row of the cell `ui` hovered, the pointer anywhere across `clip` (the table's) on its

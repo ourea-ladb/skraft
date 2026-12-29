@@ -10,7 +10,8 @@ impl SkraftApp {
         let Some(d) = self.docs.active_mut() else { return };
         let Some(mut picker) = d.sheet.picker.take() else { return };
         let doc = d.id;
-        match picker.show(ctx, &d.editor, &mut self.viewport.thumbnails, doc) {
+        let groups = d.sheet.whole_parts(&d.editor);
+        match picker.show(ctx, &d.editor, &groups, &mut self.viewport.thumbnails, doc) {
             crate::workspaces::drawing::dialogs::view_picker::Answer::Open => d.sheet.picker = Some(picker),
             crate::workspaces::drawing::dialogs::view_picker::Answer::Cancel => {}
             crate::workspaces::drawing::dialogs::view_picker::Answer::Done(subject) => {

@@ -160,6 +160,38 @@ pub(crate) fn chip(editor: &Editor, g: &Group) -> Option<Color32> {
     Some(Color32::from_rgb(r, g, b))
 }
 
+/// A group's title (« CP Bouleau / 25 »), in a summary row and its block's title: the material
+/// and the slash in the regular weight, the dimension in bold — off standard, in the warning's
+/// colour; faint while the group is hidden. Without a dimension (no material, the bought
+/// items), its name alone, regular.
+pub(crate) fn group_title(ui: &egui::Ui, name: &str, dim: Option<&str>, off: bool, shown: bool) -> egui::text::LayoutJob {
+    let v = ui.visuals();
+    let (ink, warn) = if shown { (v.text_color(), v.warn_fg_color) } else { (v.weak_text_color(), v.warn_fg_color.gamma_multiply(0.5)) };
+    let regular = egui::TextStyle::Body.resolve(ui.style());
+    let bold = crate::kit::style::semibold(regular.size);
+    let format = |font_id: &egui::FontId, color| egui::TextFormat { font_id: font_id.clone(), color, ..Default::default() };
+    let (full, at) = title_text(name, dim);
+    let mut job = egui::text::LayoutJob::default();
+    job.append(&full[..at], 0.0, format(&regular, ink));
+    if at < full.len() {
+        job.append(&full[at..], 0.0, format(&bold, if off { warn } else { ink }));
+    }
+    job
+}
+
+/// A group's mark before its title, its texts lined up: its material's swatch; the « Aucune »
+/// swatch without material, its room empty for the bought items (their type's mark says them).
+pub(crate) fn swatch(ui: &mut egui::Ui, editor: &Editor, g: &Group) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
+    let materials = crate::workspaces::common::cards::materials::paint_material;
+    match &g.kind {
+        GroupKind::Material { material, .. } => materials(ui, editor.document(), rect, *material, 2.0),
+        GroupKind::None => crate::workspaces::common::cards::materials::paint_none(ui, rect, ui.visuals().weak_text_color(), 2.0),
+        // No material: its type's mark says it.
+        GroupKind::Bought => {}
+    }
+}
+
 /// The parts of `g` without a title, as the list prints them (a cutting diagram's layout too):
 /// its columns (the screen's, by its category), a row per part in `g`'s order.
 pub(crate) fn rows_table(g: &Group, units: &Units) -> Table {
