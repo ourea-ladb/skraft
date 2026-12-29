@@ -236,7 +236,8 @@ prompt), `toast.<i>`, `toast.<i>.action`,
 whole window (egui's `request_screenshot`), PNG. `ui.messages` (`clear`): the status bar's
 texts as they changed, the last 200, with their time.
 
-Not yet published as handles: entity info's fields, the palette, the preferences.
+The palette's rows are `palette:<command id>`, its search `palette:search` and `palette:search:clear`.
+Not yet published as handles: entity info's fields, the preferences.
 
 ## Transports
 
