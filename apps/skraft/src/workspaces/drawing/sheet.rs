@@ -590,6 +590,17 @@ impl SheetState {
         Some(d.opened(s.id, &self.open).map_or(Container::Sheet(s.id), |(c, _)| c))
     }
 
+    /// What is tied to the elements picked, not picked itself: a view, those projected from it, its
+    /// dimensions, its marks, its parts lists (docs/ui/drawing.md#tied-elements).
+    pub fn tied(&self, doc: &skraft_model::Document) -> Vec<Id> {
+        if self.selected.is_empty() {
+            return Vec::new();
+        }
+        let mut out = self.container(doc.drawing()).and_then(|c| doc.families(c, &self.selected).ok()).unwrap_or_default();
+        out.retain(|id| !self.selected.contains(id));
+        out
+    }
+
     /// Sheet `id` shown, what was being drawn on the other one dropped.
     pub fn show_sheet(&mut self, id: Id) {
         if self.current != Some(id) {
@@ -1223,7 +1234,8 @@ mod tests {
             let d = e.document().drawing();
             let placed = d.placed(sheet);
             let (mut lines, mut views, mut wanted) = (Default::default(), ViewsCache::default(), Vec::new());
-            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: false, accent: egui::Color32::BLUE, hovered: None };
+            let level =
+                Level { open: &[], place: DAffine2::IDENTITY, printed: false, accent: egui::Color32::BLUE, hovered: None, tied: &[] };
             out = draw_elements(
                 &painter,
                 &pv,
@@ -1334,7 +1346,7 @@ mod tests {
             let pv = Paperview::new(egui::Pos2::ZERO, DVec2::ZERO, 1.0);
             let placed = d.placed(sheet);
             let (mut lines, mut views, mut wanted) = (Default::default(), ViewsCache::default(), Vec::new());
-            let level = Level { open: &[i], place, printed: false, accent: egui::Color32::BLUE, hovered: None };
+            let level = Level { open: &[i], place, printed: false, accent: egui::Color32::BLUE, hovered: None, tied: &[] };
             drawn = draw_elements(
                 &painter,
                 &pv,

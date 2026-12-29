@@ -135,7 +135,7 @@ pub(super) fn draw_other_sheets(
             let on_paper = painter.with_clip_rect(clip.intersect(page));
             let placed = d.placed(s.id);
             let fields = fields_of(e, d, s.id, title, &placed);
-            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: true, accent: aids.paper, hovered: None };
+            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: true, accent: aids.paper, hovered: None, tied: &[] };
             draw_elements(&on_paper, &pv, e, d, s.id, &placed, level, &[], ready, lines, views, wanted, &mut asked, fields.as_ref());
         }
     }
@@ -244,6 +244,8 @@ pub(super) struct Level<'a> {
     pub(super) accent: egui::Color32,
     /// What the pointer is over, right in the level: a view shows its frame dashed and its name.
     pub(super) hovered: Option<Id>,
+    /// What is tied to the elements picked ([`SheetState::tied`]), outlined as if hovered.
+    pub(super) tied: &'a [Id],
 }
 
 /// What [`draw_elements`] leaves for the pointer.
@@ -321,7 +323,7 @@ pub(super) fn draw_elements(
         let alone = !level.printed && under.is_some() && shown.path.len() == level.open.len();
         let picked = alone && selected.contains(&el.id);
         let pv = pv.placed(shown.transform);
-        let mark = Mark { alone, picked, hovered: alone && level.hovered == Some(el.id) };
+        let mark = Mark { alone, picked, hovered: alone && (level.hovered == Some(el.id) || level.tied.contains(&el.id)) };
         let drawn = match &el.kind {
             ElementKind::View(v) => draw_view(&ink, &mut pictures, &pv, shown, v, mark),
             ElementKind::Dimension(dim) => draw_dimension(&ink, pictures.views, &pv, shown, dim, mark),
@@ -429,7 +431,7 @@ struct Mark {
     alone: bool,
     /// It is.
     picked: bool,
-    /// The pointer is over it, the select tool on.
+    /// The pointer is over it, the select tool on, or it is tied to what is picked.
     hovered: bool,
 }
 
@@ -631,7 +633,7 @@ fn draw_parts_table(
     pv: &Paperview,
     shown: &skraft_model::Placed<'_>,
     t: &skraft_model::PartsTable,
-    Mark { alone, picked, .. }: Mark,
+    Mark { alone, picked, hovered }: Mark,
 ) -> (egui::Rect, (DVec2, DVec2)) {
     let Ink { painter, e, d, accent, .. } = *k;
     let laid = views.parts.table(painter.ctx(), e, d, t);
@@ -640,6 +642,8 @@ fn draw_parts_table(
     let r = pv.rect(lo, hi);
     if picked {
         stroke_box(painter, pv, pv.quad(lo, hi), accent);
+    } else if hovered {
+        overlay::dashed_quad(painter, pv.quad(lo, hi), egui::Stroke::new(1.0, accent.color), overlay::SELECTION);
     }
     if alone {
         crate::kit::handles::publish(|| format!("sheet_element:{}", shown.element.id.0), r);

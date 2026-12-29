@@ -357,7 +357,8 @@ fn active_sheet(ui: &mut egui::Ui, e: &mut Editor, st: &mut SheetState, stage: S
     // tool on, nothing being dragged.
     let idle = st.tool == SheetTool::Select && st.moving.is_none() && st.marquee.is_none() && st.grip.is_none();
     let hovered = response.hover_pos().filter(|_| idle).and_then(|p| st.frame_at(p));
-    let level = Level { open: &st.open, place, printed: false, accent: aids.paper, hovered };
+    let tied = st.tied(e.document());
+    let level = Level { open: &st.open, place, printed: false, accent: aids.paper, hovered, tied: &tied };
     let mut asked = HashSet::new();
     let drawn = draw_elements(
         painter,

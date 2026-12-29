@@ -267,6 +267,8 @@ struct Line<'a> {
     name: &'a str,
     tint: egui::Color32,
     selected: bool,
+    /// Tied to what is picked.
+    tied: bool,
     /// Its name edited under this key, when it can be.
     rename: Option<egui::Id>,
     /// F2 renames it: it is the one thing picked.
@@ -285,7 +287,7 @@ fn line<R>(
     let renaming = l.rename.is_some_and(|k| ui.data(|d| d.get_temp::<egui::Id>(egui::Id::unique(widgets::RENAMING))) == Some(k));
     let icon = egui::Image::new(l.icon).fit_to_exact_size(egui::vec2(ICON, ICON)).tint(l.tint);
     let line =
-        widgets::TreeLine { height, selected: l.selected, lit: false, band: widgets::Band::None, depth: l.depth, fold: l.fold, icon };
+        widgets::TreeLine { height, selected: l.selected, lit: l.tied, band: widgets::Band::None, depth: l.depth, fold: l.fold, icon };
     // Its buttons close together.
     let buttons = |ui: &mut egui::Ui, over: bool| {
         let spacing = ui.spacing().item_spacing.x;
@@ -378,6 +380,7 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor, st: &mut SheetState, title: &str
         None => {}
     }
     let mut clicked: Option<(ElementKey, Gesture)> = None;
+    let tied = st.tied(editor.document());
     let mut lines: Vec<Option<Row<'_>>> = lines.drain(..).map(Some).collect();
     // The sheets of the presentations not active: they and what they hold in the weak ink, as
     // their presentation's row.
@@ -405,7 +408,7 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor, st: &mut SheetState, title: &str
                 Row::Sheet { s, fold } => sheet_row(ui, height, d, st, (s, asleep.contains(&s.id)), fold, shown, salt, actions),
                 Row::Element(row) => {
                     let dim = asleep.contains(&row.sheet);
-                    element_row(ui, height, d, st, (row, dim), salt, (actions, &mut clicked))
+                    element_row(ui, height, d, st, (row, dim, &tied), salt, (actions, &mut clicked))
                 }
             }
             if on_path {
@@ -536,7 +539,17 @@ fn presentation_row(
     let rename = ui.make_persistent_id(("drawing_navigator_rename", "presentation", p.id.0));
     let selected = on && st.info == InfoOn::Presentation && st.selected.is_empty() && st.open.is_empty();
     let tint = if selected { ui.visuals().selection.stroke.color } else { tint };
-    let l = Line { depth: 0, fold: Some(fold), icon: icons::DRAWING, name: &p.name, tint, selected, rename: Some(rename), alone: false };
+    let l = Line {
+        depth: 0,
+        fold: Some(fold),
+        icon: icons::DRAWING,
+        name: &p.name,
+        tint,
+        selected,
+        tied: false,
+        rename: Some(rename),
+        alone: false,
+    };
     let weak = ui.visuals().weak_text_color();
     let (response, renamed, add) =
         line(ui, height, l, (salt, &mut st.tree_open), |ui, _| small_button(ui, icons::ADD, weak, true, t!("menu.drawing.new_sheet")));
@@ -597,7 +610,7 @@ fn sheet_row(
         v.text_color()
     };
     let rename = ui.make_persistent_id(("drawing_navigator_rename", "sheet", s.id.0));
-    let l = Line { depth: 1, fold, icon: icons::SHEET, name: &s.name, tint, selected, rename: Some(rename), alone: false };
+    let l = Line { depth: 1, fold, icon: icons::SHEET, name: &s.name, tint, selected, tied: false, rename: Some(rename), alone: false };
     let (response, renamed, ()) = line(ui, height, l, (salt, &mut st.tree_open), |_, _| ());
     crate::kit::handles::publish(|| format!("navigator:sheet:{}", s.id.0), response.rect);
     // Dragged by its row, it goes elsewhere in the order.
@@ -687,7 +700,7 @@ fn element_row(
     height: f32,
     d: &Drawing,
     st: &mut SheetState,
-    (row, dim): (ElementRow<'_>, bool),
+    (row, dim, tied): (ElementRow<'_>, bool, &[Id]),
     salt: egui::Id,
     (actions, clicked): (&mut Vec<Action>, &mut Option<(ElementKey, Gesture)>),
 ) {
@@ -720,6 +733,7 @@ fn element_row(
         name: &name,
         tint,
         selected,
+        tied: editable && tied.contains(&el.id),
         rename,
         alone: selected && st.selected.len() == 1,
     };
