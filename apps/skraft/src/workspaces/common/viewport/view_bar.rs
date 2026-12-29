@@ -30,6 +30,7 @@ pub const COMMANDS: &[&str] = &[
     "view.guides",
     "view.silhouettes",
     "view.show_hidden",
+    "view.show_all",
     // The level's group, last.
     "view.hide_rest_of_model",
     "view.hide_rest_of_part",

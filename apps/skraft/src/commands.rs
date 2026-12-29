@@ -744,6 +744,7 @@ pub fn about(id: &str) -> Option<String> {
         "view.guides" => t!("command_about.view.guides"),
         "view.silhouettes" => t!("command_about.view.silhouettes"),
         "view.show_hidden" => t!("command_about.view.show_hidden"),
+        "view.show_all" => t!("command_about.view.show_all"),
         "view.hide_rest_of_model" => t!("command_about.view.hide_rest_of_model"),
         "view.hide_rest_of_part" => t!("command_about.view.hide_rest_of_part"),
         "view.show_result" => t!("command_about.view.show_result"),

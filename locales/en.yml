@@ -312,6 +312,7 @@ command_about:
     guides: "Show or hide the guide lines and guide points. Tools only snap to them while they are visible."
     silhouettes: "Show or hide the outline of curved faces."
     show_hidden: "Show hidden items faded, so that you can find and select them."
+    show_all: "Show everything hidden in the model again, all at once."
     hide_rest_of_model: "Hide everything around the open part or the module being edited, instead of fading it."
     hide_rest_of_part: "Hide the rest of the part around the open composition or profile, instead of fading it."
     show_result: "Show the bodies combined, as the solid they produce together. You can still select each body."

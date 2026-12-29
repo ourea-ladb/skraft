@@ -206,7 +206,10 @@ les cliquer comme les autres.
 
 Pour en faire réapparaître une, « Effacer » avec Maj maintenu la réaffiche : au survol, tant que
 Maj est enfoncé, elle se montre déjà telle qu'elle reviendra. « Tout afficher » les rend toutes
-visibles.
+visibles d'un coup : c'est dans le ▾ de la barre de vue, ou dans la
+[« Palette de commandes »](palette.md). Quand rien n'est masqué, elle est grisée.
+
+![« Tout afficher » dans le ▾ de la barre de vue](../images/fr/view-15-show-all.png)
 
 ## Le menu d'une pièce
 

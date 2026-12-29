@@ -352,6 +352,7 @@ command_about:
     guides: "Les lignes et points guides : on ne s'y accroche que lorsqu'ils sont affichés."
     silhouettes: "Le contour apparent des faces courbes."
     show_hidden: "Les éléments masqués dessinés estompés, pour les retrouver et les sélectionner."
+    show_all: "Réafficher d'un coup tout ce qui est masqué dans le modèle."
     hide_rest_of_model: "Masquer, plutôt qu'estomper, ce qui est autour de la pièce ouverte ou du module édité."
     hide_rest_of_part: "Masquer, plutôt qu'estomper, le reste de la pièce autour de la composition ou du profil ouvert."
     show_result: "Voir le résultat que forment les corps combinés, dessiné plein à leur place. Les corps restent sélectionnables."
