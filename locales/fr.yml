@@ -2494,6 +2494,7 @@ tool:
       gather_body: "Sélection multiple : cliquer un corps pour l'ajouter ou le retirer · relâcher Maj pour étirer la sélection"
       # Parts picked at any depth (« Pièces ») in more than one module.
       one_module: "Les pièces à étirer doivent être dans un même module : en choisir d'autres (Échap pour relâcher)"
+      axis: "Cliquer une poignée pour étirer, ou s'y arrêter pour choisir son axe · flèches : bloquer un axe"
       grip: "Cliquer une poignée pour étirer · glisser un plan de coupe pour le déplacer · flèches : bloquer un axe · %{copy_key} maintenu : ajouter un plan de coupe · %{alt_key} maintenu : supprimer un plan de coupe · %{alt_key} : rendre unique"
       add: "Cliquer pour ajouter le plan de coupe"
       remove: "Cliquer un plan de coupe pour le supprimer (le dernier : bloquer l'axe)"
@@ -2503,6 +2504,8 @@ tool:
       stretch: "Cliquer pour valider l'étirement, ou taper une distance · Maj : la dernière cote · double-clic : la dernière cote · %{copy_key} : centré · %{alt_key} : rendre unique"
       # An interior handle hovered: it moves what lies between two cutters, the overall length kept.
       interior: "Cliquer pour déplacer la matière entre les deux plans de coupe · Maj maintenu : prendre le point de départ ailleurs · %{copy_key} maintenu : ajouter un plan de coupe · %{alt_key} maintenu : supprimer un plan de coupe"
+      # An end section hovered: it pulls that end, as its grip, from a start point of its own.
+      end: "Cliquer pour tirer ce bout de la pièce depuis ce point · Maj maintenu : prendre le point de départ ailleurs · %{copy_key} maintenu : ajouter un plan de coupe · %{alt_key} maintenu : supprimer un plan de coupe"
       stretch_interior: "Cliquer pour valider le déplacement, ou taper une distance · Maj : la dernière cote · double-clic : la dernière cote · %{alt_key} : rendre unique"
     vcb:
       overall: "Cote hors-tout"

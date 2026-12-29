@@ -1933,6 +1933,11 @@ pub trait Tool {
     fn picking(&self) -> bool {
         false
     }
+    /// When the cursor resting where it is does something (s, [`Cx::now`]; Stretch's active axis,
+    /// its grip rested on): the tool is given its hover again then.
+    fn rests_until(&self) -> Option<f64> {
+        None
+    }
     /// Has its last step back dropped what it acts on (the copy tools' target)? Esc then lets
     /// the selection go too, the tool picking again (docs/tools/selection.md).
     fn dropped(&self) -> bool {
