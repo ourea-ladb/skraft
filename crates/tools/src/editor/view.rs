@@ -468,17 +468,6 @@ impl Editor {
             && self.scene.definition_mesh(crate::scene::RESULT_KEY).is_some()
     }
 
-    /// The material the part open is seen in, which its blanks take.
-    fn open_part_material(&self, open: &EntityPath) -> Seen {
-        self.scene
-            .placements()
-            .filter(|(def, _)| self.scene.recipe().is_some_and(|r| r.part == *def))
-            .flat_map(|(_, places)| places)
-            .find(|p| p.entity_path() == open.part_path())
-            .map(|p| p.material)
-            .unwrap_or_default()
-    }
-
     /// What to draw now: each step below adds to the view in the order it is drawn.
     pub fn view(&self) -> View {
         let mut v = View::default();
@@ -637,12 +626,6 @@ impl Editor {
         let Ok((_, part, t)) = doc.resolve_container(o) else {
             return caps;
         };
-        let material = self
-            .scene
-            .placements()
-            .find(|(p, _)| *p == r.part)
-            .and_then(|(_, places)| places.iter().find(|p| p.entity_path() == *o).map(|p| p.material))
-            .unwrap_or_default();
         // A body stretched is drawn as previewed (docs/model/bodies.md).
         let body_swaps = if preview.stretch.is_some() || preview.blend.is_some() { Some(&self.body_swaps) } else { None };
         let drawn = |b: &crate::scene::RecipeTool| body_swaps.and_then(|s| s.get(&b.body)).copied().unwrap_or((b.key, b.placement));
@@ -662,7 +645,12 @@ impl Editor {
                 skraft_model::Sign::Negative => Look::Tool,
                 skraft_model::Sign::Intersect => Look::Intersect,
             };
-            let material = if look == Look::Shape { material } else { Seen::NONE };
+            let material = if look == Look::Shape {
+                let places = self.scene.placements().find(|(p, _)| *p == r.part).map(|(_, places)| places);
+                places.and_then(|ps| ps.iter().find(|p| p.entity_path() == *o)).map_or(Seen::NONE, |p| p.material)
+            } else {
+                Seen::NONE
+            };
             let p = ViewPlacement { transform: t, faded: false, material, look, ghost: self.xray(), faint_edges: false, over: false };
             v.batches.push((crate::scene::RESULT_KEY, vec![p]));
         }
@@ -677,7 +665,7 @@ impl Editor {
             let p = ViewPlacement {
                 transform: t * placement,
                 faded: faded(b.body),
-                material,
+                material: Seen::NONE,
                 look: if b.linked { Look::LinkedBlank } else { Look::Blank },
                 ghost: true,
                 faint_edges: f.erasing.contains(&b.body),
@@ -723,7 +711,7 @@ impl Editor {
         v.batches.extend(tool_ghosts);
         v.batches.extend(tool_faint);
         if !f.hide_rest_of_part {
-            push_around_bodies(r, t, material, v);
+            push_around_bodies(r, t, v);
         }
         // Each profiled body's outline, where it is drawn: not one stretched (its
         // preview mesh no longer matches its profile), nor one moved (drawn elsewhere), nor
@@ -740,7 +728,8 @@ impl Editor {
     /// The body a drawing tool makes in the open part: a ghost in its sign's hue, as it will
     /// show (docs/model/bodies.md#the-interface-of-bodies) — once meshed for it.
     fn push_body_ghost(&self, f: &ViewFrame<'_>, v: &mut View) {
-        if let (Some(g), Some(o)) = (&f.preview.body, &f.open)
+        if let Some(g) = &f.preview.body
+            && f.open.is_some()
             && self.body_meshed.as_ref() == Some(g)
             && self.scene.definition_mesh(crate::scene::BODY_GHOST_KEY).is_some()
         {
@@ -749,18 +738,16 @@ impl Editor {
                 skraft_model::Sign::Negative => Look::Tool,
                 skraft_model::Sign::Intersect => Look::Intersect,
             };
-            // A blank in the part's material, as its other blanks.
-            let material = if look == Look::Blank { self.open_part_material(o) } else { Seen::NONE };
             // Inside the result drawn, seen through it.
             let over = self.result_drawn();
-            let p = ViewPlacement { transform: g.placement, faded: false, material, look, ghost: true, faint_edges: false, over };
+            let p =
+                ViewPlacement { transform: g.placement, faded: false, material: Seen::NONE, look, ghost: true, faint_edges: false, over };
             v.batches.push((crate::scene::BODY_GHOST_KEY, vec![p]));
         }
     }
 
     /// The body hovered in the navigator, its part closed: its faces see-through over
-    /// everything in the colour of what it is (a blank in its part's material), its edges in
-    /// the hover's ink, plain where seen and dashed where hidden — as the shape a drawing tool
+    /// everything in the colour of what it is, its edges in the hover's ink, plain where seen and dashed where hidden — as the shape a drawing tool
     /// draws —, over the edges they lie on as the model's axes are; once meshed for the solid
     /// it has now. Its profile hovered: that profile's lines alone. Neither when its part is
     /// hidden, unless the hidden are shown (docs/render/look.md#a-body-hovered-in-the-navigator).
@@ -779,17 +766,15 @@ impl Editor {
         } else if let Some(h) = hovered
             && self.scene.hovered_body().is_some_and(|s| std::sync::Arc::ptr_eq(s, &h.solid))
         {
-            let material = match h.look {
-                Look::Blank | Look::LinkedBlank => self
-                    .scene
-                    .placements()
-                    .flat_map(|(_, places)| places)
-                    .find(|p| p.path == h.chain && !p.stand_in)
-                    .map_or(Seen::NONE, |p| p.material),
-                _ => Seen::NONE,
+            let faces = ViewPlacement {
+                transform: h.transform,
+                faded: false,
+                material: Seen::NONE,
+                look: h.look,
+                ghost: true,
+                faint_edges: false,
+                over: true,
             };
-            let faces =
-                ViewPlacement { transform: h.transform, faded: false, material, look: h.look, ghost: true, faint_edges: false, over: true };
             v.batches.push((crate::scene::HOVERED_BODY_KEY, vec![faces]));
             if let Some(mesh) = self.scene.definition_mesh(crate::scene::HOVERED_BODY_KEY).and_then(|m| m.parts.first()) {
                 let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
@@ -1104,7 +1089,6 @@ impl Editor {
     fn draw_marks_over_result(&self, f: &ViewFrame<'_>, v: &mut View) {
         let doc = f.doc;
         if let (Some(r), Some(o)) = (f.recipe.filter(|_| self.result_drawn()), &f.open) {
-            let material = self.open_part_material(o);
             let part = doc.resolve_container(o).ok().map(|(_, p, _)| p);
             let mut drawn: Vec<(Id, DAffine3)> = Vec::new();
             v.highlights.retain(|h| {
@@ -1118,13 +1102,22 @@ impl Editor {
                 };
                 if !drawn.iter().any(|(k, at)| *k == h.definition && at.abs_diff_eq(h.transform, 1e-9)) {
                     drawn.push((h.definition, h.transform));
-                    let (look, material) = if r.blanks.iter().any(|x| x.key == b.key) {
-                        (Look::Blank, material)
+                    let look = if r.blanks.iter().any(|x| x.key == b.key) {
+                        Look::Blank
+                    } else if b.intersect {
+                        Look::Intersect
                     } else {
-                        (if b.intersect { Look::Intersect } else { Look::Tool }, Seen::NONE)
+                        Look::Tool
                     };
-                    let p =
-                        ViewPlacement { transform: h.transform, faded: false, material, look, ghost: true, faint_edges: false, over: true };
+                    let p = ViewPlacement {
+                        transform: h.transform,
+                        faded: false,
+                        material: Seen::NONE,
+                        look,
+                        ghost: true,
+                        faint_edges: false,
+                        over: true,
+                    };
                     v.batches.push((h.definition, vec![p]));
                 }
                 let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
@@ -1487,9 +1480,9 @@ impl<'a> ViewFrame<'a> {
 }
 
 /// Around a composition open: the bodies of the levels above in the recipe `r`, faded ghosts
-/// in their sign's hue, each where it is (`t`, the part's place), a blank in the part's
-/// `material` (docs/model/bodies.md#edit-levels).
-fn push_around_bodies(r: &crate::scene::RecipeMeshes, t: DAffine3, material: Seen, v: &mut View) {
+/// in their sign's hue, each where it is (`t`, the part's place;
+/// docs/model/bodies.md#edit-levels).
+fn push_around_bodies(r: &crate::scene::RecipeMeshes, t: DAffine3, v: &mut View) {
     let part_to_world = t * r.within.inverse();
     for a in &r.around {
         let look = match a.sign {
@@ -1497,9 +1490,8 @@ fn push_around_bodies(r: &crate::scene::RecipeMeshes, t: DAffine3, material: See
             skraft_model::Sign::Negative => Look::Tool,
             skraft_model::Sign::Intersect => Look::Intersect,
         };
-        let material = if look == Look::Blank { material } else { Seen::NONE };
         let transform = part_to_world * a.placement;
-        let p = ViewPlacement { transform, faded: true, material, look, ghost: true, faint_edges: false, over: false };
+        let p = ViewPlacement { transform, faded: true, material: Seen::NONE, look, ghost: true, faint_edges: false, over: false };
         v.batches.push((a.key, vec![p]));
     }
 }

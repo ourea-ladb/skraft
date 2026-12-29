@@ -47,21 +47,26 @@ and [Compositions](bodies.md#compositions).
 ## What is shown: its bodies
 
 - **The open part shows its bodies**, always ([Edit levels](bodies.md#edit-levels)): **the
-  blanks as ghosts** (very light faces, sharp edges and silhouettes, drawn after the opaque
-  pass, depth tested without writing) and **the machinings as ghosts too**, red and a little
+  blanks as ghosts** (very light faces in a neutral grey, `Theme::blank`, sharp edges and
+  silhouettes, drawn after the opaque pass, depth tested without writing) and **the machinings as ghosts too**, red and a little
   more opaque, the intersections (∩ bodies) likewise in a blue-green of their own, a linked
   machining with its edges and silhouettes dashed (`Look::LinkedTool`, `Batch::dashed_edges`:
   laid along the edge in model units, a power of two near ten half widths on screen; a
   silhouette's on screen); one that failed stays opaque, in its own colour
   ([The interface of bodies](bodies.md#the-interface-of-bodies)). The machinings are picked
   first. Once the part is closed, its shape alone is seen.
+  **Why** a blank is grey and not in its part's material: in an open part a colour tells what a
+  body does. A red material read as a machining, a green one as an intersection. The part's
+  material shows on [the combined result](#the-combined-result) and once the part is closed. The
+  warm white of the faces without a material was tried: on a light view, the blank's faces could
+  not be seen.
 - **How**: the display scene meshes the recipe of the part shown — one mesh per body
   definition (a copied body shares its original's) — under keys apart from components' ids
   (`RecipeMeshes`); the view gives each placement a `Look` (shape, blank, tool, failed tool)
   and leaves out the open occurrence's shape; the renderer draws a **ghost batch**'s edges like
   any other, then, after everything opaque, its front faces blended at the theme's
-  `ghost_opacity`, depth tested without writing depth (no cap in a section); the tools take two
-  palette entries the viewport adds after the materials.
+  `ghost_opacity`, depth tested without writing depth (no cap in a section); the bodies' looks
+  take palette entries of their own, which the viewport adds after the materials.
 
 ## Tags
 

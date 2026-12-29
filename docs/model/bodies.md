@@ -351,7 +351,7 @@ Decision record: [A part may be empty](../decisions/0025-empty-parts.md).
   `option`); held by the part opened, it needed a drawing and a method of its own.
 - **The body drawn shows as it will** (Cuboid, Cylinder, Prism, Turn): from its base on, the
   shape made (offset and fillets applied) fills as the ghost of its sign — a machining's red,
-  a blank's in the part's material, an intersection's hue —, flat while the base is drawn, the
+  a blank's grey, an intersection's hue —, flat while the base is drawn, the
   volume once pulled; Turn's profile stays flat. The gauge at the cursor before the first click
   too, flat (`shapes::gauge`, the one every drawing tool's goes through): the sign reads before
   the shape is begun. Its faces only: its edges would be confused
@@ -854,7 +854,7 @@ Decision record: [Automatic names are stored, numbered from #1](../decisions/003
 
 There is no « show the bodies » switch: a double-click goes one level down, as it enters a
 module, Esc (or a click off the level's grey box) one up:
-- **the part open shows its bodies**, always: blanks as ghosts, machinings as red ghosts, all
+- **the part open shows its bodies**, always: blanks as grey ghosts, machinings as red ones, all
   picked and selected ([The interface of bodies](#the-interface-of-bodies)) — or, with « Voir le
   résultat combiné », what they make in their stead, still picked
   ([The combined result](opening-a-part.md#the-combined-result)). The shape alone is seen once

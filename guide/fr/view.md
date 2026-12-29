@@ -125,8 +125,9 @@ reste affiché.
 
 ## Voir le résultat combiné
 
-Une pièce ouverte montre ses [corps](bodies.md) en transparence : les bruts très clairs, les
-usinages en rouge. C'est ce qu'il faut pour les choisir, mais on voit mal la pièce qu'ils font.
+Une pièce ouverte montre ses [corps](bodies.md) en transparence : les bruts en gris clair,
+les usinages en rouge, quelle que soit la matière de la pièce. C'est ce qu'il faut pour les
+choisir, mais on voit mal la pièce qu'ils font.
 Ici, une planche avec une poche et une rainure.
 
 ![Les corps de la planche ouverte](../images/fr/view-09-bodies.png)

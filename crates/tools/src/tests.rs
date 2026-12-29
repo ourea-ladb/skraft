@@ -7110,6 +7110,46 @@ fn a_body_drawn_shows_as_the_ghost_of_its_sign() {
 }
 
 #[test]
+fn a_blank_never_shows_its_parts_material() {
+    // It could read as a machining or an intersection (docs/model/opening-a-part.md).
+    let mut e = top_editor(Document::new());
+    let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 200.0, 0.0), "18");
+    e.apply(Operation::AddMaterial {
+        name: "Rouge".into(),
+        color: [200, 45, 35],
+        kind: Some(skraft_model::MaterialKind::Solid),
+        spec: None,
+    })
+    .unwrap();
+    let red = e.document().materials().next().unwrap().0;
+    e.set_paint_material(Some(red));
+    e.set_tool(ToolKind::Paint);
+    click(&mut e, DVec3::new(200.0, 100.0, 18.0));
+    let drawn = |e: &Editor, look: Look| {
+        let v = e.view();
+        v.batches.iter().flat_map(|(_, p)| p).filter(|p| p.look == look).map(|p| p.material.under).collect::<Vec<_>>()
+    };
+    assert_eq!(drawn(&e, Look::Shape), [Some(red)], "closed, in its material");
+
+    e.enter(board);
+    assert_eq!(drawn(&e, Look::Blank), [None], "open");
+    // The blank being drawn, beside the one there.
+    e.set_tool(ToolKind::Cuboid);
+    e.set_tool_option(crate::tools::BODY_SIGN, OptionValue::Choice("positive".into()));
+    click(&mut e, DVec3::new(20.0, 20.0, 18.0));
+    hover(&mut e, DVec3::new(100.0, 100.0, 18.0));
+    assert_eq!(drawn(&e, Look::Blank), [None, None], "drawn");
+    e.set_tool(ToolKind::Select);
+    // The combined result keeps the material, a blank selected over it does not.
+    set_display(&mut e, |d| d.show_result = true);
+    let part = e.document().resolve(&EntityPath::root(board)).unwrap().component;
+    let blank = e.document().part(part).unwrap().children[0].id;
+    e.select(vec![blank]);
+    assert_eq!(drawn(&e, Look::Shape), [Some(red)], "the result");
+    assert_eq!(drawn(&e, Look::Blank), [None], "over the result");
+}
+
+#[test]
 fn stretch_tool_stretches_the_bodies_selected_alone() {
     use glam::DAffine3;
     use skraft_model::{Scope, Sign};
