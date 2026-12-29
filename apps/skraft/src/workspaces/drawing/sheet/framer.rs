@@ -3,7 +3,7 @@
 //! sheet around it following; each gesture is one undoable change.
 
 use skraft_model::{Crop, Document, Frame, Perspective};
-use skraft_tools::camera::{Camera, DEFAULT_FOV, ORBIT_SPEED, Projection as CameraProjection};
+use skraft_tools::camera::{Camera, DEFAULT_FOV, ORBIT_SPEED, Projection as CameraProjection, Ray};
 use skraft_tools::navigation::Button;
 
 use glam::DQuat;
@@ -170,44 +170,6 @@ fn eye_fitting(corners: &[DVec3], frame: &Frame, fov_y: f64, aspect: f64) -> DVe
     frame.right * middle.x + frame.up * middle.y + frame.forward * depth
 }
 
-/// The distance along `dir` from `o` to triangle `a`, `b`, `c`, if it is hit.
-fn hit_triangle(o: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
-    let (e1, e2) = (b - a, c - a);
-    let p = dir.cross(e2);
-    let det = e1.dot(p);
-    if det.abs() < 1e-14 {
-        return None;
-    }
-    let s = o - a;
-    let u = s.dot(p) / det;
-    if !(0.0..=1.0).contains(&u) {
-        return None;
-    }
-    let q = s.cross(e1);
-    let v = dir.dot(q) / det;
-    if v < 0.0 || u + v > 1.0 {
-        return None;
-    }
-    Some(e2.dot(q) / det).filter(|t| *t > 0.0)
-}
-
-/// Does the ray from `o` along `dir` meet box `lo`–`hi`?
-fn hits_box(o: DVec3, dir: DVec3, lo: DVec3, hi: DVec3) -> bool {
-    let (mut near, mut far) = (0.0f64, f64::MAX);
-    for k in 0..3 {
-        if dir[k].abs() < 1e-14 {
-            if o[k] < lo[k] || o[k] > hi[k] {
-                return false;
-            }
-            continue;
-        }
-        let (a, b) = ((lo[k] - o[k]) / dir[k], (hi[k] - o[k]) / dir[k]);
-        near = near.max(a.min(b));
-        far = far.min(a.max(b));
-    }
-    near <= far
-}
-
 /// The active view's place on screen: its level's axes, where its subject hangs there.
 #[derive(Clone, Copy)]
 pub(super) struct On {
@@ -364,27 +326,13 @@ impl ViewFramer {
     /// The point of the subject under `p`; off it, on the plane through its centre.
     fn point_at(&self, e: &Editor, on: &On, p: egui::Pos2) -> DVec3 {
         let (o, dir) = self.ray(on, p);
+        let ray = Ray { origin: o, dir, t_min: 0.0 };
         let mut best: Option<f64> = None;
         for (id, places) in &self.parts {
             let Some(dm) = e.scene().definition_mesh(*id) else { continue };
-            for pm in &dm.parts {
-                let m = &pm.mesh;
-                for (place, _) in places {
-                    if let Some((lo, hi)) = pm.bounds {
-                        let (a, z) = skraft_model::kernel::placed_bounds(place, lo, hi);
-                        if !hits_box(o, dir, a, z) {
-                            continue;
-                        }
-                    }
-                    let t = *place * DAffine3::from_translation(m.origin);
-                    let at = |i: u32| t.transform_point3(DVec3::from(m.positions[i as usize].map(f64::from)));
-                    for tri in m.indices.chunks_exact(3) {
-                        if let Some(d) = hit_triangle(o, dir, at(tri[0]), at(tri[1]), at(tri[2]))
-                            && best.is_none_or(|b| d < b)
-                        {
-                            best = Some(d);
-                        }
-                    }
+            for (part, (place, _)) in dm.parts.iter().flat_map(|part| places.iter().map(move |p| (part, p))) {
+                if let Some(d) = part.met_by(place, &ray) {
+                    best = Some(best.map_or(d, |b| b.min(d)));
                 }
             }
         }

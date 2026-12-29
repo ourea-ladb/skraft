@@ -52,6 +52,16 @@ impl PartMesh {
     pub fn drawn(&self) -> &Arc<Mesh> {
         self.drawn.as_ref().unwrap_or(&self.mesh)
     }
+
+    /// How far along `ray` its reference mesh, placed by the rigid `t`, is first met.
+    pub fn met_by(&self, t: &DAffine3, ray: &crate::camera::Ray) -> Option<f64> {
+        let to_mesh = t.inverse();
+        let (o, d) = (to_mesh.transform_point3(ray.origin), to_mesh.transform_vector3(ray.dir));
+        if self.bounds.is_some_and(|b| !ray_box(o, d, b, ray.t_min)) {
+            return None;
+        }
+        ray_mesh(o, d, &self.mesh, ray.t_min, None).map(|(at, ..)| at)
+    }
 }
 
 /// A part's mesh, as the renderer uploads it (one entry in `parts`).
