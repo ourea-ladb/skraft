@@ -1281,7 +1281,7 @@ drawing:
     number_through: "Numéroter les pièces à la suite dans toute la liste : un numéro par pièce"
   # The parts list of a view (docs/ui/drawing.md#parts-lists).
   parts_table:
-    text_default: "Automatique (%{size})"
+    text_default: "Auto (%{size})"
     all_materials: "Tous"
     by_material: "Par matériau"
     columns: "Colonnes"
