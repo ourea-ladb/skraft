@@ -78,6 +78,102 @@ fn a_rail_flush_with_a_plank_has_a_bottom_past_its_width() {
     assert!(left_in_common(&plank, &tool, &rail) < 1e-6);
 }
 
+/// A plate standing on a board, its tongue `tongue` sunk in it, cut 5 deeper and 0.1 around.
+fn tongue_removes(tongue: ([f64; 3], [f64; 3]), plate: ([f64; 3], [f64; 3]), placed: &DAffine3) -> f64 {
+    let board = cuboid([0.0, 0.0, 0.0], [500.0, 200.0, 20.0]);
+    let source = cuboid(plate.0, plate.1).boolean(&cuboid(tongue.0, tongue.1), BooleanOp::Union).unwrap();
+    let source = source.transformed(&placed.inverse()).unwrap();
+    let tool = board.imprint_tool(&source, placed, &clearance(0.1, 5.0), None).unwrap();
+    removed_at(&board, &tool, placed)
+}
+
+#[test]
+fn a_tongue_open_on_a_side_too_is_deeper_its_way_in_only() {
+    // Its end at y = 150 faces the board's edge, where the tongue is flush: a cheek.
+    let (tongue, plate) = (([100.0, 0.0, 10.0], [20.0, 150.0, 10.0]), ([100.0, 0.0, 20.0], [20.0, 200.0, 300.0]));
+    let expected = 20.2 * 150.1 * 15.0;
+    close(tongue_removes(tongue, plate, &ID), expected);
+    let turned = DAffine3::from_translation(DVec3::new(107.0, 0.0, 20.0)) * DAffine3::from_rotation_y(0.5);
+    close(tongue_removes(tongue, plate, &turned), expected);
+    let mirrored = DAffine3::from_scale(DVec3::new(1.0, -1.0, 1.0));
+    close(tongue_removes(tongue, plate, &mirrored), expected);
+}
+
+#[test]
+fn a_deep_tongue_goes_in_from_its_part_though_its_side_is_larger() {
+    // 10 wide and 15 deep: its side opening, 20 x 15, is larger than its way in, 20 x 10.
+    let removed = tongue_removes(([100.0, 0.0, 5.0], [20.0, 10.0, 15.0]), ([100.0, 0.0, 20.0], [20.0, 200.0, 300.0]), &ID);
+    close(removed, 20.2 * 10.1 * 20.0);
+}
+
+#[test]
+fn a_shelf_standing_out_of_the_side_goes_in_by_its_largest_opening() {
+    let board = cuboid([0.0, 0.0, 0.0], [500.0, 200.0, 20.0]);
+    let shelf = cuboid([100.0, -30.0, 10.0], [20.0, 180.0, 300.0]);
+    let tool = board.imprint_tool(&shelf, &ID, &clearance(0.1, 5.0), None).unwrap();
+    close(removed(&board, &tool), 20.2 * 150.1 * 15.0);
+}
+
+#[test]
+fn a_halved_joint_is_deeper_at_its_notch() {
+    // Flush on top, going on out of both sides: no wall faces these, the notch's bottom only.
+    let rail = cuboid([0.0, 0.0, 0.0], [500.0, 60.0, 40.0]);
+    let cross = cuboid([200.0, -100.0, 20.0], [60.0, 300.0, 20.0]);
+    let tool = rail.imprint_tool(&cross, &ID, &clearance(0.1, 2.0), None).unwrap();
+    close(removed(&rail, &tool), 60.2 * 60.0 * 22.0);
+}
+
+#[test]
+fn a_through_tenon_has_no_bottom() {
+    let block = cuboid([0.0, 0.0, 0.0], [100.0, 100.0, 60.0]);
+    let tenon = cuboid([30.0, 40.0, 0.0], [40.0, 10.0, 160.0]);
+    let tool = block.imprint_tool(&tenon, &ID, &clearance(0.1, 2.0), None).unwrap();
+    close(removed(&block, &tool), 40.2 * 10.2 * 60.0);
+}
+
+#[test]
+fn a_stepped_end_is_deeper_on_each_step() {
+    let block = cuboid([0.0, 0.0, 0.0], [100.0, 100.0, 60.0]);
+    let tenon =
+        cuboid([30.0, 40.0, 40.0], [20.0, 10.0, 60.0]).boolean(&cuboid([50.0, 40.0, 30.0], [20.0, 10.0, 70.0]), BooleanOp::Union).unwrap();
+    let tool = block.imprint_tool(&tenon, &ID, &clearance(0.0, 2.0), None).unwrap();
+    close(removed(&block, &tool), 20.0 * 10.0 * (22.0 + 32.0));
+}
+
+#[test]
+fn a_pointed_end_is_deeper_on_both_slopes() {
+    let block = cuboid([0.0, 0.0, 0.0], [100.0, 100.0, 60.0]);
+    let outline = profile::polygon(&[
+        DVec2::new(0.0, 0.0),
+        DVec2::new(20.0, 10.0),
+        DVec2::new(20.0, 60.0),
+        DVec2::new(-20.0, 60.0),
+        DVec2::new(-20.0, 10.0),
+    ]);
+    // The outline's plane upright: its y up, extruded across the block.
+    let up = DAffine3::from_translation(DVec3::new(50.0, 60.0, 30.0)) * DAffine3::from_rotation_x(std::f64::consts::FRAC_PI_2);
+    let tenon = Primitive::Prism { origin: DVec3::ZERO, profile: outline, height: 20.0 }.build().unwrap().transformed(&up).unwrap();
+    let tool = block.imprint_tool(&tenon, &ID, &clearance(0.0, 2.0), None).unwrap();
+    // Each slope moved by 2 along its normal: down by 2 / cos.
+    let down = 2.0 * 500f64.sqrt() / 20.0;
+    close(removed(&block, &tool), 40.0 * 20.0 * (25.0 + down));
+}
+
+#[test]
+fn two_tongues_of_one_source_each_have_their_way_in() {
+    // A bracket around a post, a tongue in each of two faces of it.
+    let post = cuboid([0.0, 0.0, 0.0], [60.0, 60.0, 100.0]);
+    let bracket = [
+        ([-20.0, -20.0, 30.0], [100.0, 20.0, 40.0]),
+        ([-20.0, -20.0, 30.0], [20.0, 100.0, 40.0]),
+        ([20.0, 0.0, 40.0], [20.0, 10.0, 20.0]),
+        ([0.0, 25.0, 40.0], [8.0, 20.0, 20.0]),
+    ];
+    let source = bracket.map(|(o, s)| cuboid(o, s)).into_iter().reduce(|a, b| a.boolean(&b, BooleanOp::Union).unwrap()).unwrap();
+    let tool = post.imprint_tool(&source, &ID, &clearance(0.0, 2.0), None).unwrap();
+    close(removed(&post, &tool), 20.0 * 20.0 * (12.0 + 10.0));
+}
+
 #[test]
 fn a_shoulder_on_the_receiver_is_not_moved() {
     let block = cuboid([0.0, 0.0, 0.0], [100.0, 100.0, 60.0]);

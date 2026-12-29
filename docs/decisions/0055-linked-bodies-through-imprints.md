@@ -209,6 +209,20 @@ solid tools: with the parts gone through first, « the selection, then the tool 
 which way. The reach filter turns round with it: a source is offered when a part A lies within
 its box. The way pointed, and why it is pointed, are unchanged.
 
+### Amended: a source goes in one way
+
+Decided on 2026-12-29, on a tongue flush with a board's edge: it opened the board on two sides,
+and each wall facing an opening was a bottom, so the clearance in depth lengthened the tongue's
+housing too. **Each separate piece of the contact now has one way in**, and only what faces it is
+the bottom; the rule is in [Bodies](../model/bodies.md#links). The source going on past an
+opening comes before the opening's size, since a deep tenon's open side is larger than its way in.
+
+- **Choosing the way in by hand** is left out until a real case asks for it (a hinge leaf, which
+  the rule reads as a thin tenon). It would be a direction kept with the clearance, in the
+  source's axes, picked on arrows in the view.
+- **A clearance for each face**: rejected, more to enter, and each face to find again after a
+  change of shape.
+
 ## Alternatives considered
 
 - **Linking the mortise to the tenon, adjustments on the link**: the depth set again for each
