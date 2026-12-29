@@ -624,15 +624,23 @@ impl SkraftApp {
     /// beside it or its shortcut again closes it.
     pub(super) fn palette_window(&mut self, ctx: &egui::Context, views: &[CommandView], actions: &mut Vec<Action>) {
         let mac = self.mac();
-        let Some(p) = &mut self.palette else { return };
+        let Some(query) = self.palette.as_ref().map(|p| p.query.clone()) else { return };
         // The commands whose shortcut is typed first (« b », « ⌘Z »), then those found by words.
         let shown: Vec<(&CommandView, &commands::Command)> = views
             .iter()
-            .filter(|v| v.enabled && (v.menu != Menu::Debug || self.debug_menu))
+            .filter(|v| (v.enabled || !self.never_runs(v.id)) && (v.menu != Menu::Debug || self.debug_menu))
             .filter_map(|v| Some((v, commands::find(v.id)?)))
             .collect();
-        let found: Vec<(commands::Found, &CommandView)> =
-            commands::search(&p.query, mac, &self.keymap, shown, |&(_, c)| c).into_iter().map(|(f, (v, _))| (f, v)).collect();
+        let mut found: Vec<(commands::Found, &CommandView)> =
+            commands::search(&query, mac, &self.keymap, shown, |&(_, c)| c).into_iter().map(|(f, (v, _))| (f, v)).collect();
+        // Those that cannot run now greyed: in their place in the whole list, last in a search.
+        if !query.trim().is_empty() {
+            found = commands::runnable_first(found, |v| v.enabled);
+        }
+        let on: Vec<bool> = found.iter().map(|(_, v)| v.enabled).collect();
+        let why: Vec<Option<String>> = found.iter().map(|(_, v)| if v.enabled { None } else { self.why_off(v.id) }).collect();
+        let piloted = self.checked("app.remote_control") == Some(true);
+        let Some(p) = &mut self.palette else { return };
         // ↑↓ taken before the query field sees them: they pick a row, never move its cursor.
         let (up, down, enter) = ctx.input_mut(|i| {
             (
@@ -641,23 +649,13 @@ impl SkraftApp {
                 i.key_pressed(egui::Key::Enter),
             )
         });
-        if down {
-            p.picked = (p.picked + 1).min(found.len().saturating_sub(1));
-        }
-        if up {
-            p.picked = p.picked.saturating_sub(1);
-        }
-        p.picked = p.picked.min(found.len().saturating_sub(1));
+        p.picked = commands::step_runnable(&on, p.picked, down as isize - up as isize);
         let mut run = None;
         // Below the ribbon when a document is shown, never over it.
         let top = self.ribbon_bottom.map_or(80.0, |b| (b - ctx.content_rect().top() + 8.0).max(80.0));
         let shown = crate::kit::widgets::modal_list(ctx, egui::Id::unique("command_palette"), 600.0, top, |ui| {
-            let r = ui.add(
-                egui::TextEdit::singleline(&mut p.query)
-                    .hint_text(ellipsis(t!("palette.hint")))
-                    .margin(egui::vec2(8.0, 6.0))
-                    .desired_width(f32::INFINITY),
-            );
+            let (id, hint) = (egui::Id::unique("command_palette"), ellipsis(t!("palette.hint")));
+            let r = crate::kit::search::field_hinted(ui, id, "palette", &hint, &mut p.query, |_, _| {});
             // Only when lost: asked every frame, it would reset the field's key filter (the
             // arrows would then move the focus to a row for a frame) and break dead keys.
             if !r.has_focus() {
@@ -672,29 +670,29 @@ impl SkraftApp {
             if !std::mem::replace(&mut p.at_top, true) {
                 list = list.vertical_scroll_offset(0.0);
             }
-            list.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
-                // In menu order, each menu's commands under its name.
-                let mut header = None;
+            // In menu order, each menu's commands under its name.
+            let mut headers = crate::kit::widgets::CommandHeaders::default();
+            let list = list.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
                 for (k, &(section, v)) in found.iter().enumerate() {
-                    let first = k == 0 || found[k - 1].0 != section;
-                    if first {
+                    if k == 0 || found[k - 1].0 != section {
                         if k > 0 {
-                            ui.add_space(6.0);
+                            ui.add_space(crate::kit::widgets::SECTION_GAP);
                         }
-                        header = Some(crate::kit::widgets::command_header(ui, &section.title(mac)));
+                        headers.header(ui, section.title(mac));
                     }
-                    let row = crate::kit::widgets::CommandRow::new(&v.label)
+                    let mut row = crate::kit::widgets::CommandRow::new(&v.label)
+                        .icon(crate::kit::icons::command(v.id))
                         .shortcut(v.shortcut.as_deref())
-                        .chosen(k == p.picked)
-                        .show(ui)
-                        .tip(v.id);
+                        // The id a script calls it by, of use only while one may.
+                        .code(piloted.then_some(v.id))
+                        .chosen(k == p.picked && v.enabled)
+                        .handle(format!("palette:{}", v.id));
+                    if !v.enabled {
+                        row = row.off(why[k].as_deref());
+                    }
+                    let row = row.show(ui).tip(commands::about(v.id).unwrap_or_default());
                     if k == p.picked && (up || down) {
-                        // A section's first row brings its name along.
-                        let rect = match header {
-                            Some(h) if first => h.union(row.rect),
-                            _ => row.rect,
-                        };
-                        ui.scroll_to_rect(rect, None);
+                        ui.scroll_to_rect(headers.clear_of(row.rect), None);
                     }
                     if row.clicked() {
                         run = Some(v.id);
@@ -704,11 +702,12 @@ impl SkraftApp {
                     ui.weak(t!("palette.none"));
                 }
             });
+            headers.stick(ui, list.inner_rect);
         });
         crate::kit::handles::publish(|| "palette".into(), shown.rect());
         let mut open = !shown.cancelled();
         if enter {
-            run = run.or_else(|| found.get(p.picked).map(|(_, v)| v.id));
+            run = run.or_else(|| found.get(p.picked).filter(|(_, v)| v.enabled).map(|(_, v)| v.id));
         }
         if let Some(id) = run {
             open = false;

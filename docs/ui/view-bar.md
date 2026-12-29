@@ -53,7 +53,8 @@ a level, the group says what that level offers.
 - **The bar stays still**: it is centred as if the whole group were shown (`view_bar::bar`
   adds the buttons left out to the height it keeps), the group filling its foot as it comes.
 - **The ▾ menu** lists them last, after a line; disabled where they do not act, its note
-  saying where they do when hovered ([Widgets](interface.md#widgets), `pin_menu`).
+  saying where they do when hovered ([Widgets](interface.md#widgets), `pin_menu`), as it says
+  what any other disabled row needs (`commands::needs`).
 
 ## Left or right
 

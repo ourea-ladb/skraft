@@ -426,6 +426,8 @@ pub enum Found {
     Shortcut(Shortcut),
     /// Then, under their menu's name, those found by words ([`matches`]).
     Menu(Menu),
+    /// Last, in the palette: those found that cannot run now ([`runnable_first`]).
+    Off,
 }
 
 impl Found {
@@ -434,6 +436,7 @@ impl Found {
         match self {
             Found::Shortcut(s) => t!("palette.shortcut", shortcut = s.display(mac)),
             Found::Menu(m) => m.label(),
+            Found::Off => t!("palette.off"),
         }
     }
 }
@@ -446,6 +449,22 @@ pub fn search<T>(query: &str, mac: bool, keymap: &Keymap, items: Vec<T>, command
     let mut found: Vec<(Found, T)> = by_key.into_iter().map(|i| (Found::Shortcut(key.expect("partitioned on it")), i)).collect();
     found.extend(rest.into_iter().filter(|i| matches(query, command(i))).map(|i| (Found::Menu(command(&i).menu), i)));
     found
+}
+
+/// What the palette found, those that can run first, the others after them in a section of their
+/// own: what Enter runs is then the best find.
+pub fn runnable_first<T>(found: Vec<(Found, T)>, enabled: impl Fn(&T) -> bool) -> Vec<(Found, T)> {
+    let (mut on, off): (Vec<_>, Vec<_>) = found.into_iter().partition(|(_, i)| enabled(i));
+    on.extend(off.into_iter().map(|(_, i)| (Found::Off, i)));
+    on
+}
+
+/// The row `steps` runnable ones after `from` (before it, negative), over those that cannot run;
+/// `from` itself, or the nearest runnable row, when there is none that way.
+pub fn step_runnable(on: &[bool], from: usize, steps: isize) -> usize {
+    let rows: Vec<usize> = (0..on.len()).filter(|k| on[*k]).collect();
+    let at = rows.partition_point(|k| *k < from).min(rows.len().saturating_sub(1));
+    rows.get(at.saturating_add_signed(steps).min(rows.len().saturating_sub(1))).copied().unwrap_or(0)
 }
 
 /// What the interface asks the app to do (applied after drawing, so what draws only reads).
@@ -637,12 +656,40 @@ impl CommandView {
     }
 }
 
+/// What command `id` needs to run, when that is always the same thing: said while it is disabled
+/// (the view bar's ▾, the palette). What depends on the moment is the app's (`why_off`).
+pub fn needs(id: &str) -> Option<String> {
+    Some(match id {
+        "view.hide_rest_of_model" => t!("view_bar.in_level"),
+        "view.hide_rest_of_part" => t!("view_bar.in_part_level"),
+        "view.show_result" => t!("view_bar.in_part"),
+        "view.show_all" => t!("command_off.nothing_hidden"),
+        "view.section" | "view.section_clear" => t!("command_off.no_section"),
+        "view.next_tab" | "view.previous_tab" => t!("command_off.one_tab"),
+        "edit.undo" => t!("command_off.nothing_to_undo"),
+        "edit.redo" => t!("command_off.nothing_to_redo"),
+        "edit.cut" | "edit.copy" | "edit.erase" | "edit.group" | "edit.make_unique" | "view.zoom_selection" | "drawing.group" => {
+            t!("command_off.selection")
+        }
+        "edit.ungroup" => t!("command_off.ungroup"),
+        "edit.move_out" => t!("command_off.move_out"),
+        "edit.paste" | "edit.paste_in_place" => t!("command_off.nothing_to_paste"),
+        "edit.delete_guides" => t!("command_off.no_guides"),
+        "components.purge" => t!("command_off.nothing_unused"),
+        "drawing.ungroup" | "drawing.make_unique" | "drawing.edit_composition" => t!("command_off.composition"),
+        _ => return None,
+    })
+}
+
 /// What command `id` does, in a sentence: said in a pin menu's note while its row is hovered
 /// (the ribbon's groups, the view bar's ▾). The standard views' button is `view.views`.
 pub fn about(id: &str) -> Option<String> {
     Some(match id {
         "tool.select" => t!("command_about.tool.select"),
         "tool.erase" => t!("command_about.tool.erase"),
+        "edit.move_out" => t!("command_about.edit.move_out"),
+        "components.purge" => t!("command_about.components.purge"),
+        "app.journal" => t!("command_about.app.journal"),
         "edit.erase" => t!("command_about.edit.erase"),
         "tool.cuboid" => t!("command_about.tool.cuboid"),
         "tool.cylinder" => t!("command_about.tool.cylinder"),
@@ -859,5 +906,30 @@ mod tests {
         // The others found by words, each once.
         assert!(found[1..].iter().all(|(f, c)| matches!(f, Found::Menu(_)) && c.id != "tool.erase"));
         assert!(found.len() > 1);
+    }
+
+    #[test]
+    fn the_palette_puts_what_cannot_run_last() {
+        let keymap = Keymap::new(&BTreeMap::new());
+        let found = search("e", true, &keymap, COMMANDS.iter().collect(), |&c| c);
+        let all = found.len();
+        // Even the command whose shortcut is typed.
+        let found = runnable_first(found, |c| c.id != "tool.erase");
+        assert_eq!(found.len(), all);
+        assert!(found[..all - 1].iter().all(|(f, _)| matches!(f, Found::Menu(_))));
+        assert_eq!((found[all - 1].0, found[all - 1].1.id), (Found::Off, "tool.erase"));
+    }
+
+    #[test]
+    fn the_arrows_step_over_what_cannot_run() {
+        let on = [false, true, false, false, true, false];
+        assert_eq!(step_runnable(&on, 0, 0), 1);
+        assert_eq!(step_runnable(&on, 1, 1), 4);
+        assert_eq!(step_runnable(&on, 4, 1), 4);
+        assert_eq!(step_runnable(&on, 4, -1), 1);
+        assert_eq!(step_runnable(&on, 1, -1), 1);
+        assert_eq!(step_runnable(&on, 9, 0), 4);
+        assert_eq!(step_runnable(&[false], 0, 1), 0);
+        assert_eq!(step_runnable(&[], 0, 1), 0);
     }
 }

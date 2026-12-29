@@ -14,6 +14,13 @@
     { "call": "ui.text", "params": { "text": "bedienfeld" }, "window": true, "language": "de" },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "shot": "palette-02-search", "around": "palette" },
+    { "note": "Cleared, then « tout »: one command can run, the other cannot, nothing being hidden.",
+      "call": "ui.click", "params": { "where": { "handle": "palette:search:clear" } }, "window": true },
+    { "call": "ui.text", "params": { "text": "tout" }, "window": true, "language": "fr" },
+    { "call": "ui.text", "params": { "text": "all" }, "window": true, "language": "en" },
+    { "call": "ui.text", "params": { "text": "alle" }, "window": true, "language": "de" },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "palette-03-unavailable", "around": "palette" },
     { "call": "ui.key", "params": { "key": "Escape" }, "window": true }
   ]
 }

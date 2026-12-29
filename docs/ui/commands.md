@@ -42,9 +42,19 @@ has its own page ([Control protocol](../control-protocol.md)).
   none), *Shortcuts* tab of the preferences (conflicts flagged: two commands some workspace has
   both of). The defaults: [Application interface](interface.md#shortcuts).
 - **Command palette**: Cmd/Ctrl+K, searches labels and ids (accents ignored), Enter runs. It
-  holds every enabled command of the workspace, the debug ones with the debug menu. A modal list
+  holds every command of the workspace, the debug ones with the debug menu. A row's tip says what
+  the command does (`commands::about`). While the remote control is on, the row hovered also
+  shows the command's id, which a script calls it by. A modal list
   ([Modal boxes](interface.md#modal-boxes)): Esc, a click beside it (which does nothing else) or
   its shortcut again closes it.
+- **Commands that cannot run now** are listed too, grayed out, with the reason under their label:
+  the arrows step over them (`commands::step_runnable`), and a click or Enter does nothing on
+  them. The whole list keeps them in their place; a search puts them last, under « Indisponibles
+  pour l'instant » (`commands::runnable_first`), so that Enter runs the best find. The reason is
+  `commands::needs` when it is always the same (the view bar's ▾ says it too), or `App::why_off`
+  when it depends on the moment: copying needs a selection, or waits for the tool in progress.
+  Commands that this build can never run stay out (`App::never_runs`). **Why:** a palette that
+  answers "no command" for a command that exists hides it from the very person looking for it.
 - **Search by key** (the palette and the *Shortcuts* tab, `commands::search`): a query that
   reads as one shortcut (`commands::shortcut_query`: one key by its name or as shown, its
   modifiers by their stored, macOS or shown names, `skraft_i18n::Key::names` — the user guide's

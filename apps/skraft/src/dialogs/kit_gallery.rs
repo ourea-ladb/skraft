@@ -14,11 +14,11 @@ use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, optional_color_box, paint_swatch};
 use crate::kit::widgets::{
-    ActionBox, AttrEvent, AttrRow, AttrTexts, Badge, Band, BlockLook, BoxAnswer, ChoiceList, CommandRow, Corners, Face, Field, FieldLook,
-    Fold, FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu,
-    PinTexts, PresetMenu, RENAMING, Reset, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip,
-    TabsAlign, TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button, badge_field, band_block, bar_menu,
-    bar_menu_kept_open, card_slide, card_slides, card_title, choice_bar, choice_field, choice_item, command_header, command_item,
+    ActionBox, AttrEvent, AttrRow, AttrTexts, Badge, Band, BlockLook, BoxAnswer, ChoiceList, CommandHeaders, CommandRow, Corners, Face,
+    Field, FieldLook, Fold, FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem,
+    PinMenu, PinTexts, PresetMenu, RENAMING, Reset, SECTION_GAP, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts,
+    StdKey, TabStrip, TabsAlign, TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button, badge_field, band_block,
+    bar_menu, bar_menu_kept_open, card_slide, card_slides, card_title, choice_bar, choice_field, choice_item, command_header, command_item,
     confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form, form_columns, framed_field, icon_pill, info_mark, info_separator,
     key_toggle, keycaps, keypad, link, link_mark, live_area, live_field, live_link, locked_badge, mark_count, modal_list, option_button,
     picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list,
@@ -873,13 +873,35 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
     });
     entry(ui, "CommandRow · command_header", |ui| {
         row(ui, |ui| {
-            specimen(ui, 3, "command_header · new · .shortcut · .chosen · .icon · .waiting · .inert", |ui| {
+            specimen(ui, 3, "command_header · new · .shortcut · .code · .chosen · .icon · .waiting · .inert · .off", |ui| {
                 block(ui, 3, |ui| {
                     command_header(ui, &t!("gallery.sample.menu"));
-                    CommandRow::new(&item).shortcut(Some("⌘E")).handle("gallery:command_row").show(ui);
+                    CommandRow::new(&item).shortcut(Some("⌘E")).code(Some("edit.group")).handle("gallery:command_row").show(ui);
                     CommandRow::new(&item).shortcut(Some("⌘E")).chosen(true).show(ui);
                     CommandRow::new(&item).icon(Some(icons::VIEW_TOP)).waiting(true).show(ui);
                     CommandRow::new(&item).icon(None).inert(true).show(ui);
+                    CommandRow::new(&item).shortcut(Some("⌘E")).off(Some(&t!("command_off.selection"))).show(ui);
+                })
+            });
+        });
+    });
+    entry(ui, "CommandHeaders", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 3, "CommandHeaders · header · stick", |ui| {
+                block(ui, 3, |ui| {
+                    let mut headers = CommandHeaders::default();
+                    let list = egui::ScrollArea::vertical().id_salt("gallery_command_headers").max_height(120.0).show(ui, |ui| {
+                        for k in 0..3 {
+                            if k > 0 {
+                                ui.add_space(SECTION_GAP);
+                            }
+                            headers.header(ui, t!("gallery.sample.menu"));
+                            for _ in 0..4 {
+                                CommandRow::new(&item).show(ui);
+                            }
+                        }
+                    });
+                    headers.stick(ui, list.inner_rect);
                 })
             });
         });

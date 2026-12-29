@@ -42,15 +42,6 @@ pub const COMMANDS: &[&str] = &[
 /// elsewhere.
 const LEVEL: [&str; 3] = ["view.hide_rest_of_model", "view.hide_rest_of_part", "view.show_result"];
 
-/// Where a command of the level's group acts.
-fn acts_in(id: &str) -> String {
-    match id {
-        "view.hide_rest_of_model" => t!("view_bar.in_level"),
-        "view.hide_rest_of_part" => t!("view_bar.in_part_level"),
-        _ => t!("view_bar.in_part"),
-    }
-}
-
 /// Of the level's group?
 fn of_level(id: &str) -> bool {
     LEVEL.contains(&id)
@@ -342,8 +333,8 @@ fn more(ui: &mut egui::Ui, side: Dock, pinned: &[&'static str], views: &[Command
     // Its toggles in a column of check boxes, as in the View menu.
     let menu = PinMenu { id, align: Some(inward(side)), checks: true, texts: PIN_TEXTS };
     let views_label = t!("view_bar.views");
-    // The level's group after a line, at the list's foot, each saying where it acts.
-    let off_tips: Vec<(&str, String)> = LEVEL.iter().map(|id| (*id, acts_in(id))).collect();
+    // The level's group after a line, at the list's foot. Each row says what it needs.
+    let off_tips: Vec<(&str, String)> = COMMANDS.iter().filter_map(|id| Some((*id, crate::commands::needs(id)?))).collect();
     let level_first = COMMANDS.iter().find(|id| of_level(id));
     let items = || {
         COMMANDS

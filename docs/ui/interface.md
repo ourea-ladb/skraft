@@ -343,14 +343,20 @@ In `apps/skraft/src/kit/widgets.rs`:
   the row 40 points high at least (the workspaces' menu), `selected` lit as the one shown; `refused(why)` disables it, why in a tip beside it (`Tip::tip_off`). A menu never adds egui's
   `ui.button`.
 - **`CommandRow`**, a row of a list of commands as wide as the list (the command palette, the
-  Raccourcis tab), under its section's **`command_header`** (a menu's name in small capitals):
+  Raccourcis tab), under its section's **`command_header`** (a menu's name in small bold capitals,
+  a line after it to the list's end); **`CommandHeaders`** draws those of a scrolled list and keeps
+  the current section's at the top (`stick`, called once the list is drawn), the next one pushing
+  it out; `clear_of` is what to scroll to for a row to show below it. A row:
   an icon's column when the list has icons, kept when a command has none; the label, truncated;
   at the right the shortcut dimmed, or what the screen draws there (`show_with`: the tab's key
   caps, ⚠ and ↺). Filled when hovered; **chosen**, the row Enter runs (the palette's, moved by
   the arrows), in the selection's colour, its texts in its ink; **waiting**, the row a key is
   typed for (the tab's), half that fill, its texts their own so that its lit key caps, in the
   selection's ink, still read; **inert**, a key that cannot be changed, never filled nor
-  clicked. Handle: its `handle` (`prefs.shortcut:<command>`).
+  clicked; **off**, a command that cannot run now, inert and as faint as a menu's disabled row,
+  the reason under its label. `code`, shown before the shortcut while the row is hovered, in fixed
+  width, a line between them. Handle: its `handle` (`prefs.shortcut:<command>`,
+  `palette:<command>`).
 - **`drop_up`**, a menu opened at a point of the view rather than under a button (OCL's tree
   drop-up, a body node's menu, an object's right-click menu): a corner on the cursor, kept
   inside the view, above its floating cards (the quick tools'), in the menus' frame and style,
@@ -422,9 +428,9 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   « Suggéré » on a tile's edge, « Mécène » after a name. **`icon_pill`**, a pill as a bar's
   button, an icon before its text, semibold, the bar's height: the title bar's « ♥ Soutenir ».
   The support's pink is the kit's (`style::SUPPORT_PINK`).
-- **`style::caps_title`**, a small title in capitals in the weak ink: a list's section
-  (`command_header`), the start page's « FICHIERS RÉCENTS » and « ACTUALITÉS », the support
-  box's parts.
+- **`style::caps_title`**, a small title in capitals: a list's section
+  (`command_header`, in the strong ink), in the weak ink the start page's « FICHIERS RÉCENTS » and
+  « ACTUALITÉS », the support box's parts.
 - **`link`**, a link opening a page in the browser, ` ↗` after it: the links' colour, or the
   weak text's for an action offered beside the main ones; the pointing hand and an underline
   (`underline`) when hovered: the start page's « Toutes les actualités », the support box's

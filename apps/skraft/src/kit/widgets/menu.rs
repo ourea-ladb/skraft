@@ -413,19 +413,81 @@ fn pin_row(ui: &mut egui::Ui, row: &PinItem, checks: bool, texts: &PinTexts, wid
 }
 
 /// A section's title in a list of commands (the command palette, the Raccourcis tab): a menu's
-/// name, or the shortcut a search typed, in small capitals, dimmed. Where it went.
+/// name, or the shortcut a search typed, in small bold capitals, a line after it to the list's
+/// end: not to be taken for a command. Where it went.
 pub(crate) fn command_header(ui: &mut egui::Ui, title: &str) -> egui::Rect {
-    let mut font = egui::TextStyle::Small.resolve(ui.style());
-    font.size = font.size.max(11.0);
-    let weak = ui.visuals().weak_text_color();
-    let height = ui.fonts_mut(|f| f.row_height(&font));
+    let height = ui.fonts_mut(|f| f.row_height(&header_font(ui.style())));
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height + 8.0), egui::Sense::hover());
-    crate::kit::style::caps_title(ui.painter(), egui::pos2(rect.left() + COMMAND_PAD, rect.bottom() - height - 2.0), title, font, weak);
+    paint_header(ui, ui.painter(), rect, title);
     rect
 }
 
+fn header_font(style: &egui::Style) -> egui::FontId {
+    crate::kit::style::semibold(egui::TextStyle::Small.resolve(style).size.max(11.0))
+}
+
+fn paint_header(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Rect, title: &str) {
+    let at = egui::pos2(rect.left() + COMMAND_PAD, rect.top() + 6.0);
+    let text = crate::kit::style::caps_title(painter, at, title, header_font(ui.style()), ui.visuals().strong_text_color());
+    let line = ui.visuals().widgets.noninteractive.bg_stroke;
+    painter.hline(text.right() + COMMAND_PAD..=rect.right() - COMMAND_PAD, text.center().y, line);
+}
+
+/// The [`command_header`]s of a scrolled list, the one of the section shown at its top **stuck**
+/// there while its rows pass under it, pushed out by the next one.
+#[derive(Default)]
+pub(crate) struct CommandHeaders {
+    heads: Vec<(egui::Rect, String)>,
+}
+
+impl CommandHeaders {
+    /// The next section's header, in the list.
+    pub(crate) fn header(&mut self, ui: &mut egui::Ui, title: String) {
+        let rect = command_header(ui, &title);
+        self.heads.push((rect, title));
+    }
+
+    /// What to scroll to for the row at `row`, just drawn, to show clear of the stuck header: a
+    /// section's first row brings its own along.
+    pub(crate) fn clear_of(&self, row: egui::Rect) -> egui::Rect {
+        let Some((head, _)) = self.heads.last() else { return row };
+        egui::Rect::from_min_max(egui::pos2(row.left(), row.top() - head.height() - SECTION_GAP), row.max)
+    }
+
+    /// Draws the stuck header over the list, once scrolled (`list`, its `inner_rect`): after egui
+    /// has faded the list's ends, which it would be faded with. The rows under it are not clicked.
+    pub(crate) fn stick(&self, ui: &mut egui::Ui, list: egui::Rect) {
+        let tops: Vec<f32> = self.heads.iter().map(|(r, _)| r.top()).collect();
+        let height = self.heads.first().map_or(0.0, |(r, _)| r.height());
+        let Some((k, top)) = stuck(&tops, height, list.top()) else { return };
+        let (head, title) = &self.heads[k];
+        let rect = egui::Rect::from_min_size(egui::pos2(head.left(), top), head.size());
+        let painter = ui.painter().with_clip_rect(list.intersect(ui.clip_rect()));
+        // A little more than its own, so that the rows are not cut against its line.
+        let ground = egui::Rect::from_min_max(rect.min, rect.max + egui::vec2(0.0, 3.0));
+        painter.rect_filled(ground, 0.0, ui.visuals().window_fill);
+        paint_header(ui, &painter, rect, title);
+        let shown = rect.intersect(list);
+        if shown.is_positive() {
+            ui.interact(shown, ui.scope_id().with("stuck_header"), egui::Sense::click());
+        }
+    }
+}
+
+/// Which of the headers, their tops at `tops` in the list's order and `height` high, sticks to
+/// the list's `top`, and where: none while the first is still in its place.
+fn stuck(tops: &[f32], height: f32, top: f32) -> Option<(usize, f32)> {
+    let k = tops.partition_point(|t| *t < top).checked_sub(1)?;
+    Some((k, tops.get(k + 1).map_or(top, |next| top.min(next - height))))
+}
+
+/// The gap over a section's header, but the first.
+pub(crate) const SECTION_GAP: f32 = 6.0;
+
 /// A command row's height, its margins, its icon's side (points).
 const COMMAND_ROW: f32 = 30.0;
+/// …and that of one saying under its label why it is off.
+const COMMAND_ROW_OFF: f32 = 42.0;
 const COMMAND_PAD: f32 = 8.0;
 const COMMAND_ICON: f32 = 16.0;
 
@@ -435,21 +497,26 @@ const COMMAND_ICON: f32 = 16.0;
 /// Enter runs: the palette's, moved by the arrows), filled in the selection's colour, its texts
 /// in its ink; **waiting** (for the key typed: the Raccourcis tab's), half that fill, its texts
 /// their own, so that the lit key caps in the selection's ink still read. Inert (a key that
-/// cannot be changed), neither clicked nor filled.
+/// cannot be changed), neither clicked nor filled. **Off** (a command that cannot run now), inert,
+/// dimmed as a menu's disabled row, why under its label in small.
 pub(crate) struct CommandRow<'a> {
     label: &'a str,
     /// An icon's column, kept when the command has none so that the labels line up.
     icon: Option<Option<egui::ImageSource<'static>>>,
     shortcut: Option<&'a str>,
+    /// A code said while the row is hovered, before the shortcut.
+    code: Option<&'a str>,
     chosen: bool,
     waiting: bool,
     inert: bool,
+    /// Off, and why if known.
+    off: Option<Option<&'a str>>,
     handle: Option<String>,
 }
 
 impl<'a> CommandRow<'a> {
     pub(crate) fn new(label: &'a str) -> Self {
-        CommandRow { label, icon: None, shortcut: None, chosen: false, waiting: false, inert: false, handle: None }
+        CommandRow { label, icon: None, shortcut: None, code: None, chosen: false, waiting: false, inert: false, off: None, handle: None }
     }
 
     /// An icon before its label, in a column kept when it is none.
@@ -461,6 +528,13 @@ impl<'a> CommandRow<'a> {
     /// Its shortcut, dimmed at the right end.
     pub(crate) fn shortcut(mut self, shortcut: Option<&'a str>) -> Self {
         self.shortcut = shortcut;
+        self
+    }
+
+    /// While the row is hovered, `code` in fixed width before its shortcut, a line between them
+    /// (the command's id, for who drives the app from a script).
+    pub(crate) fn code(mut self, code: Option<&'a str>) -> Self {
+        self.code = code;
         self
     }
 
@@ -477,6 +551,13 @@ impl<'a> CommandRow<'a> {
     /// Neither clicked nor filled when hovered: hovered for its tip only.
     pub(crate) fn inert(mut self, inert: bool) -> Self {
         self.inert = inert;
+        self
+    }
+
+    /// A command that cannot run now: inert and dimmed, `why` said under its label if known.
+    pub(crate) fn off(mut self, why: Option<&'a str>) -> Self {
+        self.inert = true;
+        self.off = Some(why);
         self
     }
 
@@ -499,8 +580,10 @@ impl<'a> CommandRow<'a> {
         ui: &mut egui::Ui,
         right: impl FnOnce(&mut egui::Ui, &egui::Response, f32, f32) -> f32,
     ) -> egui::Response {
+        let why = self.off.flatten();
+        let height = if why.is_some() { COMMAND_ROW_OFF } else { COMMAND_ROW };
         let sense = if self.inert { egui::Sense::hover() } else { egui::Sense::click() };
-        let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), COMMAND_ROW), sense);
+        let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), sense);
         if let Some(handle) = self.handle {
             crate::kit::handles::publish(|| handle, rect);
         }
@@ -517,13 +600,30 @@ impl<'a> CommandRow<'a> {
         if let Some(fill) = fill {
             ui.painter().rect_filled(rect, visuals.widgets.hovered.corner_radius, fill);
         }
-        let ink = if self.chosen { visuals.selection.stroke.color } else { visuals.text_color() };
-        let weak = if self.chosen { ink } else { visuals.weak_text_color() };
+        let ink = if self.chosen {
+            visuals.selection.stroke.color
+        } else if self.off.is_some() {
+            visuals.disable(visuals.text_color())
+        } else {
+            visuals.text_color()
+        };
+        let weak = if self.chosen || self.off.is_some() { ink } else { visuals.weak_text_color() };
         let font = egui::TextStyle::Body.resolve(ui.style());
         let y = rect.center().y;
         let mut end = rect.right() - COMMAND_PAD;
         if let Some(s) = self.shortcut {
             let g = ui.painter().layout_no_wrap(s.to_owned(), font.clone(), weak);
+            end -= g.size().x;
+            ui.painter().galley(egui::pos2(end, y - g.size().y / 2.0), g, weak);
+            end -= 2.0 * COMMAND_PAD;
+        }
+        if let Some(code) = self.code.filter(|_| r.hovered()) {
+            if self.shortcut.is_some() {
+                let x = end + COMMAND_PAD;
+                ui.painter().vline(x, y - 7.0..=y + 7.0, visuals.widgets.noninteractive.bg_stroke);
+            }
+            let mono = egui::FontId::monospace(egui::TextStyle::Small.resolve(ui.style()).size.max(11.0));
+            let g = ui.painter().layout_no_wrap(code.to_owned(), mono, weak);
             end -= g.size().x;
             ui.painter().galley(egui::pos2(end, y - g.size().y / 2.0), g, weak);
             end -= 2.0 * COMMAND_PAD;
@@ -539,7 +639,34 @@ impl<'a> CommandRow<'a> {
         }
         let label =
             egui::WidgetText::from(self.label).color(ink).into_galley(ui, Some(egui::TextWrapMode::Truncate), (end - left).max(0.0), font);
-        ui.painter().galley(egui::pos2(left, y - label.size().y / 2.0), label, ink);
+        // With why under it, the two centred together.
+        let why = why.map(|why| {
+            let small = egui::TextStyle::Small.resolve(ui.style());
+            let color = visuals.weak_text_color();
+            egui::WidgetText::from(why).color(color).into_galley(ui, Some(egui::TextWrapMode::Truncate), (end - left).max(0.0), small)
+        });
+        let top = y - (label.size().y + why.as_ref().map_or(0.0, |w| w.size().y)) / 2.0;
+        let under = top + label.size().y;
+        ui.painter().galley(egui::pos2(left, top), label, ink);
+        if let Some(why) = why {
+            ui.painter().galley(egui::pos2(left, under), why, ink);
+        }
         if self.inert { r } else { r.on_hover_cursor(egui::CursorIcon::PointingHand) }
+    }
+}
+
+#[cfg(test)]
+mod header_tests {
+    use super::stuck;
+
+    #[test]
+    fn the_header_of_the_section_at_the_top_sticks_until_the_next_pushes_it() {
+        // At rest: each in its place.
+        assert_eq!(stuck(&[100.0, 300.0], 20.0, 100.0), None);
+        assert_eq!(stuck(&[], 20.0, 100.0), None);
+        // Scrolled: the first sticks, then leaves by the top as the second comes.
+        assert_eq!(stuck(&[40.0, 240.0], 20.0, 100.0), Some((0, 100.0)));
+        assert_eq!(stuck(&[-90.0, 110.0], 20.0, 100.0), Some((0, 90.0)));
+        assert_eq!(stuck(&[-110.0, 90.0], 20.0, 100.0), Some((1, 100.0)));
     }
 }

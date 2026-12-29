@@ -320,7 +320,12 @@ command_about:
     measure: "Mesurer la distance entre deux points, et tracer des lignes et des points guides."
     section: "Couper la vue d'un plan pour voir l'intérieur des pièces ; les pièces ne changent pas."
     capture: "Enregistrer une image de la vue, à la taille voulue."
+  app:
+    journal: "Voir ce que l'app a fait, étape par étape, et ce qui a échoué."
+  components:
+    purge: "Supprimer du document les pièces et modules qui ne servent plus nulle part."
   edit:
+    move_out: "Remonter les corps sélectionnés d'un niveau : hors de la composition, ou hors de la pièce."
     erase: "Effacer la sélection."
     group: "Réunir la sélection : des pièces en un module, des corps en une composition."
     ungroup: "Défaire un module ou une composition : ce qu'il réunissait revient à sa place."
@@ -835,10 +840,36 @@ support:
       name: "Un bon outil"
       gain: "Une journée de travail épargnée par mois, et c'est amorti"
 
+# Why a command cannot run now: said on its greyed row of the palette (docs/ui/commands.md).
+command_off:
+  document: "Demande un document ouvert."
+  selection: "Demande une sélection."
+  ungroup: "Demande un module ou une composition dans la sélection."
+  move_out: "Demande un corps sélectionné dans une pièce ouverte."
+  whole_parts: "Agit hors d'une pièce ouverte."
+  under_way: "Attend la fin de l'opération en cours."
+  nothing_hidden: "Rien n'est masqué."
+  no_section: "Aucun plan de coupe n'est placé."
+  one_tab: "Un seul onglet est ouvert."
+  nothing_to_undo: "Rien à annuler."
+  nothing_to_redo: "Rien à rétablir."
+  nothing_to_paste: "Rien à coller ici."
+  no_guides: "Aucun guide ici."
+  nothing_unused: "Rien à purger."
+  file_missing: "Fichier introuvable."
+  sheet: "Demande une feuille."
+  view_3d: "Agit dans la vue 3D seulement."
+  view: "Demande une vue sélectionnée."
+  parallel_view: "Demande une vue parallèle sélectionnée."
+  composition: "Demande une composition sélectionnée."
+  framing: "Attend la fin du cadrage de la vue."
+
 # The command palette (Cmd/Ctrl+K).
 palette:
   hint: "Commande"
   none: "Aucune commande"
+  # The section of the commands found that cannot run now, last.
+  off: "Indisponibles pour l'instant"
   # The section of what a search typed as a key finds (« b », « ⌘Z »), before those found by name.
   shortcut: "Raccourci %{shortcut}"
 

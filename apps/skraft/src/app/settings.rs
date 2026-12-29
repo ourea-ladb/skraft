@@ -260,13 +260,14 @@ impl SkraftApp {
         if self.shortcut_search != searched {
             list = list.vertical_scroll_offset(0.0);
         }
-        list.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
+        let mut headers = crate::kit::widgets::CommandHeaders::default();
+        let list = list.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
             for (k, &(section, c)) in found.iter().enumerate() {
                 if k == 0 || found[k - 1].0 != section {
                     if k > 0 {
-                        ui.add_space(6.0);
+                        ui.add_space(crate::kit::widgets::SECTION_GAP);
                     }
-                    crate::kit::widgets::command_header(ui, &section.title(mac));
+                    headers.header(ui, section.title(mac));
                 }
                 let current = self.keymap.get(c.id);
                 let row = ShortcutRow {
@@ -291,6 +292,7 @@ impl SkraftApp {
                 ui.weak(t!("palette.none"));
             }
         });
+        headers.stick(ui, list.inner_rect);
         match act {
             Some((id, RowAct::Capture)) => self.capturing = if self.capturing == Some(id) { None } else { Some(id) },
             Some((id, RowAct::Reset)) => {
