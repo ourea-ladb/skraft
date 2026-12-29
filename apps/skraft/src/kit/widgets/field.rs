@@ -152,6 +152,8 @@ enum Kind<'a> {
     Link,
     /// A line holding badges, its « + » laying one.
     Badges(&'a [Badge]),
+    /// A line, its chevron listing the usual values.
+    Listed,
 }
 
 /// [`draw_field`], holding `kind`.
@@ -171,6 +173,9 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
         && badges.iter().any(|b| b.offered)
     {
         input = input.right(Tool::Insert { tip: &insert });
+    }
+    if matches!(kind, Kind::Listed) {
+        input = input.right(Tool::List);
     }
     if matches!(kind, Kind::Link) {
         input = input.right(Tool::Link { url: &url, tip: &open });
@@ -250,6 +255,42 @@ pub(super) fn select_all(ui: &egui::Ui, r: &egui::Response, text: &str) {
 /// shown as `shown` (`~ 12` edited as `12,346`), Enter on it unchanged applying nothing; Esc puts
 /// the value back. The text typed, when applied.
 pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: &str, f: Field) -> Option<String> {
+    framed_field_as(ui, id, shown, exact, f, Kind::Line).0
+}
+
+/// [`framed_field`] whose chevron lists its usual `values`, any other typed: the text typed or
+/// chosen, when it is another.
+pub(crate) fn listed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, values: &[String], f: Field) -> Option<String> {
+    let handle = f.handle.clone();
+    let width = f.width;
+    let (typed, field) = framed_field_as(ui, id, shown, shown, f, Kind::Listed);
+    let mut chosen = None;
+    if let Some(list) = field.tool(ToolKind::List) {
+        egui::Popup::menu(list).anchor(field.frame.rect).style(crate::kit::style::menu).show(|ui| {
+            crate::kit::style::menu_under(ui, width);
+            for (k, value) in values.iter().enumerate() {
+                let r = super::choice_item(ui, value == shown, value);
+                if let Some(name) = &handle {
+                    crate::kit::handles::publish(|| format!("{name}:{k}"), r.rect);
+                }
+                if r.clicked() && value != shown {
+                    chosen = Some(value.clone());
+                }
+            }
+        });
+    }
+    chosen.or(typed)
+}
+
+/// [`framed_field`] holding `kind`, and what it drew.
+fn framed_field_as(
+    ui: &mut egui::Ui,
+    id: egui::Id,
+    shown: &str,
+    exact: &str,
+    f: Field,
+    kind: Kind,
+) -> (Option<String>, Shown<egui::Response>) {
     let field_id = id.with("field");
     // Its « × » clicked the frame before: focused now, when no click takes the focus away again
     // (in the click's frame, a widget the card closes on gave it up: the value came back).
@@ -276,13 +317,14 @@ pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: 
         handle: f.handle,
         reset: f.reset,
     };
-    let (r, cleared) = draw_field(ui, field_id, &mut text, look);
+    let (drawn, cleared) = draw_field_as(ui, field_id, &mut text, look, kind);
+    let r = drawn.inner.clone();
     // A number's « × »: its default applied at once (nothing when it is the value already).
     if cleared && let Reset::To(reset) = f.reset {
         ui.data_mut(|d| d.remove::<String>(id));
         ui.memory_mut(|m| m.surrender_focus(field_id));
         let reset = reset.trim();
-        return (reset != exact && reset != shown).then(|| reset.to_owned());
+        return ((reset != exact && reset != shown).then(|| reset.to_owned()), drawn);
     }
     // A text's « × »: emptied and typed in, the value kept until something is applied. Focused
     // at the next frame (above); focused already, emptied at once.
@@ -307,14 +349,14 @@ pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: 
         let applied =
             ui.input(|i| if i.key_pressed(egui::Key::Escape) { false } else { f.blur_applies || i.key_pressed(egui::Key::Enter) });
         let unchanged = text.trim() == exact || text.trim() == shown;
-        return (applied && (f.empty_applies || !text.trim().is_empty()) && !unchanged).then(|| text.trim().to_owned());
+        return ((applied && (f.empty_applies || !text.trim().is_empty()) && !unchanged).then(|| text.trim().to_owned()), drawn);
     }
     // egui's focus, not `Response::has_focus`: that one is also false while the window is not
     // the system's focused one, and the text typed then (control channel, docs/control-protocol.md) was lost.
     if ui.memory(|m| m.has_focus(r.id)) {
         ui.data_mut(|d| d.insert_temp(id, text));
     }
-    None
+    (None, drawn)
 }
 
 /// The field of a text checked as it is typed (a modal box's name, its lengths): [`draw_field`]'s

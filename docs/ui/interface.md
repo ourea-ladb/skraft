@@ -468,6 +468,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   and in a menu (the tabs' ⋯).
   **Why:** in a card or a box a list is read as a value, like the fields beside it; egui's
   combo box drew a button, a second look for the same thing.
+- **`listed_field`** (`field.rs`), a `framed_field` whose chevron lists its usual values, any
+  other typed (a view's scale); published `<handle>:list`, its values `<handle>:<k>`.
 - **`LabelButton`**, a large button, an icon before its label (the start page's): the main one
   filled and outlined with the selection's colours, the others framed as a field; measured,
   then drawn where its caller lays it out.
