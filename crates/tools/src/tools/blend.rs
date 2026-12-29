@@ -316,6 +316,7 @@ impl Tool for BlendTool {
         match (self.picks.is_empty(), self.blend) {
             (true, Blend::Round) => t!("tool.round.hint.pick"),
             (true, Blend::Chamfer) => t!("tool.chamfer.hint.pick"),
+            (false, _) if self.node.on() => t!("tool.blend.hint.edit"),
             (false, _) => t!("tool.blend.hint.validate"),
         }
     }
@@ -330,6 +331,15 @@ impl Tool for BlendTool {
 
     fn busy(&self) -> bool {
         self.node.busy(!self.picks.is_empty())
+    }
+
+    /// A node's edges are taken or let go one click at a time: no gesture to step back from.
+    fn steps_back(&self) -> bool {
+        !self.node.on() && self.busy()
+    }
+
+    fn edits_node(&self) -> bool {
+        self.node.on()
     }
 
     /// The size, in the bar: the tool's (saved: the next round takes it again), or on a node
@@ -378,9 +388,9 @@ impl Tool for BlendTool {
         Some(Steps { count: 1, index: 0, text: t!("tool.blend.step.edges"), names: Vec::new() })
     }
 
-    /// A node's edges wait for it once changed; new ones as soon as one is picked.
+    /// A node open waits for it all along; new edges as soon as one is picked.
     fn awaits_validation(&self) -> bool {
-        self.node.busy(!self.picks.is_empty())
+        self.node.on() || !self.picks.is_empty()
     }
 
     fn leave(&mut self) {
@@ -388,12 +398,9 @@ impl Tool for BlendTool {
         self.refused = None;
     }
 
-    /// Every edge let go; a node's, its own taken again (its changes undone): it stays the one
-    /// loaded, its edges read again from its children's result.
+    /// Every edge let go (a node open is left instead: [`Tool::steps_back`]).
     fn back(&mut self) {
         self.picks.clear();
-        self.node.back();
-        self.size_typed = false;
     }
 
     fn reset(&mut self) {

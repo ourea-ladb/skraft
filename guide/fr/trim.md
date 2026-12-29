@@ -99,6 +99,7 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 | Toutes | Tab | Passer à l'autre « Référence » |
 | Toutes | Échap | Revenir à l'étape précédente |
 | Rognage modifié | Entrée, clic hors du cadre | Appliquer les changements |
+| Rognage modifié | Échap | Lâcher le plan en cours de placement, sinon abandonner les changements |
 
 ## Bon à savoir
 

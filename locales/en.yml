@@ -2242,8 +2242,10 @@ tool:
       fixed: "Click the fixed face. It must be flat, its outline does not change and the slope starts from it · double-click: also select all the faces around it · %{value}"
       faces: "Click the dots of the faces to tilt, or drag from one to the next · double-click: all the faces around the fixed face · %{value} · click the magenta dot: change the fixed face"
       validate: "Drag the blue dot to set the slope, or %{value} · click other dots to add faces, or a selected dot to remove its face · click the magenta dot: change the fixed face · Enter: confirm · Esc: remove all the faces"
+      edit: "Drag the blue dot to set the slope, or %{value} · click other dots to add faces, or a selected dot to remove its face · click the magenta dot: change the fixed face · click outside the part or press Enter: confirm · Esc: cancel"
       # The slope grip hovered or held (docs/tools/taper.md#the-slope-grip).
-      grip: "Drag the blue dot to set the slope. It stops at the steepest slope that works · or %{value} · Esc: go back to the previous slope"
+      grip: "Drag the blue dot to set the slope. It stops at the steepest slope that works · or %{value}"
+      grip_held: "Drag the blue dot to set the slope. It stops at the steepest slope that works · or %{value} · Esc: go back to the previous slope"
       # The value typed, in the hints above.
       angle: "type the angle"
       inset: "type the inset"
@@ -2260,6 +2262,7 @@ tool:
       edges: "Choose the edges"
     hint:
       validate: "Click other edges of the same body or part to add them, or a selected edge to remove it · type the size · Enter: confirm · Esc: remove all the edges"
+      edit: "Click other edges to add them, or a selected edge to remove it · type the size · click outside the part or press Enter: confirm · Esc: cancel"
   profile:
     name: "Profile"
     hint:
@@ -2428,7 +2431,7 @@ tool:
       pick: "Click a part or a module to slice · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       reference: "Click the reference face, anywhere in the model · ←↑→: slice along an axis, from the end of the selection"
       slice: "Click to slice the parts, or type a distance · x5: 5 planes, /5: 5 pieces, 600%{list}: spacings · Shift + / −: add or remove a plane · ←↑→: change the axis, ↓: back to the reference plane · %{alt_key}: this part or all"
-      rest: "Click the plane to move it, or a face of the part to use it as the reference · type a distance, x5, /5 or spacings · Shift + / −: add or remove a plane · ←↑→: start from the end along an axis · click outside the part or press Esc: exit"
+      rest: "Click the plane to move it, or a face of the part to use it as the reference · type a distance, x5, /5 or spacings · Shift + / −: add or remove a plane · ←↑→: start from the end along an axis · click outside the part or press Enter: confirm · Esc: cancel"
       distribute: "Click to slice the parts into %{count} pieces, or type spacings · Shift + / −: add or remove a plane"
       again: "Type another distance, x5, /5 or spacings (600%{list}) to slice again"
     step:
@@ -2452,7 +2455,7 @@ tool:
       reference: "Click the reference face, anywhere in the model · ←↑→: trim along an axis, from the end of the selection"
       plane: "Click to place the cutting plane, or type a distance · Shift: the last distance again · ←↑→: change the axis, ↓: back to the reference plane · %{alt_key}: this part or all"
       side: "Click the side of the part to keep"
-      rest: "Click the plane to move it, or a face of the part to use it as the reference · type a distance · ←↑→: start from the end along an axis · click outside the part or press Esc: exit"
+      rest: "Click the plane to move it, or a face of the part to use it as the reference · type a distance · ←↑→: start from the end along an axis · click outside the part or press Enter: confirm · Esc: cancel"
       again: "Type another distance to trim again, on the same side"
     step:
       pick: "Select the parts to trim"

@@ -165,22 +165,20 @@ pub(in crate::tools) trait NodeTool: Tool {
     fn node_validated(&self, cx: &Cx<'_>) -> Result<Option<Operation>, String>;
 }
 
-/// Enter on `tool`'s node open: once changed, what validates it applied, then closed
-/// ([`validated`]), the tool reset; refused, said. None while no node is open: Enter is the
-/// tool's.
+/// Enter on `tool`'s node open: what validates it applied, then closed ([`validated`]), the tool
+/// reset; nothing to apply, closed all the same; refused, said. None while no node is open:
+/// Enter is the tool's.
 pub(in crate::tools) fn entered<T: NodeTool>(tool: &mut T, cx: &Cx<'_>) -> Option<Vec<Command>> {
     if !tool.edit().on() {
         return None;
     }
-    if !tool.edit().changed() {
-        return Some(Vec::new());
-    }
-    Some(match tool.node_validated(cx) {
+    let applied = if tool.edit().changed() { tool.node_validated(cx) } else { Ok(None) };
+    Some(match applied {
         Ok(Some(op)) => {
             tool.reset();
             validated(op)
         }
-        Ok(None) => Vec::new(),
+        Ok(None) => vec![Command::Exit, Command::Start(ToolKind::Select)],
         Err(refused) => vec![crate::tools::refuse(refused)],
     })
 }
@@ -265,16 +263,9 @@ impl NodeEdit {
         self.changed
     }
 
-    /// What waits for Enter: a node once changed; else what the tool `picked`.
+    /// An operation under way: a node once changed; else what the tool `picked`.
     pub(in crate::tools) fn busy(&self, picked: bool) -> bool {
         if self.on() { self.changed } else { picked }
-    }
-
-    /// The node's own taken again (its changes undone): it stays the one loaded, its picks read
-    /// again from its children's result.
-    pub(in crate::tools) fn back(&mut self) {
-        self.raw_loaded = false;
-        self.changed = false;
     }
 
     /// No node edited: the next one open is loaded afresh.

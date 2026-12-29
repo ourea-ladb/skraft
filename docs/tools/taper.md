@@ -38,7 +38,8 @@ Two steps (the steps bar): the fixed face, then the faces to lean.
   takes it again, all round it). **Why** dots (decided 2026-12-20): the faces blue on the
   source hid the preview, blue on the preview read as faces other than those clicked; the
   preview shaded and the source in wireframe both read, the dots telling what is taken.
-- **Enter** or ✓ applies it; Esc lets the faces go, then the fixed face.
+- **Enter** or ✓ applies it; Esc lets the faces go, then the fixed face. On a node open, Esc gives
+  the changes up and leaves it ([Editing what was made](interaction.md#editing-what-was-made)).
 
 Each face goes to the kernel as **a point inside it** (the centre of its triangle nearest the
 point picked), in the part's axes, the fixed face's first. On a curved face that centre lies

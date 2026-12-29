@@ -841,7 +841,9 @@ tool's options:
   part a step took, at the point clicked. One drawing for both: the badge on a part reads as
   the step in the bar.
 - Shown by the solid tools ([Solid tools](../tools/solid-tools.md)): A then B; the validation
-  while a set gathers. `tool.state` gives both (`steps`, `awaits_validation`); handles
+  while a set gathers, and all along while something made before is edited
+  ([Editing what was made](../tools/interaction.md#editing-what-was-made)).
+  `tool.state` gives both (`steps`, `awaits_validation`); handles
   `validation:cancel`, `validation:ok`.
 
 ## Icons

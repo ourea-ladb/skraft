@@ -1725,7 +1725,7 @@ impl Editor {
 
     /// Feeds the active tool. Esc goes back one step of the tool; at its first step, it does
     /// nothing more, but with Select, where it clears the selection (or closes the open part),
-    /// and in a body open (its profile edited), which it leaves.
+    /// and in what is open to be edited (a profile, a generator, a node), which it leaves.
     /// Delete erases the selection.
     pub fn input(&mut self, input: ToolInput) {
         // A click in the view, or Esc, chooses something else than the model.
@@ -1876,7 +1876,7 @@ impl Editor {
                 self.previous = None;
                 // A tool at its first step stays active (only Space goes back to Select): Esc
                 // only drops the locks.
-                if self.tool.busy() {
+                if self.tool.steps_back() {
                     self.tool.back();
                     // Back at its first step, a tool the quick tools started hands back; one
                     // that picks first lets the selection go, and picks again (docs/tools/selection.md).
@@ -1894,6 +1894,10 @@ impl Editor {
                 } else if !self.stack.is_empty() {
                     // At its first step, a tool over another hands back (docs/tools/interaction.md#tool-stack).
                     self.pop_tool(false);
+                    self.rehover();
+                } else if self.tool.edits_node() {
+                    // The node its tool edits left, its changes given up, as a generator's.
+                    self.close_node();
                     self.rehover();
                 } else if self.tool.picks_first() && self.anything_selected() {
                     // What the tool would act on let go: it picks again (docs/tools/selection.md).

@@ -1024,12 +1024,16 @@ impl Tool for TaperTool {
     /// Its steps' hints, the value typed named: the angle, or the inset while it is kept.
     fn status(&self, _: &Cx<'_>) -> String {
         let value = if self.by_inset == Some(true) { t!("tool.taper.hint.inset") } else { t!("tool.taper.hint.angle") };
-        if self.held.is_some() || self.grip_hot {
+        if self.held.is_some() {
+            return t!("tool.taper.hint.grip_held", value = value);
+        }
+        if self.grip_hot {
             return t!("tool.taper.hint.grip", value = value);
         }
         match (&self.fixed, self.faces.is_empty()) {
             (None, _) => t!("tool.taper.hint.fixed", value = value),
             (Some(_), true) => t!("tool.taper.hint.faces", value = value),
+            (Some(_), false) if self.node.on() => t!("tool.taper.hint.edit", value = value),
             (Some(_), false) => t!("tool.taper.hint.validate", value = value),
         }
     }
@@ -1045,6 +1049,16 @@ impl Tool for TaperTool {
 
     fn busy(&self) -> bool {
         self.node.busy(self.fixed.is_some())
+    }
+
+    /// In a node open, only a gesture is stepped back from: its slope grip held, a drag over the
+    /// dots.
+    fn steps_back(&self) -> bool {
+        if self.node.on() { self.held.is_some() || self.dot_drag.is_some() } else { self.busy() }
+    }
+
+    fn edits_node(&self) -> bool {
+        self.node.on()
     }
 
     /// What the taper keeps, then its angle or its inset, in the bar: the tool's (saved: the
@@ -1119,10 +1133,10 @@ impl Tool for TaperTool {
         Some(Steps { count: 2, index, text, names: Vec::new() })
     }
 
-    /// A node's faces wait for it once changed (all let go: to undo it); new ones as soon as
+    /// A node open waits for it all along (its faces all let go: to undo it); new faces as soon as
     /// one is picked.
     fn awaits_validation(&self) -> bool {
-        self.node.busy(self.fixed.is_some() && !self.faces.is_empty())
+        self.node.on() || (self.fixed.is_some() && !self.faces.is_empty())
     }
 
     fn leave(&mut self) {
@@ -1132,18 +1146,21 @@ impl Tool for TaperTool {
         self.dot_hover = None;
     }
 
-    /// The faces let go, then the fixed face; a node's, its own taken again (its changes
-    /// undone): read again from its children's result.
+    /// The faces let go, then the fixed face (a node open is left instead:
+    /// [`Tool::steps_back`]).
     fn back(&mut self) {
         // The grip held: the slope as it was.
         if let Some(h) = self.held.take() {
             (self.angle, self.inset) = h.before;
             return;
         }
+        // In a node open, the drag over the dots stopped, the faces it crossed kept as they are
+        // (as in a paneling open).
         if self.node.on() {
-            self.node.back();
-            (self.angle, self.inset, self.by_inset) = (None, None, None);
-        } else if self.faces.is_empty() {
+            self.dot_drag = None;
+            return;
+        }
+        if self.faces.is_empty() {
             self.fixed = None;
         } else {
             self.faces.clear();

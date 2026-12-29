@@ -147,7 +147,8 @@ its parameters, the keys of the parts it makes, how it computes one, its tool, i
     hidden, the rest of the model faded, the grey box around the source; picked and inferred on
     as drawn. The tool reads it at each input: an option changed keeps it open.
 14. **It opens at the tool's last step**, what it makes shown (« Trancher »: its planes): the
-    steps bar without the pick step; Esc steps back (the plane, then the reference), then leaves.
+    steps bar without the pick step; Esc drops a plane being placed, else leaves (it first went
+    back to the reference: [why not](../tools/interaction.md#editing-what-was-made)).
 15. **Changes are pending until it is left**: a click off the grey box, or Enter, applies them
     in one step and leaves it; Esc leaving it, or another tool, gives them up. What the tool
     previews is what is pending (the part kept by a cut computed by the kernel, then taken by

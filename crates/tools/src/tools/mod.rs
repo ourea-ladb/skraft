@@ -1832,6 +1832,16 @@ pub trait Tool {
     }
     /// Is an operation under way (Esc cancels it rather than clearing the selection)?
     fn busy(&self) -> bool;
+    /// Does Esc step back in the tool ([`Tool::back`])? While something made before is edited (a
+    /// generator, a body node), only a gesture under way is: past it, Esc gives the changes up
+    /// and leaves (docs/tools/interaction.md#editing-what-was-made).
+    fn steps_back(&self) -> bool {
+        self.busy()
+    }
+    /// Does the tool edit the body node open (docs/tools/rounds.md#editing-a-node)?
+    fn edits_node(&self) -> bool {
+        false
+    }
     /// Is a gesture under way — more than something aimed at, as Stretch's part clicked? Then
     /// the previous tool takes nothing more (docs/tools/interaction.md#the-previous-tool).
     fn under_way(&self) -> bool {
@@ -1977,7 +1987,7 @@ pub trait Tool {
     fn awaits_validation(&self) -> bool {
         false
     }
-    /// One step back (Esc while busy); by default, back to the first.
+    /// One step back (Esc while [`Tool::steps_back`]); by default, back to the first.
     fn back(&mut self) {
         self.reset();
     }

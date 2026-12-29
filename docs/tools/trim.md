@@ -52,5 +52,6 @@ menu: **« Modifier le rognage »** opens the generator with « Rogner » at res
 its source in the stead of the part, its plane shown with the measure across the source and
 the arrow of the side kept beside it. A distance typed applies at once, on the same side; a
 click on the plane takes it again to move it, then to the side; a face of the source, or an
-arrow, takes another reference. Esc steps back, then leaves it; a click off the grey box or
-Enter applies the changes in one step ([In the editor](../model/generators.md#in-the-editor)).
+arrow, takes another reference. Enter or a click off the grey box applies the changes in one step,
+Esc gives them up ([Editing what was made](interaction.md#editing-what-was-made),
+[In the editor](../model/generators.md#in-the-editor)).

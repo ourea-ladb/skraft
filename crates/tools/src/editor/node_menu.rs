@@ -357,7 +357,7 @@ impl Editor {
     }
 
     /// The generator open left — `apply`: validated (a click off its source, Enter), what it
-    /// makes pending applied in one step; else (Esc at its tool's first step) given up —: Select
+    /// makes pending applied in one step; else (Esc, no gesture under way) given up —: Select
     /// on, its source hidden again, the parts it made shown.
     pub fn leave_generator(&mut self, apply: bool) {
         let Some(e) = self.generator_edit.clone() else { return };
@@ -434,9 +434,15 @@ impl Editor {
             self.run(c);
         }
         if self.open_composition.last() == Some(&node) {
-            self.exit();
-            self.switch_tool(ToolKind::Select);
+            self.close_node();
         }
+    }
+
+    /// The node its tool edits left as it is in the document, what the tool changed given up:
+    /// Select on.
+    pub(super) fn close_node(&mut self) {
+        self.exit();
+        self.switch_tool(ToolKind::Select);
     }
 
     /// Closes the menu (a click elsewhere, Esc).
