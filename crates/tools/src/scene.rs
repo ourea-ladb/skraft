@@ -52,6 +52,16 @@ impl PartMesh {
     pub fn drawn(&self) -> &Arc<Mesh> {
         self.drawn.as_ref().unwrap_or(&self.mesh)
     }
+
+    /// How far along `ray` its reference mesh, placed by the rigid `t`, is first met.
+    pub fn met_by(&self, t: &DAffine3, ray: &crate::camera::Ray) -> Option<f64> {
+        let to_mesh = t.inverse();
+        let (o, d) = (to_mesh.transform_point3(ray.origin), to_mesh.transform_vector3(ray.dir));
+        if self.bounds.is_some_and(|b| !ray_box(o, d, b, ray.t_min)) {
+            return None;
+        }
+        ray_mesh(o, d, &self.mesh, ray.t_min, None).map(|(at, ..)| at)
+    }
 }
 
 /// A part's mesh, as the renderer uploads it (one entry in `parts`).
@@ -1035,6 +1045,11 @@ impl DisplayScene {
         matches!(c.state, State::Ready | State::Preview).then_some(c.part.bounds).flatten()
     }
 
+    /// [`DisplayScene::bounds_of`], its vertices' box until the kernel has given its display.
+    pub fn box_of(&self, solid: &Arc<Solid>) -> Option<(DVec3, DVec3)> {
+        self.bounds_of(solid).or_else(|| solid.vertex_bounds())
+    }
+
     /// Roughly the bytes `solid` holds: its record, and the mesh and snaps kept for it here
     /// (the undo history's weight, docs/model/undo.md#memory-cap).
     pub fn solid_bytes(&self, solid: &Arc<Solid>) -> u64 {
@@ -1145,6 +1160,9 @@ impl DisplayScene {
         let mut cached = match display {
             Ok(d) => {
                 let state = if quality == Quality::Preview { State::Preview } else { State::Ready };
+                if let (State::Ready, Some(exact)) = (state, d.bounds) {
+                    solid.keep_bounds(exact);
+                }
                 Cached::new(solid.clone(), d.mesh, d.snaps, d.bounds, state)
             }
             Err(_) => Cached { state: State::Failed, ..Cached::pending(solid.clone()) },

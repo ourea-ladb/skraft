@@ -57,6 +57,9 @@ pub struct Wanted {
     /// Per part (its definition): its placements in the subject's axes and their materials.
     pub parts: Vec<(Id, Vec<Placed>)>,
     pub lines: Option<PictureLines>,
+    /// Its parts white, their edges alone telling: what stands in for a view's lines until they
+    /// come (*Lines*).
+    pub white: bool,
     /// The texture images it shows: it is drawn again when one more of them is ready.
     pub images: Arc<[String]>,
     /// On a clear ground, else on the paper's white.
@@ -68,6 +71,8 @@ pub struct Wanted {
     /// How far it runs past its frame on each side (paper millimetres, [`picture_margin`]): it is
     /// laid on its frame grown by as much.
     pub margin: f64,
+    /// Its frame's size (paper millimetres).
+    pub frame: DVec2,
     pub stamp: u64,
 }
 
@@ -78,6 +83,8 @@ pub struct Wanted {
 pub struct ReadyPicture {
     pub texture: egui::TextureId,
     pub margin: f64,
+    /// The size of the frame it shows, for the same reason ([`Wanted::frame`]).
+    pub frame: DVec2,
 }
 
 /// A view's lines in its picture: in its frame (`right`, `up`, model units), laid at `depth`
@@ -214,7 +221,8 @@ fn picture_side(px: f64) -> u32 {
 /// The picture of view slot `slot` (`style`, on a clear ground if `clear`, showing `data`) asks
 /// for, its frame `frame` points wide and high on screen (turned or not), its lines (`lines`, as
 /// last computed) over its parts — or, `apart`, neither its lines nor its parts' edges: its lines
-/// are drawn on screen (*Lines*, *Hybrid*, its picture stretched).
+/// are drawn on screen (*Lines*, *Hybrid*, its picture stretched). Its lines not there yet, its
+/// parts' edges stand in for them.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn wanted_picture(
     slot: ViewSlot,
@@ -229,7 +237,9 @@ pub(super) fn wanted_picture(
     ppp: f32,
 ) -> Option<Wanted> {
     let b = data.bx3?;
-    let apart = apart && style.lines();
+    let apart = apart && style.lines() && lines.is_some();
+    // Its lines on their way, or too slow for a gesture.
+    let white = style.lines() && !style.picture() && lines.is_none();
     let edges = !apart;
     let lines = lines.filter(|_| !apart);
     let on_paper = frame_of(r, Some((b.0.truncate(), b.1.truncate())));
@@ -264,7 +274,11 @@ pub(super) fn wanted_picture(
         dash: hidden_dash(hidden_width).map(|l| l as f32),
         per_unit: ppm * r.perspective.map_or(r.scale, |p| p.to_paper()),
     });
-    let (parts, images) = if !style.picture() { (Vec::new(), Arc::default()) } else { (data.parts.clone(), data.images.clone()) };
+    let (parts, images) = match (style.picture(), white) {
+        (true, _) => (data.parts.clone(), data.images.clone()),
+        (false, true) => (data.parts.clone(), Arc::default()),
+        (false, false) => (Vec::new(), Arc::default()),
+    };
     let camera = grown(picture_camera(r, b), on_paper, margin);
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (e_key(r), size, slot.0.0, style as u8, clear, lines.as_ref().map(|l| Arc::as_ptr(&l.lines) as usize)).hash(&mut h);
@@ -275,6 +289,7 @@ pub(super) fn wanted_picture(
     if style.picture() {
         data.looks.hash(&mut h);
     }
+    white.then(|| data.lines.as_ref().map(|job| job.stamp())).hash(&mut h);
     data.parts.len().hash(&mut h);
     for (p, places) in &data.parts {
         p.0.hash(&mut h);
@@ -283,7 +298,8 @@ pub(super) fn wanted_picture(
             m.hash(&mut h);
         }
     }
-    Some(Wanted { slot, size, camera, parts, lines, images, clear, edges, tangent_edges, margin, stamp: h.finish() })
+    let frame = on_paper.1 - on_paper.0;
+    Some(Wanted { slot, size, camera, parts, lines, white, images, clear, edges, tangent_edges, margin, frame, stamp: h.finish() })
 }
 
 /// What a view puts on paper (the PDF's, docs/ui/drawing.md#pdf): its frame (sheet
@@ -310,7 +326,7 @@ pub fn printed(
     r: &Resolved<'_>,
     dpi: f64,
 ) -> Option<Printed> {
-    let placed = e.document().subject_parts(r.subject);
+    let placed = e.document().subject_parts(r);
     let b = box_of(e, r, &placed)?;
     let frame = frame_of(r, Some((b.0.truncate(), b.1.truncate())));
     let picture = style.picture().then(|| {
@@ -329,11 +345,13 @@ pub fn printed(
             camera: grown(picture_camera(r, b), frame, margin),
             parts,
             lines: None,
+            white: false,
             images: Arc::default(),
             clear,
             edges: true,
             tangent_edges,
             margin,
+            frame: frame.1 - frame.0,
             stamp: 0,
         }
     });
@@ -352,11 +370,15 @@ pub fn printed(
     Some(Printed { frame, picture, lines, centre, to_paper })
 }
 
-/// What of a view's look changes its picture and lines: its direction, and a perspective's eye,
-/// opening and frame.
-pub(super) fn e_key(r: &Resolved<'_>) -> [u64; 19] {
+/// [`e_key`]'s.
+pub(super) type LookKey = [u64; 22];
+
+/// What of a view's look changes its picture and lines: how far apart its parts are, its
+/// direction, and a perspective's eye, opening and frame.
+pub(super) fn e_key(r: &Resolved<'_>) -> LookKey {
     let f = &r.frame;
-    let mut k = [0u64; 19];
+    let mut k = LookKey::default();
+    k[19..22].copy_from_slice(&r.explode.to_array().map(f64::to_bits));
     for (i, v) in [f.right, f.up, f.forward].iter().enumerate() {
         k[3 * i..3 * i + 3].copy_from_slice(&v.to_array().map(f64::to_bits));
     }

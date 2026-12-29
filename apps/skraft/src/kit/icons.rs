@@ -78,6 +78,7 @@ icon!(SHADOWS, "shadows");
 icon!(XRAY, "xray");
 icon!(VIEWS, "views");
 icon!(VIEW_TOP, "view_top");
+icon!(VIEW_BOTTOM, "view_bottom");
 icon!(VIEW_FRONT, "view_front");
 icon!(VIEW_RIGHT, "view_right");
 icon!(VIEW_BACK, "view_back");
@@ -122,6 +123,8 @@ icon!(DIM_RADIUS, "dim_radius");
 icon!(DIM_DIAMETER, "dim_diameter");
 icon!(DIM_ANGLE, "dim_angle");
 icon!(DIM_CHAMFER, "dim_chamfer");
+icon!(PARTS_TABLE, "parts_table");
+icon!(PART_MARKS, "part_marks");
 icon!(STYLE_LINES, "style_lines");
 icon!(STYLE_VISIBLE_LINES, "style_visible_lines");
 icon!(STYLE_RENDERED, "style_rendered");
@@ -146,6 +149,8 @@ icon!(PRINT, "print");
 icon!(IMPORT, "import");
 icon!(OPEN, "open");
 // A link opened in the browser: a box, an arrow leaving it.
+icon!(LINK, "link");
+icon!(UNLINK, "unlink");
 icon!(LINK_OUT, "link_out");
 // Supporting Skraft (docs/ui/community.md).
 icon!(HEART, "heart");
@@ -258,6 +263,8 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "drawing.dim_diameter" => DIM_DIAMETER,
         "drawing.dim_angle" => DIM_ANGLE,
         "drawing.dim_chamfer" => DIM_CHAMFER,
+        "drawing.add_marks" => PART_MARKS,
+        "drawing.add_parts_table" => PARTS_TABLE,
         "drawing.style_lines" => STYLE_LINES,
         "drawing.style_visible_lines" => STYLE_VISIBLE_LINES,
         "drawing.style_rendered" => STYLE_RENDERED,

@@ -32,6 +32,7 @@ fn base(look: Look) -> ElementKind {
         crop: None,
         transparent: false,
         tangent_edges: Default::default(),
+        explode: DVec3::ZERO,
     })
 }
 
@@ -47,6 +48,7 @@ fn projected(base: Id, side: Side) -> ElementKind {
         crop: None,
         transparent: false,
         tangent_edges: Default::default(),
+        explode: DVec3::ZERO,
     })
 }
 
@@ -201,6 +203,7 @@ fn views_refuse_loops_perspective_bases_and_bad_values() {
         crop: None,
         transparent: false,
         tangent_edges: Default::default(),
+        explode: DVec3::ZERO,
     });
     assert!(matches!(add(&mut h, s, gone).unwrap_err(), Error::Invalid(Refusal::BadElement)));
 }
@@ -705,6 +708,7 @@ fn a_drawing_goes_through_the_file() {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            explode: DVec3::ZERO,
         }),
     )
     .unwrap();
@@ -1148,4 +1152,214 @@ fn a_cylinder_seen_from_its_side_is_dimensioned_on_its_silhouettes() {
     assert!(!shape.orphan);
     assert!(shape.value.is_some_and(|v| (v - 24.0).abs() < 1e-6), "{:?}", shape.value);
     assert!(shape.text.starts_with("Ø 24"), "{}", shape.text);
+}
+
+/// Two shelves of one part and a side, a view of them all on a sheet.
+fn shelves() -> (History, Id, Id, [Id; 3]) {
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    let place = |h: &mut History, size: DVec3| {
+        let primitive = Primitive::Box { origin: DVec3::ZERO, size };
+        h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0]
+    };
+    let shelf = place(&mut h, DVec3::new(800.0, 300.0, 18.0));
+    let side = place(&mut h, DVec3::new(18.0, 300.0, 900.0));
+    let up = DAffine3::from_translation(DVec3::Z * 400.0);
+    let copy = h.apply(Operation::Duplicate { context: root, entities: vec![shelf], transform: up }).unwrap().created[0];
+    let s = sheet(&mut h);
+    let view = add(&mut h, s, front()).unwrap();
+    (h, s, view, [shelf, copy, side])
+}
+
+#[test]
+fn a_views_parts_list_goes_with_its_view_and_stands_by_itself() {
+    let (mut h, s, view, _) = shelves();
+    let at = DVec2::new(20.0, 280.0);
+    let table = |view| ElementKind::PartsTable(PartsTable::new(view, at));
+    assert!(add(&mut h, s, table(Id(999))).is_err(), "of no view");
+    let other = sheet(&mut h);
+    assert!(add(&mut h, other, table(view)).is_err(), "a view of another sheet");
+    let id = add(&mut h, s, table(view)).unwrap();
+    // Copied with its view, it is of the copy.
+    let made = h.apply(Operation::MoveElements { elements: vec![id], to: other, offset: DVec2::X * 5.0, copy: true }).unwrap().elements;
+    let d = h.document().drawing();
+    assert_eq!(made.len(), 2, "its view with it");
+    let kinds: Vec<&ElementKind> = made.iter().map(|id| &d.element(*id).unwrap().kind).collect();
+    let copy = kinds.iter().find_map(|k| if let ElementKind::PartsTable(t) = k { Some(t) } else { None }).unwrap();
+    assert!(copy.view != view && made.contains(&copy.view), "{copy:?}");
+    assert!(near(copy.at, at + DVec2::X * 5.0));
+    assert_eq!(d.element(id).unwrap().kind.carried_by(), None, "dragging the view leaves it where it is");
+    // Deleted with its view; none in a template.
+    let plain = h.document().template_of(d.presentations[0].id).unwrap();
+    assert!(plain.drawing().presentations[0].sheets.iter().all(|s| s.elements.is_empty()));
+    let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
+    assert_eq!(back.drawing(), h.document().drawing(), "kept by the file");
+    h.apply(Operation::DeleteElements { elements: vec![view] }).unwrap();
+    assert!(h.document().drawing().element(id).is_none());
+}
+
+#[test]
+fn a_view_counts_its_parts_under_the_whole_models_numbers() {
+    let (h, _, _, [shelf, copy, side]) = shelves();
+    let doc = h.document();
+    let options = cutlist::PartsOptions::default();
+    let bounds = |s: &std::sync::Arc<kernel::Solid>| s.vertex_bounds();
+    let whole = cutlist::whole(doc, cutlist::rows(doc, bounds), &options);
+    let rows = |subject: &Subject| -> Vec<(String, usize, String)> {
+        let groups = cutlist::shown(doc, subject, &options, &whole, bounds);
+        groups.iter().flat_map(|g| &g.rows).map(|r| (r.name.clone(), r.quantity(), r.number_text())).collect()
+    };
+    let all = rows(&Subject::Model);
+    assert_eq!(all.iter().map(|r| r.1).collect::<Vec<_>>().iter().sum::<usize>(), 3);
+    let of = |id: Id| doc.resolve(&EntityPath::root(id)).unwrap().component;
+    let number = |id: Id| all.iter().find(|r| r.0 == doc.component(of(id)).unwrap().name).unwrap().2.clone();
+    // One shelf and one alone: one placed, the number it has in the model.
+    let one = rows(&Subject::Occurrences(vec![EntityPath::root(copy)]));
+    assert_eq!(one.iter().map(|r| (r.1, r.2.clone())).collect::<Vec<_>>(), [(1, number(shelf))]);
+    let own = rows(&Subject::Component(of(side)));
+    assert_eq!(own.iter().map(|r| (r.1, r.2.clone())).collect::<Vec<_>>(), [(1, number(side))]);
+}
+
+#[test]
+fn each_part_a_view_shows_has_its_mark() {
+    let (mut h, s, view, [shelf, copy, side]) = shelves();
+    let id = add(&mut h, s, ElementKind::Marks(Marks::new(view))).unwrap();
+    let marks = |h: &History, m: &Marks| {
+        let doc = h.document();
+        let bounds = |s: &std::sync::Arc<kernel::Solid>| s.vertex_bounds();
+        let options = cutlist::PartsOptions::default();
+        let whole = cutlist::whole(doc, cutlist::rows(doc, bounds), &options);
+        let r = doc.drawing().resolve(view).unwrap();
+        let groups = cutlist::shown(doc, r.subject, &options, &whole, bounds);
+        let placed = doc.subject_parts(r.subject);
+        // The whole seen from the front: 800 by 900, at 1:10.
+        let half = DVec2::new(40.0, 45.0);
+        let frame = (r.at - half, r.at + half);
+        let mut out = drawing::marks::marks(&r, DVec2::new(400.0, 450.0), frame, &placed, &groups, m, |p| p.shape.vertex_bounds());
+        m.put(&mut out);
+        out
+    };
+    let m = Marks::new(view);
+    let all = marks(&h, &m);
+    let of = |id: Id| all.iter().find(|x| x.of == EntityPath::root(id)).unwrap();
+    assert_eq!(all.len(), 3, "one an occurrence");
+    assert_eq!(of(shelf).text, of(copy).text, "one part, one number");
+    assert_ne!(of(shelf).text, of(side).text);
+    assert!(near(of(shelf).anchor, DVec2::new(0.0, -44.1)), "the middle of the part, from where the view stands: {:?}", of(shelf));
+    assert!(all.iter().all(|x| x.at.x.abs() > 40.0 || x.at.y.abs() > 45.0), "off the view");
+    assert_eq!(marks(&h, &Marks { one_per_part: true, ..m.clone() }).len(), 2);
+    let named = marks(&h, &Marks { named: true, ..m.clone() });
+    assert!(named.iter().all(|x| !x.round && x.text.contains(" · ")));
+    // One put by hand stays, the others where they were; kept by the file.
+    let put = m.with_moved(of(copy), DVec2::new(70.0, 5.0));
+    let after = marks(&h, &put);
+    for (a, b) in all.iter().zip(&after) {
+        assert_eq!(b.at, if a.of == EntityPath::root(copy) { DVec2::new(70.0, 5.0) } else { a.at });
+    }
+    h.apply(Operation::SetElement { element: id, kind: ElementKind::Marks(put.clone()) }).unwrap();
+    let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
+    assert_eq!(back.drawing().element(id).unwrap().kind, ElementKind::Marks(put));
+}
+
+#[test]
+fn an_exploded_view_moves_its_parts_from_the_middle() {
+    let (mut h, s, view, [shelf, copy, side]) = shelves();
+    let explode = |h: &mut History, by: DVec3| {
+        let ElementKind::View(v) = h.document().drawing().element(view).unwrap().kind.clone() else { panic!() };
+        h.apply(Operation::SetElement { element: view, kind: ElementKind::View(View { explode: by, ..v }) })
+    };
+    let places = |h: &History| {
+        let doc = h.document();
+        doc.subject_parts(&doc.drawing().resolve(view).unwrap())
+    };
+    let before = places(&h);
+    explode(&mut h, DVec3::ONE).unwrap();
+    let after = places(&h);
+    let centre = |p: &PlacedPart| {
+        let (lo, hi) = p.shape.bounds().unwrap();
+        p.transform.transform_point3((lo + hi) / 2.0)
+    };
+    let all: Vec<_> = before.iter().map(|p| (p, p.shape.bounds().unwrap())).collect();
+    let (lo, hi) =
+        all.iter().map(|(p, (lo, hi))| kernel::placed_bounds(&p.transform, *lo, *hi)).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).unwrap();
+    for (a, b) in before.iter().zip(&after) {
+        let middle = (lo + hi) / 2.0;
+        assert!((centre(b) - middle).distance((centre(a) - middle) * 1.5) < 1e-6, "half as far again from the middle");
+    }
+    // A projected view takes it; a dimension between two parts is not drawn, on one part it is.
+    let right = add(&mut h, s, projected(view, Side::Right)).unwrap();
+    assert_eq!(h.document().drawing().resolve(right).unwrap().explode, DVec3::ONE);
+    let doc = h.document();
+    let anchor = |id: Id, v: u32| {
+        let p = before.iter().find(|p| p.path == EntityPath::root(id)).unwrap();
+        doc.anchor(p, Entity::Vertex, v, p.shape.vertex_points()[v as usize]).unwrap()
+    };
+    let r = doc.drawing().resolve(view).unwrap();
+    assert!(doc.moved_apart(&r, &anchor(shelf, 0), &anchor(side, 0)) && doc.moved_apart(&r, &anchor(shelf, 0), &anchor(copy, 0)));
+    assert!(!doc.moved_apart(&r, &anchor(shelf, 0), &anchor(shelf, 1)));
+    assert!(!doc.moved_apart(r.subject, &anchor(shelf, 0), &anchor(side, 0)), "as in the model");
+    // Kept by the file, refused out of bounds.
+    let back = Document::from_json(&doc.to_json().unwrap()).unwrap();
+    assert_eq!(back.drawing().resolve(view).unwrap().explode, DVec3::ONE);
+    assert!(explode(&mut h, DVec3::splat(3.5)).is_err() && explode(&mut h, DVec3::new(0.0, f64::NAN, 0.0)).is_err());
+    // Along one axis alone.
+    explode(&mut h, DVec3::Z * 2.0).unwrap();
+    for (a, b) in before.iter().zip(&places(&h)) {
+        let by = b.transform.translation - a.transform.translation;
+        assert!(by.truncate().length() < 1e-9 && (by.z - (centre(a) - (lo + hi) / 2.0).z).abs() < 1e-6, "{by}");
+    }
+}
+
+/// A sheet made at once, and a view of a material's group: the parts the list puts there now.
+#[test]
+fn a_drawn_sheet_shows_a_materials_group_as_it_is_now() {
+    let (mut h, _, _, [shelf, copy, side]) = shelves();
+    let wood = h
+        .apply(Operation::AddMaterial { name: "Wood".into(), color: [200, 160, 100], kind: Some(MaterialKind::Generic), spec: None })
+        .unwrap()
+        .material
+        .unwrap();
+    let part = |h: &History, id: Id| h.document().component_at(&[id]).unwrap().0;
+    let paint = |h: &mut History, id: Id| {
+        let part = part(h, id);
+        h.apply(Operation::PaintPart { part, layer: Family::Material, material: Some(wood) }).unwrap();
+    };
+    paint(&mut h, shelf);
+    let rows = cutlist::rows(h.document(), |s| s.bounds().ok());
+    let groups = cutlist::whole(h.document(), rows, &Default::default());
+    let dim = groups
+        .iter()
+        .find_map(|g| match g.kind {
+            cutlist::GroupKind::Material { material, dim, .. } if material == wood => Some(dim),
+            _ => None,
+        })
+        .unwrap();
+    let subject = Subject::Group(PartsGroup::Material { material: wood, dim });
+    let ElementKind::View(base) = front() else { panic!() };
+    let ViewKind::Base { look, scale, at, .. } = base.kind.clone() else { panic!() };
+    let view = ElementKind::View(View { kind: ViewKind::Base { subject: subject.clone(), look, scale, at }, ..base });
+    let elements = vec![view, ElementKind::Marks(Marks::new(Id(0))), ElementKind::PartsTable(PartsTable::new(Id(0), DVec2::ZERO))];
+    let before = h.document().drawing().clone();
+    let add = |elements| Operation::AddDrawnSheet { presentation: None, paper: Paper::DEFAULT, elements };
+    let sheet = h.apply(add(elements)).unwrap().sheet.unwrap();
+    let made = h.document().drawing().elements_in(Container::Sheet(sheet)).unwrap().to_vec();
+    assert_eq!(made.iter().filter(|e| e.kind.hung_on() == Some(made[0].id)).count(), 2, "what hangs on the view follows it");
+    assert!(h.apply(add(vec![ElementKind::Marks(Marks::new(Id(3)))])).is_err(), "no such view");
+    let shown = |h: &History| {
+        let mut ids: Vec<Id> = h.document().subject_parts(&subject).iter().map(|p| p.path.entity).collect();
+        ids.sort();
+        assert_eq!(h.document().listed_in(&subject).len(), ids.len());
+        ids
+    };
+    assert_eq!(shown(&h), [shelf, copy]);
+    paint(&mut h, side);
+    let mut all = [shelf, copy, side];
+    all.sort();
+    assert_eq!(shown(&h), all, "a part given the material joins it");
+    assert!(h.document().subject_parts(&Subject::Group(PartsGroup::Bare)).is_empty(), "none left without a material");
+    let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
+    assert_eq!(back.drawing().resolve(made[0].id).unwrap().subject, &subject);
+    h.undo();
+    h.undo();
+    assert_eq!(h.document().drawing(), &before, "undone at once");
 }

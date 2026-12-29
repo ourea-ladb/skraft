@@ -155,6 +155,8 @@ menu:
     add_view: "Nouvelle vue"
     project_view: "Vue projetée"
     frame_view: "Cadrer la vue"
+    add_marks: "Repères"
+    add_parts_table: "Nomenclature"
     tool_text: "Texte"
     tool_rect: "Rectangle"
     tool_circle: "Cercle"
@@ -268,6 +270,7 @@ ribbon:
     arrange: "Organiser"
     style: "Style"
     dimension: "Coter"
+    parts: "Pièces"
     measure: "Mesurer"
     section: "Section"
     view: "Vue"
@@ -364,7 +367,9 @@ command_about:
     print: "Imprimer la présentation affichée."
     add_view: "Poser sur la feuille une vue du modèle entier ou de pièces choisies."
     project_view: "Poser une vue projetée de la vue sélectionnée, alignée sur elle."
-    frame_view: "Montrer ce que la vue voit derrière son cadre, pour la cadrer ou la tourner."
+    frame_view: "Tourner la vue, la zoomer ou glisser ce qu'elle montre, à sa place sur la feuille."
+    add_marks: "Repérer les pièces d'une vue par leur numéro dans la liste des pièces."
+    add_parts_table: "Poser sur la feuille la liste des pièces que montre une vue, avec leurs numéros."
     tool_text: "Écrire un texte sur la feuille."
     tool_rect: "Tracer un rectangle sur la feuille."
     tool_circle: "Tracer un cercle sur la feuille."
@@ -864,7 +869,6 @@ command_off:
   view: "Demande une vue sélectionnée."
   parallel_view: "Demande une vue parallèle sélectionnée."
   composition: "Demande une composition sélectionnée."
-  framing: "Attend la fin du cadrage de la vue."
 
 # The command palette (Cmd/Ctrl+K).
 palette:
@@ -1202,13 +1206,14 @@ drawing:
   sheet_name: "Feuille %{n}"
   # The status bar on a sheet, per tool and step.
   hint:
-    select: "Cliquer pour sélectionner · Glisser : rectangle (→ contenu, ← touché), ou déplacer la sélection · Maj : ajouter/retirer · Bouton du milieu ou droit : déplacer la vue · Double-clic : cadrer"
+    select: "Cliquer pour sélectionner · Glisser : rectangle (→ contenu, ← touché), ou déplacer la sélection · Maj : ajouter/retirer · Bouton du milieu ou droit : déplacer la vue · Double-clic : régler une vue, cadrer la feuille"
     select_open: "Dans la composition : cliquer pour sélectionner · Glisser : rectangle ou déplacer · Clic hors du cadre ou Échap : en sortir"
     moving: "Relâcher pour poser la sélection · Échap : annuler"
     grip: "Relâcher pour finir · Maj : garder les proportions · Échap : annuler"
     project: "Cliquer d'un côté de la vue de base pour poser la vue projetée · Espace : terminer"
     place_view: "Cliquer sur la feuille pour poser la vue · Échap : annuler"
-    frame_view: "Glisser : tourner · Maj + glisser : changer le point de vue · Molette : zoomer · Autres gestes : comme dans la vue 3D · Entrée : valider"
+    place_parts_table: "Cliquer pour poser la nomenclature de la vue : son coin haut gauche · Échap : annuler"
+    frame_view: "Glisser : tourner · Maj + glisser : changer le point de vue · Molette : zoomer · Autres gestes : comme dans la vue 3D · Cliquer à côté : terminer"
     text: "Cliquer pour poser un texte, à écrire dans les infos sur l'entité · Espace : terminer"
     rect: "Cliquer le premier coin du rectangle (ou glisser) · Espace : terminer"
     rect_second: "Cliquer le coin opposé, ou taper ses dimensions · Échap : annuler"
@@ -1250,6 +1255,9 @@ drawing:
     orphan_tip: "Ce qu'elle mesurait n'existe plus dans le modèle : supprimez-la et cotez à nouveau"
     unseen: "hors champ"
     unseen_tip: "Un point qu'elle mesure est derrière l'œil de la vue en perspective : elle n'est pas dessinée"
+    apart: "éclatée"
+    apart_tip: "Les pièces qu'elle mesure sont écartées par la vue éclatée : elle n'est pas dessinée, et revient quand l'éclaté est à 0"
+    apart_refused: "Ces deux pièces sont écartées par la vue éclatée : mesurez-les dans une vue qui ne l'est pas"
     text_default: "Mise en plan (%{size})"
     place_auto: "Automatique"
     place_before: "Avant"
@@ -1258,6 +1266,25 @@ drawing:
     arrows_auto: "Automatiques"
     arrows_inside: "Intérieures"
     arrows_outside: "Extérieures"
+  # The marks of the parts of a view (docs/ui/drawing.md#part-marks).
+  marks:
+    there: "Cette vue a déjà ses repères, masqués ou verrouillés"
+    number: "Numéro"
+    number_and_name: "Numéro et nom"
+    one_per_part: "Un par pièce"
+    coloured: "Couleur"
+    coloured_tip: "Remplir les bulles de la couleur du matériau des pièces"
+    lay_out: "Replacer"
+    lay_out_tip: "Remettre à leur place automatique les repères déplacés à la main"
+    numbers: "Numéros"
+    alike: "En double"
+    number_through: "Numéroter les pièces à la suite dans toute la liste : un numéro par pièce"
+  # The parts list of a view (docs/ui/drawing.md#parts-lists).
+  parts_table:
+    text_default: "Auto (%{size})"
+    all_materials: "Tous"
+    by_material: "Par matériau"
+    columns: "Colonnes"
   template:
     default: "A4 avec cartouche"
     sheet: "Feuille : {sheet}"
@@ -1280,12 +1307,9 @@ drawing:
   frame_auto: "Automatique"
   frame_free: "Libre"
   framer:
-    ok: "Valider"
     empty: "Cette vue ne montre rien"
     show_all: "Tout montrer"
     fit_frame: "Ajuster le cadre"
-    parallel: "Parallèle"
-    perspective: "Perspective"
     has_projections: "Une vue dont d'autres sont projetées reste parallèle"
   picker:
     title_new: "Que montre la nouvelle vue ?"
@@ -1324,6 +1348,7 @@ drawing:
     size: "Dimensions"
     width: "Largeur"
     height: "Hauteur"
+    text_height: "Hauteur du texte"
     length: "Longueur"
     distance: "Distance"
     radius: "Rayon"
@@ -1353,6 +1378,7 @@ parts_list:
     width: "Largeur"
     thickness: "Épaisseur"
     quantity: "Qté"
+    material: "Matériau"
     with_unit: "%{name} (%{unit})"
   empty: "Aucune pièce dans le modèle"
   # The 3D selection filters the list, as OpenCutList's (decision 0069).
@@ -1442,6 +1468,7 @@ parts_list:
   mirrored_tip: "Cette pièce est en miroir par rapport à sa définition"
   print_tip: "Imprimer la liste des pièces"
   pdf_tip: "Exporter la liste des pièces en PDF"
+  lay_out_tip: "Mettre en plan les pièces de la liste, avec leurs repères et leur nomenclature"
   options_tip: "Options de la liste des pièces"
   group:
     title: "%{material} / %{dim}"
@@ -1484,6 +1511,9 @@ panel:
     type_guide: "Guide"
     type_view: "Vue"
     type_projected_view: "Vue projetée"
+    type_marks: "$t(menu.drawing.add_marks)"
+    type_parts_table: "$t(menu.drawing.add_parts_table)"
+    of_view: "De la vue"
     type_sheet: "Feuille"
     subject: "Montre"
     view_frame: "Cadre"
@@ -1500,6 +1530,7 @@ panel:
     arrows: "Flèches"
     dim_text: "Texte des cotes"
     view_transparent: "Fond transparent"
+    view_explode: "Éclaté"
     view_tangent_edges: "$t(prefs.model.tangent_edges)"
     value: "Valeur"
     type_text: "Texte"
@@ -3321,6 +3352,36 @@ error:
     unreadable: "préférences illisibles : %{error}"
     no_config_dir: "pas de dossier de configuration"
     no_browser_storage: "stockage du navigateur indisponible"
+
+# The kit's widgets (docs/ui/interface.md#widgets).
+kit:
+  axes:
+    link_tip: "Lier les trois axes"
+    unlink_tip: "Régler chaque axe à part"
+
+# Laying out the parts of the list on a sheet (docs/ui/parts-list.md#laying-out).
+lay_out:
+  open_tip: "Mettre en plan les pièces de ce groupe"
+  open_checked_tip: "Mettre en plan la pièce cochée de ce groupe"
+  open_checked_tip_plural: "Mettre en plan les %{count} pièces cochées de ce groupe"
+  scope: "La mise en plan se limite %{parts}."
+  title: "Mettre en plan"
+  ok: "Mettre en plan"
+  parts: "Pièces"
+  all: "Tout le modèle"
+  shown: "Les pièces affichées (%{count})"
+  checked: "Les pièces cochées (%{count})"
+  marks: "Repères"
+  marks_occurrences: "Sur chaque exemplaire"
+  marks_occurrences_tip: "Un repère sur chaque exemplaire d'une pièce"
+  marks_parts: "Un par pièce"
+  marks_parts_tip: "Un seul repère par pièce, sur son exemplaire le plus en avant"
+  marks_none: "Aucun"
+  table: "Nomenclature"
+  table_one: "Un tableau"
+  table_by_material: "Un tableau par matériau"
+  table_none: "Aucune"
+  nothing: "Il n'y a aucune pièce à montrer"
 
 # The kit's gallery (docs/ui/interface.md#the-kits-gallery): every widget of the kit in its
 # states, under the call drawing it. The samples are what the widgets show.

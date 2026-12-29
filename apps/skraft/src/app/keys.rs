@@ -36,10 +36,7 @@ impl SkraftApp {
         ctx.memory(|m| m.top_modal_layer()).is_none()
             && self.closing.as_ref().is_none_or(|c| c.asking.is_none())
             && self.naming.is_none()
-            && self
-                .docs
-                .active()
-                .is_none_or(|d| d.sheet.picker.is_none() && (d.workspace.stage != Stage::Sheet || d.sheet.framer.is_none()))
+            && self.docs.active().is_none_or(|d| d.sheet.picker.is_none())
     }
 
     pub(super) fn keyboard(&mut self, ctx: &egui::Context) {

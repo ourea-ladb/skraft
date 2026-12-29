@@ -9,11 +9,11 @@ use skraft_i18n::t;
 
 use super::{
     Border, Container, Drawing, Element, ElementComposition, ElementKind, Look, Occurrence, Paper, Place, Presentation, Projection, Sheet,
-    Subject, View, ViewKind,
+    Subject, ViewKind,
 };
 use crate::document::{name_base, numbered_name};
 use crate::props::is_key;
-use crate::{ComponentKind, Document, EntityPath, Error, Id, PlacedPart, Refusal, Result, Value};
+use crate::{ComponentKind, Document, EXPLODE_MAX, EntityPath, Error, FastSet, Id, PlacedPart, Refusal, Result, Shown, Value};
 
 /// What a field's value is set on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,8 +29,10 @@ impl Document {
         &self.drawing
     }
 
-    /// The parts a view of `subject` shows, in the subject's axes, the hidden ones left out.
-    pub fn subject_parts(&self, subject: &Subject) -> Vec<PlacedPart> {
+    /// The parts a view shows, in its subject's axes, the hidden ones left out, moved apart when
+    /// it is exploded.
+    pub fn subject_parts<'a>(&self, shown: impl Into<Shown<'a>>) -> Vec<PlacedPart> {
+        let Shown { subject, explode } = shown.into();
         let mut out = match subject {
             Subject::Model => self.placed_parts(),
             Subject::Component(c) => match self.component(*c).map(|c| &c.kind) {
@@ -50,18 +52,23 @@ impl Document {
                 }
                 Err(_) => Vec::new(),
             },
-            Subject::Occurrences(paths) => {
-                let chains: Vec<Vec<Id>> = paths.iter().map(|p| p.chain().collect()).collect();
-                let mut all = self.placed_parts();
-                all.retain(|p| {
-                    let chain: Vec<Id> = p.path.chain().collect();
-                    chains.iter().any(|c| chain.starts_with(c))
-                });
-                all
-            }
+            Subject::Occurrences(paths) => self.parts_at(paths),
+            Subject::Group(g) => self.parts_at(&crate::cutlist::paths_in_group(self, g)),
         };
         out.retain(|p| p.hidden_at.is_none());
+        super::explode::move_apart(self, &mut out, explode);
         out
+    }
+
+    /// The parts placed at `paths` or under them.
+    fn parts_at(&self, paths: &[EntityPath]) -> Vec<PlacedPart> {
+        let chains: FastSet<Vec<Id>> = paths.iter().map(|p| p.chain().collect()).collect();
+        let mut all = self.placed_parts();
+        all.retain(|p| {
+            let chain: Vec<Id> = p.path.chain().collect();
+            (1..=chain.len()).any(|n| chains.contains(&chain[..n]))
+        });
+        all
     }
 
     pub(super) fn drawing_mut(&mut self) -> &mut Drawing {
@@ -148,6 +155,21 @@ impl Document {
         Ok(id)
     }
 
+    /// A sheet added last to `presentation`, holding `elements`; the view one hangs on is given
+    /// by its place among them (`Id(0)`: the first).
+    pub(crate) fn add_drawn_sheet(&mut self, presentation: Option<Id>, paper: Paper, elements: &[ElementKind]) -> Result<Id> {
+        let sheet = self.add_sheet(presentation, None, paper)?;
+        let mut ids: Vec<Id> = Vec::new();
+        for kind in elements {
+            let mut kind = kind.clone();
+            if let Some(view) = kind.hung_on_mut() {
+                *view = *ids.get(view.0 as usize).ok_or(Error::Invalid(Refusal::BadElement))?;
+            }
+            ids.push(self.add_element(Container::Sheet(sheet), &kind)?);
+        }
+        Ok(sheet)
+    }
+
     fn sheet_mut(&mut self, id: Id) -> Result<&mut Sheet> {
         self.drawing_mut().presentations.iter_mut().flat_map(|p| &mut p.sheets).find(|s| s.id == id).ok_or(Error::NotFound(id))
     }
@@ -211,12 +233,22 @@ impl Document {
 
     // ---- Elements ------------------------------------------------------------------------
 
+    /// Element `id` stands in `container`.
+    fn check_beside(&self, id: Id, container: Container) -> Result<()> {
+        if self.drawing.container_of(id) == Some(container) { Ok(()) } else { Err(Error::Invalid(Refusal::SplitView)) }
+    }
+
+    /// `view`, what an element of `container` hangs on, is a view there.
+    fn check_hung(&self, view: Id, container: Container) -> Result<()> {
+        if self.drawing.view(view).is_none() {
+            return Err(Error::Invalid(Refusal::BadElement));
+        }
+        self.check_beside(view, container)
+    }
+
     /// `kind` is fit to be in `container`, as element `own` if it is one already.
     fn check_element(&self, kind: &ElementKind, container: Container, own: Option<Id>) -> Result<()> {
         let finite = |v: DVec2| v.is_finite();
-        let beside = |id: Id| {
-            if self.drawing.container_of(id) == Some(container) { Ok(()) } else { Err(Error::Invalid(Refusal::SplitView)) }
-        };
         let ok = match kind {
             ElementKind::View(v) => match &v.kind {
                 ViewKind::Base { subject, look, scale, at } => {
@@ -235,12 +267,14 @@ impl Document {
                         return Err(Error::Invalid(Refusal::ProjectedFromPerspective));
                     }
                     let subject_ok = match subject {
-                        Subject::Model => true,
+                        // A material gone leaves it empty, to be set to another.
+                        Subject::Model | Subject::Group(_) => true,
                         Subject::Component(c) => self.components.contains_key(c),
                         Subject::Occurrences(paths) => !paths.is_empty(),
                     };
                     let crop_ok = v.crop.is_none_or(|c| finite(c.lo) && finite(c.hi) && c.hi.cmpgt(c.lo).all());
-                    look_ok && subject_ok && crop_ok && scale.is_finite() && *scale > 0.0 && finite(*at)
+                    let explode_ok = v.explode.to_array().iter().all(|x| (0.0..=EXPLODE_MAX).contains(x));
+                    look_ok && subject_ok && crop_ok && explode_ok && scale.is_finite() && *scale > 0.0 && finite(*at)
                 }
                 ViewKind::Projected { base, distance, .. } => {
                     if Some(*base) == own || own.is_some_and(|o| self.drawing.projections_of(o).contains(base)) {
@@ -250,7 +284,7 @@ impl Document {
                         None => return Err(Error::NotFound(*base)),
                         Some(r) if r.perspective.is_some() => return Err(Error::Invalid(Refusal::ProjectedFromPerspective)),
                         Some(_) => {
-                            beside(*base)?;
+                            self.check_beside(*base, container)?;
                             distance.is_finite()
                         }
                     }
@@ -262,10 +296,7 @@ impl Document {
             ElementKind::Circle { center, radius } => finite(*center) && radius.is_finite() && *radius > 0.0,
             ElementKind::Image { asset, min, max } => self.assets.contains_key(asset) && finite(*min) && finite(*max),
             ElementKind::Dimension(dim) => {
-                if !matches!(self.drawing.element(dim.view).map(|e| &e.kind), Some(ElementKind::View(_))) {
-                    return Err(Error::Invalid(Refusal::BadElement));
-                }
-                beside(dim.view)?;
+                self.check_hung(dim.view, container)?;
                 let anchor_ok = |a: &crate::Anchor| a.at.is_finite();
                 dim.text.is_none_or(|t| crate::DIM_TEXT_RANGE.contains(&t))
                     && match &dim.kind {
@@ -275,6 +306,15 @@ impl Document {
                         crate::DimKind::Radius { edge, at, .. } | crate::DimKind::Chamfer { edge, at } => anchor_ok(edge) && finite(*at),
                         crate::DimKind::Angle { a, b, at } => anchor_ok(a) && anchor_ok(b) && finite(*at),
                     }
+            }
+            ElementKind::PartsTable(t) => {
+                self.check_hung(t.view, container)?;
+                // A material gone leaves it empty, to be set to another.
+                finite(t.at) && t.text.is_none_or(|h| crate::DIM_TEXT_RANGE.contains(&h))
+            }
+            ElementKind::Marks(m) => {
+                self.check_hung(m.view, container)?;
+                m.text.is_none_or(|h| crate::DIM_TEXT_RANGE.contains(&h)) && m.moved.iter().all(|x| finite(x.at))
             }
             ElementKind::Occurrence(i) => {
                 self.drawing.composition(i.composition).ok_or(Error::NotFound(i.composition))?;
@@ -390,10 +430,8 @@ impl Document {
             .map(|e| {
                 let mut c = e.clone();
                 c.id = map[&e.id];
-                match &mut c.kind {
-                    ElementKind::View(View { kind: ViewKind::Projected { base, .. }, .. }) => *base = *map.get(base).unwrap_or(base),
-                    ElementKind::Dimension(d) => d.view = *map.get(&d.view).unwrap_or(&d.view),
-                    _ => {}
+                if let Some(view) = c.kind.hung_on_mut() {
+                    *view = *map.get(view).unwrap_or(view);
                 }
                 c
             })

@@ -27,9 +27,6 @@ pub enum Ran {
 pub fn enabled(d: &Doc, id: &str, sheet_clip: bool) -> Option<bool> {
     let e = &d.editor;
     let on_sheet = d.workspace.stage == Stage::Sheet;
-    if held_by_framing(d, id) {
-        return Some(false);
-    }
     let shown = || d.sheet.shown(e.document().drawing()).is_some();
     Some(match id {
         "drawing.frame_view" => sheet::selected_view(e, &d.sheet).is_some(),
@@ -42,6 +39,7 @@ pub fn enabled(d: &Doc, id: &str, sheet_clip: bool) -> Option<bool> {
         "edit.select_all" if on_sheet => shown(),
         "drawing.add_view" | "drawing.export_pdf" | "drawing.print" => shown(),
         "drawing.project_view" => sheet::can_project(e, &d.sheet),
+        "drawing.add_marks" | "drawing.add_parts_table" => sheet::view_for_parts(e, &d.sheet).is_some(),
         "drawing.group" => !sheet::selection(e, &d.sheet).is_empty(),
         "drawing.ungroup" | "drawing.make_unique" | "drawing.edit_composition" => !sheet::selected_occurrences(e, &d.sheet).is_empty(),
         id if sheet::style_of(id).is_some() => !sheet::selected_views(e, &d.sheet).is_empty(),
@@ -49,17 +47,11 @@ pub fn enabled(d: &Doc, id: &str, sheet_clip: bool) -> Option<bool> {
     })
 }
 
-/// While a view is framed, nothing else changes the document or the sheet: is `id` held by it?
-fn held_by_framing(d: &Doc, id: &str) -> bool {
-    d.workspace.stage == Stage::Sheet && d.sheet.framer.is_some() && ["drawing.", "edit.", "tool."].iter().any(|p| id.starts_with(p))
-}
-
 /// Why `id` cannot run on `d`, when the drawing is why (none: for the app to say).
 pub fn why_off(d: &Doc, id: &str) -> Option<String> {
     let no_sheet = || d.sheet.shown(d.editor.document().drawing()).is_none();
     match id {
-        id if held_by_framing(d, id) => Some(t!("command_off.framing")),
-        "drawing.frame_view" => Some(t!("command_off.view")),
+        "drawing.frame_view" | "drawing.add_marks" | "drawing.add_parts_table" => Some(t!("command_off.view")),
         // The 3D selection's, never the sheet's (docs/ui/navigation-styles.md#zoom-selection).
         "view.zoom_selection" if d.workspace.stage == Stage::Sheet => Some(t!("command_off.view_3d")),
         "drawing.project_view" => Some(t!("command_off.parallel_view")),
@@ -84,6 +76,7 @@ pub fn checked(d: &Doc, id: &str) -> Option<bool> {
         // On the sheet, Select is the sheet's tool.
         "tool.select" if d.workspace.stage == Stage::Sheet => Some(d.sheet.tool == SheetTool::Select),
         "drawing.project_view" => Some(matches!(d.sheet.tool, SheetTool::Project { .. })),
+        "drawing.add_parts_table" => Some(matches!(d.sheet.tool, SheetTool::PartsTable { .. })),
         id if let Some(tool) = SheetTool::of(id) => Some(d.sheet.tool == tool),
         _ => None,
     }
@@ -110,6 +103,8 @@ pub fn run(doc: &mut Doc, id: &str) -> Option<Result<Ran, Note>> {
         "drawing.add_view" => return done(sheet::add_view(&mut doc.editor, &mut doc.sheet)),
         "drawing.project_view" => return done(sheet::project_view(&doc.editor, &mut doc.sheet)),
         "drawing.frame_view" => return done(sheet::frame_view(&doc.editor, &mut doc.sheet)),
+        "drawing.add_marks" => return done(sheet::add_marks(&mut doc.editor, &mut doc.sheet)),
+        "drawing.add_parts_table" => return done(sheet::add_parts_table(&doc.editor, &mut doc.sheet)),
         "drawing.group" => return done(sheet::compose_selected(&mut doc.editor, &mut doc.sheet)),
         "drawing.ungroup" => return done(sheet::ungroup_selected(&mut doc.editor, &mut doc.sheet)),
         "drawing.make_unique" => return done(sheet::unique_selected(&mut doc.editor, &doc.sheet)),

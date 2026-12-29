@@ -135,7 +135,7 @@ pub(super) fn draw_other_sheets(
             let on_paper = painter.with_clip_rect(clip.intersect(page));
             let placed = d.placed(s.id);
             let fields = fields_of(e, d, s.id, title, &placed);
-            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: true, accent: aids.paper, hovered: None };
+            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: true, accent: aids.paper, hovered: None, tied: &[] };
             draw_elements(&on_paper, &pv, e, d, s.id, &placed, level, &[], ready, lines, views, wanted, &mut asked, fields.as_ref());
         }
     }
@@ -244,6 +244,8 @@ pub(super) struct Level<'a> {
     pub(super) accent: egui::Color32,
     /// What the pointer is over, right in the level: a view shows its frame dashed and its name.
     pub(super) hovered: Option<Id>,
+    /// What is tied to the elements picked ([`SheetState::tied`]), outlined as if hovered.
+    pub(super) tied: &'a [Id],
 }
 
 /// What [`draw_elements`] leaves for the pointer.
@@ -321,10 +323,24 @@ pub(super) fn draw_elements(
         let alone = !level.printed && under.is_some() && shown.path.len() == level.open.len();
         let picked = alone && selected.contains(&el.id);
         let pv = pv.placed(shown.transform);
-        let mark = Mark { alone, picked, hovered: alone && level.hovered == Some(el.id) };
+        let mark = Mark { alone, picked, hovered: alone && (level.hovered == Some(el.id) || level.tied.contains(&el.id)) };
         let drawn = match &el.kind {
             ElementKind::View(v) => draw_view(&ink, &mut pictures, &pv, shown, v, mark),
             ElementKind::Dimension(dim) => draw_dimension(&ink, pictures.views, &pv, shown, dim, mark),
+            ElementKind::PartsTable(t) => Some(draw_parts_table(&ink, pictures.views, &pv, shown, t, mark)),
+            ElementKind::Marks(m) => {
+                let bubbles = draw_marks(&ink, pictures.views, &pv, shown, m, mark);
+                // Each bubble picks them, not what is between them.
+                if alone {
+                    boxes.extend(bubbles.iter().map(|(r, _)| (el.id, *r)));
+                    if let Some(b) = bubbles.into_iter().map(|(_, b)| b).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))) {
+                        out.boxes.insert(el.id, b);
+                    }
+                    None
+                } else {
+                    bubbles.into_iter().reduce(|(r, a), (q, b)| (r.union(q), (a.0.min(b.0), a.1.max(b.1))))
+                }
+            }
             // `placed` goes through them.
             ElementKind::Occurrence(_) => None,
             other => Some(draw_figure(&ink, &pv, shown, other, mark)),
@@ -415,7 +431,7 @@ struct Mark {
     alone: bool,
     /// It is.
     picked: bool,
-    /// The pointer is over it, the select tool on.
+    /// The pointer is over it, the select tool on, or it is tied to what is picked.
     hovered: bool,
 }
 
@@ -443,14 +459,16 @@ fn draw_view(
     // last drawn, under its frame.
     let slot = slot_of(el.id, v, shown.projection);
     if let Some(got) = ready.get(&slot) {
-        // Past its frame by the margin it was drawn with.
-        let m = DVec2::splat(got.margin);
-        draw_picture(painter, got.texture, pv.quad(lo - m, hi + m));
+        // As large as the frame it was drawn for, past it by its margin.
+        let (middle, half) = ((lo + hi) / 2.0, got.frame / 2.0 + DVec2::splat(got.margin));
+        draw_picture(painter, got.texture, pv.quad(middle - half, middle + half));
     }
     let seen = painter.clip_rect().intersects(rect);
-    // Its lines as last computed (new ones on their way when it changed).
+    // Its lines: none while they are on their way. Under a gesture, computed with it.
     let got = if !seen || !v.style.lines() {
         None
+    } else if !std::ptr::eq(d, e.document().drawing()) {
+        lines.now(slot, data.lines.as_ref())
     } else {
         let (got, busy) = lines.get(slot, data.lines.as_ref(), !level.printed);
         if busy {
@@ -595,9 +613,8 @@ fn draw_dimension(
     let Ink { painter, e, d, accent, .. } = *k;
     let el = shown.element;
     let r = d.resolve_as(dim.view, shown.projection)?;
-    let centre = views.get(e, dim.view, &r).centre()?;
-    let shape = skraft_model::drawing::dims::shape(e.document(), &r, centre, dim);
-    if shape.unseen {
+    let shape = views.dim(e, el.id, dim, &r)?;
+    if !shape.drawn() {
         return None;
     }
     let rect = draw_dim(painter, pv, &shape);
@@ -608,6 +625,65 @@ fn draw_dimension(
         crate::kit::handles::publish(|| format!("sheet_element:{}", el.id.0), rect);
     }
     Some((rect, shape.bounds()))
+}
+
+/// A view's parts list; picked, outlined on its box.
+fn draw_parts_table(
+    k: &Ink<'_>,
+    views: &mut ViewsCache,
+    pv: &Paperview,
+    shown: &skraft_model::Placed<'_>,
+    t: &skraft_model::PartsTable,
+    Mark { alone, picked, hovered }: Mark,
+) -> (egui::Rect, (DVec2, DVec2)) {
+    let Ink { painter, e, d, accent, .. } = *k;
+    let laid = views.parts.table(painter.ctx(), e, d, t);
+    laid.draw(&mut SheetCanvas { painter, pv: *pv, at: t.at, scale: laid.scale });
+    let (lo, hi) = laid.bounds(t.at);
+    let r = pv.rect(lo, hi);
+    if picked {
+        stroke_box(painter, pv, pv.quad(lo, hi), accent);
+    } else if hovered {
+        overlay::dashed_quad(painter, pv.quad(lo, hi), egui::Stroke::new(1.0, accent.color), overlay::SELECTION);
+    }
+    if alone {
+        crate::kit::handles::publish(|| format!("sheet_element:{}", shown.element.id.0), r);
+    }
+    (r, (lo, hi))
+}
+
+/// A view's part marks: each bubble's box, on screen and in its axes; picked, the bubbles
+/// outlined.
+fn draw_marks(
+    k: &Ink<'_>,
+    views: &mut ViewsCache,
+    pv: &Paperview,
+    shown: &skraft_model::Placed<'_>,
+    m: &skraft_model::Marks,
+    Mark { alone, picked, hovered }: Mark,
+) -> Vec<(egui::Rect, (DVec2, DVec2))> {
+    let Ink { painter, e, d, accent, .. } = *k;
+    let Some(marks) = views.marks(e, d, m, shown.projection) else { return Vec::new() };
+    marks.draw(&mut SheetCanvas { painter, pv: *pv, at: marks.origin, scale: marks.scale() }, e);
+    let mut out = Vec::new();
+    for (n, x) in marks.marks.iter().enumerate() {
+        let (at, half) = (marks.origin + x.at, x.size / 2.0);
+        let b = (at - half, at + half);
+        let r = pv.rect(b.0, b.1);
+        if picked || hovered {
+            let stroke = if picked { accent } else { egui::Stroke::new(1.0, accent.color) };
+            if x.round {
+                painter.circle_stroke(pv.to_screen(at), (half.x * pv.zoom) as f32, stroke);
+            } else {
+                stroke_box(painter, pv, pv.quad(b.0, b.1), stroke);
+            }
+        }
+        if alone {
+            crate::kit::handles::publish(|| format!("sheet_mark:{}:{n}", shown.element.id.0), r);
+        }
+        out.push((r, b));
+    }
+    out
 }
 
 /// A text, a line, a rectangle, a circle, an image (its frame for now); picked, outlined on
@@ -650,7 +726,13 @@ fn draw_figure(
             painter.line_segment([quad[3], quad[1]], thin);
             (egui::Rect::from_points(&quad), (*min, *max))
         }
-        ElementKind::View(_) | ElementKind::Dimension(_) | ElementKind::Occurrence(_) => unreachable!(),
+        ElementKind::View(_)
+        | ElementKind::Dimension(_)
+        | ElementKind::PartsTable(_)
+        | ElementKind::Marks(_)
+        | ElementKind::Occurrence(_) => {
+            unreachable!()
+        }
     };
     if picked {
         stroke_box(painter, pv, pv.quad(b.0, b.1), accent);

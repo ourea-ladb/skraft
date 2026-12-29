@@ -1,4 +1,3 @@
-//! The drawing's boxes (docs/ui/drawing.md#views): what a view shows, its framing.
+//! The drawing's boxes (docs/ui/drawing.md#views): what a view shows.
 
-pub(crate) mod view_framer;
 pub(crate) mod view_picker;

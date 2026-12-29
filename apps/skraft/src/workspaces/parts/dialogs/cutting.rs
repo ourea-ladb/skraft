@@ -63,9 +63,6 @@ struct Texts {
     offcuts: Vec<[String; 3]>,
 }
 
-/// Where the count of parts goes in the scope's notice, set in bold.
-const SCOPE_MARK: &str = "\u{1}";
-
 /// The box open on a group.
 pub struct Dialog {
     pub doc: DocId,
@@ -263,10 +260,7 @@ impl Dialog {
         let mut menu = std::mem::take(&mut self.menu);
         let (answer, event) = ActionBox::new(ID, t!("cutting.title"), t!("parts_list.diagram.open"))
             .subject(self.subject.clone())
-            .scope((self.checked > 0).then(|| {
-                let parts = skraft_i18n::tp!("cutting.scope_parts", self.checked);
-                crate::kit::widgets::notice_parts(&t!("cutting.scope", parts = SCOPE_MARK), SCOPE_MARK, &parts)
-            }))
+            .scope(super::checked_scope(|parts| t!("cutting.scope", parts = parts), self.checked))
             .guide("parts")
             .tabs(tabs)
             .command()

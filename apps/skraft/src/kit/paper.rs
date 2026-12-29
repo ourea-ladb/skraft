@@ -194,9 +194,9 @@ impl PdfDocument {
 
 /// A PDF page as a [`Canvas`].
 pub struct PdfCanvas<'a, 'b> {
-    surface: &'a mut krilla::surface::Surface<'b>,
-    fonts: &'a PdfFonts,
-    ctx: &'a egui::Context,
+    pub surface: &'a mut krilla::surface::Surface<'b>,
+    pub fonts: &'a PdfFonts,
+    pub ctx: &'a egui::Context,
 }
 
 /// A colour and its opacity, as the PDF takes them.
@@ -567,6 +567,7 @@ const CHIP_GAP: f32 = 5.0;
 /// headers, its rows; framed in the ink, its grid lighter, nothing filled. Laid by
 /// [`Table::layout`] across a width, drawn a slice of rows at a time ([`Table::draw`]) so that
 /// it breaks across pages, its title and headers again on each.
+#[derive(Clone, Debug)]
 pub struct Table {
     pub title: Option<Title>,
     pub headers: Vec<String>,
@@ -581,7 +582,7 @@ pub struct Table {
 
 /// A table's title row: a material's chip, its text (bold from a byte on), a note at its right
 /// end, and a count in its corner, white on black (« × 2 »).
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Title {
     pub text: String,
     pub strong_from: Option<usize>,
@@ -593,6 +594,15 @@ pub struct Title {
 }
 
 impl Title {
+    /// The width it takes with its chip, its note and badge apart.
+    pub fn width(&self, c: &dyn Canvas) -> f32 {
+        let (font, bold) = (FontId::proportional(TITLE_FONT), crate::kit::style::semibold(TITLE_FONT));
+        let from = self.strong_from.unwrap_or(self.text.len()).min(self.text.len());
+        let text = |t: &str, font: FontId| c.layout(t.to_owned(), font, Color32::BLACK).size().x;
+        let chip = if self.chip.is_some() { CHIP + CHIP_GAP } else { 0.0 };
+        chip + text(&self.text[..from], font) + text(&self.text[from..], bold) + 2.0 * TABLE_PAD + 2.0
+    }
+
     /// All bold (a summary's).
     pub fn strong(text: impl Into<String>) -> Title {
         Title { text: text.into(), strong_from: Some(0), ..Title::default() }
@@ -601,7 +611,7 @@ impl Title {
 
 /// A cell of a [`Table`]: its text, faint or bold or bold from a byte on, a material's chip
 /// before it, marks at its right end.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct TableCell {
     pub text: String,
     pub weak: bool,

@@ -292,7 +292,7 @@ impl SkraftApp {
         let (ready, total) = self.viewport.textures_progress(ctx, d.editor.document());
         if ready >= total {
             self.pdf_asked = None;
-            self.export_pdf(frame, print);
+            self.export_pdf(ctx, frame, print);
             return;
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(50));
@@ -329,7 +329,7 @@ impl SkraftApp {
     /// then saved where the user says (a download on the web), or handed to the system's
     /// printing if `print` (docs/io/printing.md): named after the document, and after the
     /// presentation when it has several.
-    pub(super) fn export_pdf(&mut self, frame: &eframe::Frame, print: bool) {
+    pub(super) fn export_pdf(&mut self, ctx: &egui::Context, frame: &eframe::Frame, print: bool) {
         let theme = self.theme;
         let (viewport, docs) = (&mut self.viewport, &self.docs);
         let Some(d) = docs.active() else { return };
@@ -337,7 +337,7 @@ impl SkraftApp {
         let ppp = crate::workspaces::drawing::pdf::picture_ppp(crate::workspaces::drawing::pdf::DPI);
         let drawing = d.editor.document().drawing();
         let Some(presentation) = d.sheet.presentation(drawing) else { return };
-        let bytes = crate::workspaces::drawing::pdf::drawing_pdf(&d.editor, &title, presentation.id, |w| {
+        let bytes = crate::workspaces::drawing::pdf::drawing_pdf(ctx, &d.editor, &title, presentation.id, |w| {
             viewport.picture_rgba(frame, d.id, &d.editor, &theme, w, ppp)
         });
         match bytes {

@@ -1,7 +1,7 @@
 # Drawing: a view frames what it shows
 
-- Status: accepted (2026-11-23; built)
-- Design: [Drawing](../ui/drawing.md#framing-a-view)
+- Status: accepted (2026-11-23; built; the framing and the scales amended by [0098](0098-drawing-a-view-adjusted-on-the-sheet.md))
+- Design: [Drawing](../ui/drawing.md#adjusting-a-view)
 - Follows [Drawing: a view's content and point of view chosen from the sheet](0051-drawing-views-chosen-and-framed-on-the-sheet.md)
 
 ## Context
@@ -49,5 +49,5 @@ an oblique view placed well in its frame.
 
 - `View::crop` is optional in the file: files without one read as before.
 - A dimension may stand outside its view's crop: it stays drawn.
-- A crop falls when the view's direction or subject changes from the entity info: what it framed
-  is no longer there.
+- A crop falls when the view's direction changes from the entity info: what it framed is no
+  longer there. It stays when the subject changes: parts are added to a sheet laid out by hand.

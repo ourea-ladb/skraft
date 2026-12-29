@@ -212,7 +212,7 @@ pub(in crate::tools) fn taken_parts(cx: &Cx<'_>, paths: Vec<EntityPath>) -> Vec<
             if shape.is_empty() {
                 return None;
             }
-            let (lo, hi) = cx.scene.bounds_of(shape).or_else(|| shape.vertex_bounds())?;
+            let (lo, hi) = cx.scene.box_of(shape)?;
             // A generator open's source: where it stands, in its own axes.
             let to_world = match cx.generator_edit.filter(|e| e.source == path) {
                 Some(e) => e.source_world,

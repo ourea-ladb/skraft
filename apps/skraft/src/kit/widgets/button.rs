@@ -199,6 +199,7 @@ pub(crate) struct TextButton {
     enabled: bool,
     lit: bool,
     small: bool,
+    bare: bool,
     min_size: egui::Vec2,
     size: Option<egui::Vec2>,
 }
@@ -212,6 +213,7 @@ impl TextButton {
             enabled: true,
             lit: false,
             small: false,
+            bare: false,
             min_size: egui::Vec2::ZERO,
             size: None,
         }
@@ -248,6 +250,19 @@ impl TextButton {
         self
     }
 
+    /// Its icon alone, where its label has no room: its tip then says it.
+    pub(crate) fn bare(mut self, bare: bool) -> Self {
+        self.bare = bare;
+        self
+    }
+
+    /// How wide a [`TextButton::small`] with an icon and this label is.
+    pub(crate) fn small_width(ui: &egui::Ui, label: &str) -> f32 {
+        let font = egui::FontId::new(SMALL_TEXT, egui::TextStyle::Button.resolve(ui.style()).family);
+        let text = ui.painter().layout_no_wrap(label.to_owned(), font, egui::Color32::PLACEHOLDER);
+        2.0 * SMALL_PAD + SMALL_ICON + ui.spacing().icon_spacing + text.size().x
+    }
+
     pub(crate) fn min_size(mut self, size: egui::Vec2) -> Self {
         self.min_size = size;
         self
@@ -282,6 +297,7 @@ impl TextButton {
                 let image = egui::Image::new(icon.clone()).fit_to_exact_size(egui::Vec2::splat(icon_size)).tint(ink);
                 egui::Button::image_and_text(image, text)
             }
+            (Some(_), Some(_)) if self.bare => egui::Button::new(egui::Atom::custom(icon_id, egui::Vec2::splat(icon_size))),
             (None, None) => egui::Button::new(text),
             (Some(_), Some(g)) => {
                 egui::Button::new((egui::Atom::custom(icon_id, egui::Vec2::splat(icon_size)), egui::Atom::custom(text_id, g.size())))
@@ -725,7 +741,7 @@ pub(crate) fn option_button(
         ui.painter().rect(rect, visuals.corner_radius, visuals.weak_bg_fill.gamma_multiply(alpha), stroke, egui::StrokeKind::Inside);
     }
     let ink = match swatch {
-        Some(fill) => ink_on(fill),
+        Some(fill) => crate::kit::style::ink_on(fill),
         None if selected => visuals.text_color(),
         None => ui.visuals().text_color(),
     };
@@ -738,14 +754,6 @@ pub(crate) fn option_button(
 pub(super) fn faded(mut stroke: egui::Stroke, alpha: f32) -> egui::Stroke {
     stroke.color = stroke.color.gamma_multiply(alpha);
     stroke
-}
-
-/// The ink readable on `fill`: black on a light colour, white on a dark one (OCL's
-/// `ColorUtils.color_is_dark?`).
-fn ink_on(fill: egui::Color32) -> egui::Color32 {
-    let l = egui::Rgba::from(fill);
-    let luminance = 0.2126 * l.r() + 0.7152 * l.g() + 0.0722 * l.b();
-    if luminance > 0.18 { egui::Color32::BLACK } else { egui::Color32::WHITE }
 }
 
 /// How far apart a [`warning_flag`]'s icon and text are, and how wide its action's part is

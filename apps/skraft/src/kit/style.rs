@@ -14,6 +14,14 @@ pub fn color(c: Rgba) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied(r, g, b, a)
 }
 
+/// The ink readable on `fill`: black on a light colour, white on a dark one (OCL's
+/// `ColorUtils.color_is_dark?`).
+pub fn ink_on(fill: egui::Color32) -> egui::Color32 {
+    let l = egui::Rgba::from(fill);
+    let luminance = 0.2126 * l.r() + 0.7152 * l.g() + 0.0722 * l.b();
+    if luminance > 0.18 { egui::Color32::BLACK } else { egui::Color32::WHITE }
+}
+
 /// IBM Plex Sans (variable, SIL Open Font License: `assets/fonts/ibm-plex-sans/OFL.txt`).
 pub const PLEX_SANS: &[u8] = include_bytes!("../../assets/fonts/ibm-plex-sans/IBMPlexSans-Variable.ttf");
 /// IBM Plex Mono regular (SIL Open Font License: `assets/fonts/ibm-plex-mono/OFL.txt`).

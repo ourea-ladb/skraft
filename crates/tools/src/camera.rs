@@ -75,7 +75,8 @@ pub enum StandardView {
 /// The top view's pitch, 0.01° short of the zenith. The orbit has no bound: past the zenith,
 /// the view is upside down (SketchUp).
 const MAX_PITCH: f64 = 89.99 * std::f64::consts::PI / 180.0;
-const DEFAULT_FOV: f64 = 35.0 * std::f64::consts::PI / 180.0;
+/// The opening of a perspective, in the 3D view as in a view on a sheet.
+pub const DEFAULT_FOV: f64 = 35.0 * std::f64::consts::PI / 180.0;
 /// Radians of orbit per pixel dragged.
 pub const ORBIT_SPEED: f64 = 0.006;
 /// What a zoom step leaves of the distance.

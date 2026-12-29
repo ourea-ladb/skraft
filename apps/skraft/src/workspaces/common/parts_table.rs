@@ -1,0 +1,227 @@
+//! The parts list's columns, titles and tables, as its workspace shows and prints them
+//! (docs/ui/parts-list.md) and as a sheet's parts list draws them (docs/ui/drawing.md#parts-lists).
+
+use egui::{Align, Color32};
+use skraft_i18n::t;
+use skraft_model::cutlist::{Category, Group, GroupKind, Row};
+use skraft_model::{PartsGroup, StdDim, Units};
+use skraft_tools::Editor;
+
+use crate::kit::paper::{Mark, Table, TableCell};
+
+/// A group's columns, as OpenCutList's per type: a sheet's thickness and a profile's section are
+/// its title's; the cutting dimensions (with the allowances) before the part's, when it has
+/// allowances; a bought item counted alone.
+pub(crate) fn columns(g: &Group) -> Vec<Column> {
+    let mut out = vec![Column::Number, Column::Name, Column::Quantity];
+    let cut = g.cut.is_some();
+    match g.category {
+        Category::Bought => {}
+        Category::Solid | Category::Sheet => {
+            if cut {
+                out.extend([Column::CutLength, Column::CutWidth]);
+            }
+            out.extend([Column::Length, Column::Width]);
+            if g.category == Category::Solid {
+                out.push(Column::Thickness);
+            }
+        }
+        Category::Profile => {
+            if cut {
+                out.push(Column::CutLength);
+            }
+            out.push(Column::Length);
+        }
+        Category::Generic => out.extend([Column::Length, Column::Width, Column::Thickness]),
+    }
+    out
+}
+
+/// A standard dimension as shown: `18`, `45 x 70`.
+pub(crate) fn dim_text(dim: StdDim, units: &Units) -> Option<String> {
+    match dim {
+        StdDim::None => None,
+        StdDim::Thickness(t) => Some(units.format(t)),
+        StdDim::Section([w, t]) => Some(format!("{} x {}", units.format(w), units.format(t))),
+    }
+}
+
+/// The columns a block may have, in their order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Column {
+    /// The row's letter on the diagrams (decision 0066).
+    Number,
+    #[default]
+    Name,
+    Quantity,
+    /// Its group's: on a sheet's table alone, a block's being its title's.
+    Material,
+    /// The dimensions to cut: the part's and its material's allowances.
+    CutLength,
+    CutWidth,
+    Length,
+    Width,
+    Thickness,
+}
+
+impl Column {
+    pub(crate) fn label(self) -> String {
+        match self {
+            Column::Number => t!("parts_list.column.number"),
+            Column::Name => t!("parts_list.column.name"),
+            Column::Quantity => t!("parts_list.column.quantity"),
+            Column::Material => t!("parts_list.column.material"),
+            Column::CutLength => t!("parts_list.column.cut_length"),
+            Column::CutWidth => t!("parts_list.column.cut_width"),
+            Column::Length => t!("parts_list.column.length"),
+            Column::Width => t!("parts_list.column.width"),
+            Column::Thickness => t!("parts_list.column.thickness"),
+        }
+    }
+
+    /// Its header: a length's says the unit when the document shows it.
+    pub(crate) fn header(self, units: &Units) -> String {
+        match self {
+            Column::Number | Column::Name | Column::Quantity | Column::Material => self.label(),
+            _ if units.symbol => t!("parts_list.column.with_unit", name = self.label(), unit = units.length.symbol()),
+            _ => self.label(),
+        }
+    }
+
+    pub(crate) fn numeric(self) -> bool {
+        !matches!(self, Column::Name | Column::Material)
+    }
+
+    /// Which of a part's dimensions it shows, and whether with the allowance.
+    pub(crate) fn dim(self) -> Option<(usize, bool)> {
+        match self {
+            Column::CutLength => Some((0, true)),
+            Column::CutWidth => Some((1, true)),
+            Column::Length => Some((0, false)),
+            Column::Width => Some((1, false)),
+            Column::Thickness => Some((2, false)),
+            Column::Number | Column::Name | Column::Quantity | Column::Material => None,
+        }
+    }
+
+    /// The cell of `row`, of group `g`, whose allowances are added for a cutting dimension.
+    pub(crate) fn cell(self, g: &Group, row: &Row, units: &Units) -> String {
+        match self.dim() {
+            Some((k, with)) => {
+                row.dims.map_or_else(|| "—".to_owned(), |d| units.number(d[k] + if with { g.cut.map_or(0.0, |c| c[k]) } else { 0.0 }))
+            }
+            None if self == Column::Quantity => row.quantity().to_string(),
+            None if self == Column::Number => row.number_text(),
+            None if self == Column::Material => title(g, units).0,
+            None => row.name.clone(),
+        }
+    }
+}
+
+/// A group's title's text in the catalog's order (« %{material} / %{dim} »), and where its
+/// dimension starts, after the slash: the part set in bold, on the screen and on paper. Without a
+/// dimension, its name alone, nothing bold.
+pub(crate) fn title_text(name: &str, dim: Option<&str>) -> (String, usize) {
+    match dim {
+        Some(d) => {
+            let full = t!("parts_list.group.title", material = name, dim = d);
+            let at = full.rfind(d).unwrap_or(full.len());
+            (full, at)
+        }
+        None => (name.to_owned(), name.len()),
+    }
+}
+
+/// The title of group `of` of the parts list, as [`title`]; « — », its material gone.
+pub(crate) fn group_name(doc: &skraft_model::Document, of: &PartsGroup) -> String {
+    match of {
+        PartsGroup::Material { material, dim } => {
+            doc.material(*material).map_or_else(|_| "—".into(), |m| title_text(&m.name, dim_text(*dim, &doc.settings().units).as_deref()).0)
+        }
+        PartsGroup::Bought => t!("parts_list.group.bought"),
+        PartsGroup::Bare => t!("parts_list.group.no_material"),
+    }
+}
+
+/// A group's title: its material and dimension (« CP Bouleau / 18 »), else what it gathers.
+pub(crate) fn title(g: &Group, units: &Units) -> (String, Option<String>) {
+    match &g.kind {
+        GroupKind::Material { name, dim, .. } => (name.clone(), dim_text(*dim, units)),
+        GroupKind::Bought => (t!("parts_list.group.bought"), None),
+        GroupKind::None => (t!("parts_list.group.no_material"), None),
+    }
+}
+
+/// A group's material's colour, its chip on paper: none for the bought items nor without
+/// material.
+pub(crate) fn chip(editor: &Editor, g: &Group) -> Option<Color32> {
+    let GroupKind::Material { material, .. } = &g.kind else { return None };
+    let [r, g, b] = editor.document().material(*material).ok()?.color;
+    Some(Color32::from_rgb(r, g, b))
+}
+
+/// A group's title (« CP Bouleau / 25 »), in a summary row and its block's title: the material
+/// and the slash in the regular weight, the dimension in bold — off standard, in the warning's
+/// colour; faint while the group is hidden. Without a dimension (no material, the bought
+/// items), its name alone, regular.
+pub(crate) fn group_title(ui: &egui::Ui, name: &str, dim: Option<&str>, off: bool, shown: bool) -> egui::text::LayoutJob {
+    let v = ui.visuals();
+    let (ink, warn) = if shown { (v.text_color(), v.warn_fg_color) } else { (v.weak_text_color(), v.warn_fg_color.gamma_multiply(0.5)) };
+    let regular = egui::TextStyle::Body.resolve(ui.style());
+    let bold = crate::kit::style::semibold(regular.size);
+    let format = |font_id: &egui::FontId, color| egui::TextFormat { font_id: font_id.clone(), color, ..Default::default() };
+    let (full, at) = title_text(name, dim);
+    let mut job = egui::text::LayoutJob::default();
+    job.append(&full[..at], 0.0, format(&regular, ink));
+    if at < full.len() {
+        job.append(&full[at..], 0.0, format(&bold, if off { warn } else { ink }));
+    }
+    job
+}
+
+/// A group's mark before its title, its texts lined up: its material's swatch; the « Aucune »
+/// swatch without material, its room empty for the bought items (their type's mark says them).
+pub(crate) fn swatch(ui: &mut egui::Ui, editor: &Editor, g: &Group) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
+    let materials = crate::workspaces::common::cards::materials::paint_material;
+    match &g.kind {
+        GroupKind::Material { material, .. } => materials(ui, editor.document(), rect, *material, 2.0),
+        GroupKind::None => crate::workspaces::common::cards::materials::paint_none(ui, rect, ui.visuals().weak_text_color(), 2.0),
+        // No material: its type's mark says it.
+        GroupKind::Bought => {}
+    }
+}
+
+/// The parts of `g` without a title, as the list prints them (a cutting diagram's layout too):
+/// its columns (the screen's, by its category), a row per part in `g`'s order.
+pub(crate) fn rows_table(g: &Group, units: &Units) -> Table {
+    table_of(g.rows.iter().map(|r| (g, r)), &columns(g), units)
+}
+
+/// A table of `rows`, each with its group, under the columns `cols`: a part's number in bold, a
+/// mirrored part's mark at its name's end, the name's column taking the room left.
+pub(crate) fn table_of<'a>(rows: impl Iterator<Item = (&'a Group, &'a Row)>, cols: &[Column], units: &Units) -> Table {
+    let cell = |g: &Group, r: &Row, c: Column| {
+        let text = c.cell(g, r, units);
+        match c {
+            Column::Number => TableCell::strong(text),
+            Column::Name if r.mirrored => TableCell { marks: vec![Mark::Mirror], ..TableCell::new(text) },
+            _ => TableCell::new(text),
+        }
+    };
+    Table {
+        title: None,
+        headers: cols.iter().map(|c| c.header(units)).collect(),
+        rows: rows.map(|(g, r)| cols.iter().map(|c| cell(g, r, *c)).collect()).collect(),
+        align: cols
+            .iter()
+            .map(|c| match c {
+                Column::Number => Align::Center,
+                _ if c.numeric() => Align::Max,
+                _ => Align::Min,
+            })
+            .collect(),
+        fill: cols.iter().position(|c| *c == Column::Name).unwrap_or(0),
+        total: false,
+    }
+}

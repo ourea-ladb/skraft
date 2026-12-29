@@ -78,6 +78,10 @@ impl Document {
                 let id = self.add_sheet(*presentation, name.as_deref(), *paper)?;
                 Ok(Outcome { sheet: Some(id), ..Outcome::default() })
             }
+            Operation::AddDrawnSheet { presentation, paper, elements } => {
+                let id = self.add_drawn_sheet(*presentation, *paper, elements)?;
+                Ok(Outcome { sheet: Some(id), ..Outcome::default() })
+            }
             Operation::SetSheet { sheet, name, paper, grid, border } => {
                 self.set_sheet(*sheet, name, *paper, *grid, *border).map(|_| Outcome::default())
             }

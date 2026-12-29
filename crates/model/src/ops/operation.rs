@@ -654,6 +654,9 @@ pub enum Operation {
     /// A sheet added last to `presentation` (none: the first, made if there is none); named
     /// « Feuille n » when `name` is none.
     AddSheet { presentation: Option<Id>, name: Option<String>, paper: Paper },
+    /// A sheet added likewise, holding `elements` in their order: what hangs on a view gives it by
+    /// its place among them (`Id(0)`: the first).
+    AddDrawnSheet { presentation: Option<Id>, paper: Paper, elements: Vec<ElementKind> },
     /// A sheet renamed, or its paper, grid or border changed.
     SetSheet {
         sheet: Id,
@@ -758,7 +761,7 @@ impl Operation {
             Operation::Boolean { op: Boolean::Difference, .. } => t!("operation.difference"),
             Operation::Boolean { op: Boolean::Intersection, .. } => t!("operation.intersection"),
             Operation::SetSettings(_) => t!("operation.settings"),
-            Operation::AddSheet { .. } => t!("operation.add_sheet"),
+            Operation::AddSheet { .. } | Operation::AddDrawnSheet { .. } => t!("operation.add_sheet"),
             Operation::SetSheet { .. } => t!("operation.set_sheet"),
             Operation::DeleteSheet { .. } => t!("operation.delete_sheet"),
             Operation::MoveSheet { .. } => t!("operation.move_sheet"),

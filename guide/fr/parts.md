@@ -361,6 +361,30 @@ l'impression (« Calepinage · Matériau 1 / 18 · 2 pièces cochées »).
 Une nouvelle recherche ou une autre sélection dans la vue décoche tout : on coche parmi les
 pièces que la liste montre.
 
+## Mettre en plan
+
+L'icône de feuille, dans la barre de titre de la liste, prépare une feuille avec les pièces de la
+liste. Le bouton « Mettre en plan » d'un groupe, à côté de son « Calepinage », ne prend que ce groupe.
+
+![Les réglages de la mise en plan](../images/fr/layout-01-box.png)
+
+- « Pièces » : « Tout le modèle », les pièces affichées ou les pièces cochées. Ce choix n'apparaît que
+  si la liste laisse des pièces de côté ou si des pièces sont cochées.
+- « Repères » : « Sur chaque exemplaire », « Un par pièce » ou « Aucun ».
+- « Nomenclature » : « Un tableau », « Un tableau par matériau » ou « Aucune ».
+
+« Mettre en plan » crée la feuille et l'ouvre dans l'espace de travail « Mise en plan » : une vue
+isométrique, ses repères et sa nomenclature, avec les numéros de la liste.
+
+![La feuille obtenue : la vue, ses repères, sa nomenclature](../images/fr/layout-02-sheet.png)
+
+Tout s'y modifie ensuite comme sur n'importe quelle feuille : [tourner la
+vue](drawing.md#régler-une-vue), [l'éclater](drawing.md#éclater-une-vue), déplacer un repère, choisir
+les colonnes.
+
+La feuille d'un groupe suit le modèle : une pièce ajoutée au groupe y apparaît. Si des pièces du groupe
+sont cochées, la feuille ne montre qu'elles, et n'en ajoute pas d'autres.
+
 ## Imprimer la liste
 
 Dans la barre de titre « Liste des pièces », l'icône d'imprimante (« Imprimer la liste des

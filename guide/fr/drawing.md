@@ -115,22 +115,94 @@ base quand elle est créée.
 
 ![Un bloc aux arêtes verticales arrondies : en vue de face, les arêtes tangentes en trait fin](../images/fr/drawing-13-tangent-edges.png)
 
-## Cadrer une vue
+## Régler une vue
 
-« Cadrer la vue », ou un double clic sur une vue, montre ce qu'elle voit derrière son cadre, qui
-ne bouge pas. Glisser fait tourner l'image, la molette zoome, Maj et glisser déplace le point de
-vue. Les autres boutons de la souris et le trackpad font comme dans la vue 3D, selon votre style de
-navigation ([La vue](view.md)) : l'orbite tourne l'image, le panoramique la décale. Le bouton droit
-la décale aussi, si votre style ne s'en sert pas. La barre du bas la remet dans une direction
-normalisée, en parallèle ou en perspective. « Tout montrer »
-adapte l'échelle à ce qu'elle montre, « Ajuster le cadre » le cadre. « Valider » ou Entrée change
-la vue, « Annuler » ou Échap la laisse. Sur une vue projetée, « Cadrer la vue » ouvre sa vue de
-base.
+Un double clic sur une vue, ou « Cadrer la vue », la rend active là où elle est : le reste de la
+feuille reste visible, ses repères et ses cotes suivent.
 
-Une vue sélectionnée a des poignées aux coins de son cadre : les tirer la recadre, l'image ne
-bougeant pas ; avec Maj, elles changent son échelle, à la plus proche des échelles normalisées.
+![La vue de face tournée sur la feuille, sa barre dessous](../images/fr/drawing-08-frame.png)
 
-![La vue de face tournée dans « Cadrer la vue »](../images/fr/drawing-08-frame.png)
+- Glisser sur la vue la fait tourner.
+- La molette l'agrandit ou la réduit.
+- Le bouton droit fait glisser ce qu'elle montre dans son cadre.
+- Maj et glisser déplacent le point de vue.
+
+Les autres boutons de la souris et le trackpad font comme dans la vue 3D, selon votre style de
+navigation ([La vue](view.md)). En dehors de la vue, la molette zoome toujours sur la feuille.
+
+La barre sous la vue la met dans une direction normalisée, avec les mêmes icônes que la vue 3D, et
+la passe en perspective ou en parallèle. Une vue dont on a tiré des vues projetées reste en
+parallèle.
+
+Pour terminer, cliquer à côté, ou appuyer sur Entrée ou Échap. Il n'y a rien à valider : chaque
+geste s'annule séparément. Sur une vue projetée, c'est sa vue de base qui devient active.
+
+### Le cadre
+
+Le « Cadre » d'une vue, dans ses infos sur l'entité, est « Automatique » ou « Libre ».
+
+- « Automatique », comme à la création : il entoure toujours ce que montre la vue, et s'adapte quand
+  on la tourne ou l'agrandit.
+- « Libre » : c'est une fenêtre qui ne bouge plus. Il le devient quand on tire une des poignées à ses
+  coins, ou quand on fait glisser ce qu'il montre. Pratique pour ne montrer qu'un détail.
+
+Dans la barre, « Tout montrer » garde ce cadre et change l'échelle pour que tout y tienne.
+« Ajuster le cadre » garde l'échelle et rend le cadre de nouveau automatique.
+
+### L'échelle
+
+L'« Échelle » d'une vue change sans paliers, à la molette ou en tirant une poignée avec Maj. Pour une
+échelle précise, la taper dans les infos sur l'entité ("1:7,5") ou choisir une échelle normalisée
+dans la liste du champ. Celle qui est affichée est toujours exacte. Une vue en perspective est « Sans
+échelle ».
+
+## Éclater une vue
+
+« Éclaté », dans les infos sur l'entité d'une vue, écarte ses pièces les unes des autres pour montrer
+comment elles s'assemblent. Le modèle, lui, ne change pas. À 0, la vue n'est pas éclatée.
+
+![L'étagère éclatée, ses repères et sa nomenclature](../images/fr/layout-03-exploded.png)
+
+Le lien au bout du curseur (« Régler chaque axe à part ») donne un curseur à chaque axe, X, Y et Z :
+pour n'écarter les pièces qu'en hauteur, par exemple. Une pièce ou un module acheté reste d'un seul
+tenant.
+
+Une cote entre deux pièces écartées disparaît, parce qu'elle donnerait une mesure fausse. Elle revient
+quand « Éclaté » est à 0.
+
+## Repérer les pièces
+
+« Repères » (groupe « Pièces ») pose autour de la vue sélectionnée le numéro de chaque pièce, relié à
+elle par un trait. Ce sont les numéros de la [liste des pièces](parts.md#numéroter-les-pièces). Ils
+suivent le modèle.
+
+![Les infos sur l'entité des repères](../images/fr/layout-04-marks.png)
+
+Un clic sur un repère les sélectionne tous. Leurs infos sur l'entité règlent :
+
+- « Texte » : « Numéro », ou « Numéro et nom » ;
+- « Un par pièce » : un seul repère pour les exemplaires d'une même pièce, au lieu d'un sur chacun ;
+- « Couleur » : la bulle prend la couleur du matériau ;
+- « Taille » : la hauteur du texte sur le papier, 3 mm au départ.
+
+Une bulle se déplace en la tirant ; « Replacer » les remet toutes à leur place automatique.
+
+Quand deux pièces différentes de la vue portent le même numéro, les infos l'indiquent :
+« En double ». Le bouton à côté numérote les pièces à la suite dans toute la liste.
+
+## Poser la nomenclature
+
+« Nomenclature » (groupe « Pièces ») pose un tableau des pièces que montre la vue sélectionnée, avec
+les mêmes numéros que ses repères. Cliquer sur la feuille pour placer son coin haut gauche.
+
+Dans ses infos sur l'entité, « Colonnes » choisit celles qu'on affiche, « Par matériau » fait un
+tableau par matériau, et « Matériau » n'en garde qu'un.
+
+La vue, ses cotes, ses repères et sa nomenclature vont ensemble : en sélectionner un entoure les autres
+de pointillés. « Montre », dans les infos de chacun, change les pièces de la vue, et tout suit.
+
+Pour obtenir d'un coup une feuille avec la vue, ses repères et sa nomenclature, partir de la
+[liste des pièces](parts.md#mettre-en-plan).
 
 ## Imprimer
 

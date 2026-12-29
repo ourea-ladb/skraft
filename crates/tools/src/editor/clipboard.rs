@@ -79,7 +79,7 @@ impl Editor {
                 let mut hull = guide_points(&shapes, &DAffine3::IDENTITY);
                 for m in &f.children {
                     let Some(d) = f.bodies.iter().find(|d| d.id == m.body) else { continue };
-                    let b = self.scene.bounds_of(&d.solid).or_else(|| d.solid.vertex_bounds());
+                    let b = self.scene.box_of(&d.solid);
                     hull.extend(
                         b.map(|(lo, hi)| {
                             let (lo, hi) = placed_bounds(&m.placement, lo, hi);

@@ -182,14 +182,10 @@ pub fn ui(
     let aids = Aids::of(theme);
     ui.painter().rect_filled(rect, 0.0, crate::kit::style::color(theme.ui.view));
     crate::kit::handles::publish(|| "sheet".into(), rect);
-    if st.framer.is_some() {
-        let room = fit.filter(|r| r.width() >= MIN_FIT_ROOM && r.height() >= MIN_FIT_ROOM).unwrap_or(rect);
-        return crate::workspaces::drawing::dialogs::view_framer::ui(ui, room, e, st, ready, nav);
-    }
     let paper_room = rect;
     let centre = paper_room.center();
     if let Some(ask) = st.asked.take() {
-        run_ask(e, st, ask, centre);
+        run_ask(ui.ctx(), e, st, ask, centre);
     }
     // Framed in what the panels leave; if they leave next to nothing, in the whole stage.
     let fit_room = fit.filter(|r| r.width() >= MIN_FIT_ROOM && r.height() >= MIN_FIT_ROOM).unwrap_or(rect);
@@ -204,6 +200,10 @@ pub fn ui(
     let active = st.shown(e.document().drawing()).map(|s| s.id);
     follow_active(st, &board, active);
     apply_framing(st, &board, fit.is_some(), fit_room, paper_room);
+    // Two fingers over the view active are its own.
+    let on_view = |p: &crate::kit::touch::Pinch| st.framer.as_ref().is_some_and(|f| f.window.contains(p.center));
+    let (view_pinch, pinch) = if pinch.as_ref().is_some_and(on_view) { (pinch, None) } else { (None, pinch) };
+    let hand = framer::Hand { nav, fingers, pinch: view_pinch };
     move_camera(ui, &response, st, centre, pinch, nav.zoom_reversed());
     // A click that made another sheet active, or framed it, is not the tool's.
     let taken = activate(&response, st, &board, centre, active);
@@ -213,12 +213,26 @@ pub fn ui(
     let marked = st.presentation(e.document().drawing()).map(|p| p.id);
     // What the other sheets ask for, after what the active one does.
     let mut others = Vec::new();
-    let stage =
-        Stage { painter: &painter, response: &response, board: &board, theme, aids, ready, title, paper_room, centre, clicked, double };
+    let stage = Stage {
+        painter: &painter,
+        response: &response,
+        board: &board,
+        theme,
+        aids,
+        ready,
+        title,
+        paper_room,
+        fit_room,
+        hand,
+        centre,
+        clicked,
+        double,
+    };
     if let Some((id, paper)) = shown {
         let mut out = Asks { lines: &mut *lines, wanted: &mut wanted, others: &mut others };
         active_sheet(ui, e, st, stage, (id, paper), &mut out);
     } else {
+        framer::close(e, st);
         let view = Paperview::new(centre, st.pan, st.zoom);
         draw_other_sheets(&painter, view, &board, aids, None, e, e.document().drawing(), title, ready, lines, &mut st.views, &mut others);
         carry_composition(ui, e, st, paper_room, &board, view, None);
@@ -260,6 +274,10 @@ struct Stage<'a> {
     ready: &'a HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
     title: &'a str,
     paper_room: egui::Rect,
+    /// What the panels leave of it.
+    fit_room: egui::Rect,
+    /// The gestures, for the view active.
+    hand: framer::Hand<'a>,
     centre: egui::Pos2,
     /// A click or a double click that is the tool's (not one that made a sheet active).
     clicked: bool,
@@ -318,6 +336,7 @@ fn active_sheet(ui: &mut egui::Ui, e: &mut Editor, st: &mut SheetState, stage: S
     let pv = Paperview::new(centre, st.pan, st.zoom).at(origin);
     // In the axes of the level open: what is picked, moved and drawn there.
     let lv = pv.placed(place);
+    framer::steer(ui, e, st, lv, paper_room, stage.fit_room, stage.hand);
     // A press with Select on an element drags the selection (it alone when it was not in
     // it), elsewhere draws a selection rectangle; with Rectangle, Circle or Line it starts
     // the shape. The middle or right button's drag pans.
@@ -332,7 +351,7 @@ fn active_sheet(ui: &mut egui::Ui, e: &mut Editor, st: &mut SheetState, stage: S
     let (drop_on, offset, move_aim) = drag_offset(ui, e, st, &s);
     end_drags(ui, e, st, &s, aim, (drop_on, offset));
     finish_sketch(e, st, &s, aim);
-    escape_step(ui, st);
+    escape_step(ui, e, st);
     let page = pv.rect(DVec2::ZERO, paper.size());
     draw_paper(painter, page, Some(aids.board));
     // Its grid, faint, while its lines are 6 points apart at least (not printed).
@@ -357,7 +376,8 @@ fn active_sheet(ui: &mut egui::Ui, e: &mut Editor, st: &mut SheetState, stage: S
     // tool on, nothing being dragged.
     let idle = st.tool == SheetTool::Select && st.moving.is_none() && st.marquee.is_none() && st.grip.is_none();
     let hovered = response.hover_pos().filter(|_| idle).and_then(|p| st.frame_at(p));
-    let level = Level { open: &st.open, place, printed: false, accent: aids.paper, hovered };
+    let tied = st.tied(e.document());
+    let level = Level { open: &st.open, place, printed: false, accent: aids.paper, hovered, tied: &tied };
     let mut asked = HashSet::new();
     let drawn = draw_elements(
         painter,
@@ -420,11 +440,16 @@ fn start_drag(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
         && let Some(p) = ui.input(|i| i.pointer.press_origin()).or(response.interact_pointer_pos())
     {
         // A handle of the element picked alone first.
-        let grip = if st.tool == SheetTool::Select { handle_at(e, st, &lv, p) } else { None };
+        let select = st.tool == SheetTool::Select;
+        // A bubble is dragged alone, its marks picked with it.
+        let grip = if select { handle_at(e, st, &lv, p).or_else(|| mark_at(e, st, &lv, p).filter(|_| !shift)) } else { None };
         match st.tool {
             SheetTool::Select if let Some(g) = grip => {
                 let g = g.with_true_text_top(painter);
                 let line = dim_line(e, st, id, &g);
+                if g.mark.is_some() {
+                    st.selected = vec![g.element];
+                }
                 st.grip = Some(Grip { line, ..g });
             }
             SheetTool::Select => match st.frame_at(p) {
@@ -465,7 +490,12 @@ fn aim_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>) -> Option<Aim> 
         (Some(p), Some(g)) => {
             g.snaps().map(|from| aim_for(e, st, id, pv.zoom, g.target(lv.to_sheet(p)), Some(g.element), from, shift && line_end))
         }
-        (Some(p), None) if matches!(st.tool, SheetTool::Rect | SheetTool::Circle | SheetTool::Line | SheetTool::Text) => {
+        (Some(p), None)
+            if matches!(
+                st.tool,
+                SheetTool::Rect | SheetTool::Circle | SheetTool::Line | SheetTool::Text | SheetTool::PartsTable { .. }
+            ) =>
+        {
             let lock = shift && st.tool == SheetTool::Line && st.sketch.is_some();
             Some(aim_for(e, st, id, pv.zoom, lv.to_sheet(p), None, st.sketch, lock))
         }
@@ -498,7 +528,7 @@ fn measure_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Option
             Some(sketch_grip(st.tool, from, st.sketch_to.unwrap_or(from)))
         }
         (_, Some(g), Some(p)) => Some(Grip { kind: regrip(g, s.grip_to(aim, g, p), shift), ..g.clone() }),
-        _ => st.amend.clone(),
+        _ => st.amend.clone().or_else(|| st.framer.as_ref().map(|f| f.grip())),
     };
     let units = e.document().settings().units.clone();
     st.measure = measured.as_ref().and_then(measure_of).map(|m| match m {
@@ -599,8 +629,15 @@ fn end_drags(
     {
         let r = egui::Rect::from_two_pos(from, p);
         let window = p.x >= from.x;
-        let hit: Vec<Id> =
-            st.frames.iter().filter(|(_, f)| if window { r.contains_rect(*f) } else { r.intersects(*f) }).map(|(id, _)| *id).collect();
+        // Marks have a frame a bubble: all of them in the window, one touched.
+        let mut hit: Vec<Id> = Vec::new();
+        for (id, _) in &st.frames {
+            let mut own = st.frames.iter().filter(|(i, _)| i == id).map(|(_, f)| f);
+            let held = if window { own.all(|f| r.contains_rect(*f)) } else { own.any(|f| r.intersects(*f)) };
+            if held && !hit.contains(id) {
+                hit.push(*id);
+            }
+        }
         if shift {
             for id in hit {
                 match st.selected.iter().position(|x| *x == id) {
@@ -643,7 +680,7 @@ fn finish_sketch(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Opti
     }
 }
 
-fn escape_step(ui: &egui::Ui, st: &mut SheetState) {
+fn escape_step(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState) {
     // Esc goes back one step of the tool: the shape or rectangle drawn dropped, the picks;
     // with Select the selection cleared; a tool stays (Space, `tool.select`, ends it), as in
     // the 3D view (docs/tools/interaction.md#selection). Not while a field is typed in.
@@ -652,9 +689,11 @@ fn escape_step(ui: &egui::Ui, st: &mut SheetState) {
     } else if esc {
         st.amend = None;
         if st.sketch.take().is_some() || st.marquee.take().is_some() || st.moving.take().is_some() || st.grip.take().is_some() {
+        } else if st.framer.is_some() {
+            framer::close(e, st);
         } else if !st.picks.is_empty() {
             st.picks.clear();
-        } else if st.tool == SheetTool::Place {
+        } else if matches!(st.tool, SheetTool::Place | SheetTool::PartsTable { .. }) {
             st.set_tool(SheetTool::Select);
         } else if st.tool == SheetTool::Select {
             // The selection first, then one level up.
@@ -696,7 +735,7 @@ fn previewed(e: &Editor, st: &SheetState, s: &OnSheet<'_>, aim: Option<Aim>, off
         _ => None,
     };
     match st.moving {
-        _ if let Some((id, kind)) = gripped => {
+        _ if let Some((id, kind)) = gripped.or_else(|| st.tried()) => {
             let mut d = e.document().drawing().clone();
             if let Some(el) = d.element_mut(id) {
                 el.kind = kind;
@@ -730,6 +769,12 @@ fn draw_aids(ui: &egui::Ui, e: &Editor, st: &mut SheetState, s: &OnSheet<'_>, dr
             }),
             None => picked_handles(e, st).map(|(_, _, hs)| hs),
         };
+        let held = st.grip.as_ref().map(|g| g.mark.is_some());
+        if let Some(p) = pointer
+            && held.unwrap_or_else(|| mark_at(e, st, &lv, p).is_some())
+        {
+            ui.ctx().set_cursor_icon(Handle::Mark.cursor());
+        }
         let stroke = egui::Stroke::new(1.0, aids.paper);
         for (h, q) in shown.unwrap_or_default() {
             let at = lv.to_screen(q);
@@ -785,6 +830,7 @@ fn tool_frame(
             dimension_tool(ui, e, st, s, preview, tool, lines)
         }
         SheetTool::Place => place_tool(ui, e, st, s, preview),
+        SheetTool::PartsTable { view } => parts_table_tool(ui, e, st, s, aim, view),
         SheetTool::Project { base } => project_tool(ui, e, st, s, preview, base),
     }
 }
@@ -808,9 +854,9 @@ fn select_tool(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, preview: &O
         let occurrence = hit.filter(|v| drawing.element(*v).is_some_and(|el| el.kind.occurrence().is_some()));
         match (occurrence, hit) {
             (Some(i), _) => st.enter(i),
-            // A view: its point of view (decision 0051).
+            // A view: active, adjusted where it is (decision 0098).
             (None, Some(v)) if drawing.element(v).is_some_and(|el| matches!(el.kind, ElementKind::View(_))) => {
-                if let Err(why) = crate::workspaces::drawing::dialogs::view_framer::open(e, st, v) {
+                if let Err(why) = framer::open(e, st, v) {
                     e.refuse(why);
                 }
             }
@@ -935,7 +981,12 @@ fn dimension_tool(
                 }
             }
             if clicked && let Some((v, a, _)) = hit {
-                st.picks.push((v, a));
+                let apart = |r: Resolved<'_>| st.picks.first().is_some_and(|(_, first)| e.document().moved_apart(&r, first, &a));
+                if drawing.resolve_as(v, projection).is_some_and(apart) {
+                    e.refuse(t!("drawing.dim.apart_refused"));
+                } else {
+                    st.picks.push((v, a));
+                }
             }
         } else if let Some(mut dim) = dimension_of(e, drawing, &mut st.views, tool, &st.picks, at, projection) {
             // A linear one's line snapped as its handle's (the pointer is on it): on a
@@ -958,7 +1009,7 @@ fn dimension_tool(
             // Where a click puts it.
             if let Some((r, c)) = view_map(e, drawing, &mut st.views, dim.view, projection) {
                 let shape = skraft_model::drawing::dims::shape(e.document(), &r, c, &dim);
-                if !shape.unseen {
+                if shape.drawn() {
                     draw_dim(painter, &lv, &shape);
                 }
             }
@@ -999,6 +1050,7 @@ fn place_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
                     crop: None,
                     transparent: false,
                     tangent_edges: Default::default(),
+                    explode: DVec3::ZERO,
                 };
                 if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::View(view) }) {
                     st.selected = o.element.into_iter().collect();
@@ -1007,6 +1059,26 @@ fn place_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
             }
         }
         _ => {}
+    }
+}
+
+/// The parts list of `view` where a click puts its top left corner.
+fn parts_table_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Option<Aim>, view: Id) {
+    let OnSheet { stage, to, lv, .. } = *s;
+    let Stage { painter, response, clicked, .. } = stage;
+    if e.document().drawing().container_of(view) != Some(to) {
+        st.set_tool(SheetTool::Select);
+    } else if let Some(p) = response.hover_pos() {
+        let table = skraft_model::PartsTable::new(view, aim.map_or_else(|| lv.to_sheet(p), |a| a.at));
+        let (lo, hi) = st.views.parts.table(ui.ctx(), e, e.document().drawing(), &table).bounds(table.at);
+        overlay::dashed_quad(painter, lv.quad(lo, hi), egui::Stroke::new(1.0, GHOST_INK), overlay::GHOST);
+        tool_cursor(ui, s, Cursor::PartsTable);
+        if clicked {
+            if let Ok(Some(o)) = e.apply(add_numbered(e, to, ElementKind::PartsTable(table), &st.parts_defaults)) {
+                st.selected = o.element.into_iter().collect();
+            }
+            st.set_tool(SheetTool::Select);
+        }
     }
 }
 
@@ -1040,6 +1112,7 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
                 crop: None,
                 transparent,
                 tangent_edges,
+                explode: DVec3::ZERO,
             };
             if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::View(view) }) {
                 st.selected = o.element.into_iter().collect();

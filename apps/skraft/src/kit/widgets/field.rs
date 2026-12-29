@@ -1,8 +1,11 @@
 //! The text fields of the interface (docs/ui/interface.md#widgets).
 
+use skraft_i18n::t;
+
 use super::badges::{self, Badge};
 use super::input::{Shown, TextInput, Tool, ToolKind};
 use super::menu::MenuEntry;
+use crate::kit::icons;
 use crate::kit::style::Tip;
 
 /// A value of the entity info cut short (…) at `width` rather than widening the panel; whole
@@ -149,6 +152,8 @@ enum Kind<'a> {
     Link,
     /// A line holding badges, its « + » laying one.
     Badges(&'a [Badge]),
+    /// A line, its chevron listing the usual values.
+    Listed,
 }
 
 /// [`draw_field`], holding `kind`.
@@ -168,6 +173,9 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
         && badges.iter().any(|b| b.offered)
     {
         input = input.right(Tool::Insert { tip: &insert });
+    }
+    if matches!(kind, Kind::Listed) {
+        input = input.right(Tool::List);
     }
     if matches!(kind, Kind::Link) {
         input = input.right(Tool::Link { url: &url, tip: &open });
@@ -247,6 +255,42 @@ pub(super) fn select_all(ui: &egui::Ui, r: &egui::Response, text: &str) {
 /// shown as `shown` (`~ 12` edited as `12,346`), Enter on it unchanged applying nothing; Esc puts
 /// the value back. The text typed, when applied.
 pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: &str, f: Field) -> Option<String> {
+    framed_field_as(ui, id, shown, exact, f, Kind::Line).0
+}
+
+/// [`framed_field`] whose chevron lists its usual `values`, any other typed: the text typed or
+/// chosen, when it is another.
+pub(crate) fn listed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, values: &[String], f: Field) -> Option<String> {
+    let handle = f.handle.clone();
+    let width = f.width;
+    let (typed, field) = framed_field_as(ui, id, shown, shown, f, Kind::Listed);
+    let mut chosen = None;
+    if let Some(list) = field.tool(ToolKind::List) {
+        egui::Popup::menu(list).anchor(field.frame.rect).style(crate::kit::style::menu).show(|ui| {
+            crate::kit::style::menu_under(ui, width);
+            for (k, value) in values.iter().enumerate() {
+                let r = super::choice_item(ui, value == shown, value);
+                if let Some(name) = &handle {
+                    crate::kit::handles::publish(|| format!("{name}:{k}"), r.rect);
+                }
+                if r.clicked() && value != shown {
+                    chosen = Some(value.clone());
+                }
+            }
+        });
+    }
+    chosen.or(typed)
+}
+
+/// [`framed_field`] holding `kind`, and what it drew.
+fn framed_field_as(
+    ui: &mut egui::Ui,
+    id: egui::Id,
+    shown: &str,
+    exact: &str,
+    f: Field,
+    kind: Kind,
+) -> (Option<String>, Shown<egui::Response>) {
     let field_id = id.with("field");
     // Its « × » clicked the frame before: focused now, when no click takes the focus away again
     // (in the click's frame, a widget the card closes on gave it up: the value came back).
@@ -273,13 +317,14 @@ pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: 
         handle: f.handle,
         reset: f.reset,
     };
-    let (r, cleared) = draw_field(ui, field_id, &mut text, look);
+    let (drawn, cleared) = draw_field_as(ui, field_id, &mut text, look, kind);
+    let r = drawn.inner.clone();
     // A number's « × »: its default applied at once (nothing when it is the value already).
     if cleared && let Reset::To(reset) = f.reset {
         ui.data_mut(|d| d.remove::<String>(id));
         ui.memory_mut(|m| m.surrender_focus(field_id));
         let reset = reset.trim();
-        return (reset != exact && reset != shown).then(|| reset.to_owned());
+        return ((reset != exact && reset != shown).then(|| reset.to_owned()), drawn);
     }
     // A text's « × »: emptied and typed in, the value kept until something is applied. Focused
     // at the next frame (above); focused already, emptied at once.
@@ -304,14 +349,14 @@ pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: 
         let applied =
             ui.input(|i| if i.key_pressed(egui::Key::Escape) { false } else { f.blur_applies || i.key_pressed(egui::Key::Enter) });
         let unchanged = text.trim() == exact || text.trim() == shown;
-        return (applied && (f.empty_applies || !text.trim().is_empty()) && !unchanged).then(|| text.trim().to_owned());
+        return ((applied && (f.empty_applies || !text.trim().is_empty()) && !unchanged).then(|| text.trim().to_owned()), drawn);
     }
     // egui's focus, not `Response::has_focus`: that one is also false while the window is not
     // the system's focused one, and the text typed then (control channel, docs/control-protocol.md) was lost.
     if ui.memory(|m| m.has_focus(r.id)) {
         ui.data_mut(|d| d.insert_temp(id, text));
     }
-    None
+    (None, drawn)
 }
 
 /// The field of a text checked as it is typed (a modal box's name, its lengths): [`draw_field`]'s
@@ -409,6 +454,97 @@ pub(crate) fn badge_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, ba
     }
     *text = badges::kept(&typed, badges);
     shown.inner
+}
+
+/// How high a [`slider`] is: its figures' box.
+fn slider_height(ui: &egui::Ui) -> f32 {
+    let figures = ui.text_style_height(&egui::TextStyle::Button) + 2.0 * ui.spacing().button_padding.y;
+    figures.max(ui.spacing().interact_size.y)
+}
+
+/// A value slid between two bounds by tenths, its figures beside, `width` wide in all.
+pub(crate) fn slider(ui: &mut egui::Ui, value: &mut f64, range: std::ops::RangeInclusive<f64>, width: f32) -> egui::Response {
+    /// Its figures' room.
+    const FIGURES: f32 = 36.0;
+    ui.scope(|ui| {
+        let gap = ui.spacing().item_spacing.x;
+        ui.spacing_mut().slider_width = (width - FIGURES - gap).max(40.0);
+        // Its figures' box as wide whatever the buttons' margins are there.
+        ui.spacing_mut().button_padding.x = 4.0;
+        // The bar as high as them, on their middle.
+        ui.spacing_mut().interact_size = egui::vec2(FIGURES, slider_height(ui));
+        ui.add(
+            egui::Slider::new(value, range).step_by(0.1).fixed_decimals(1).custom_formatter(|v, _| skraft_i18n::number(&format!("{v:.1}"))),
+        )
+    })
+    .inner
+}
+
+/// [`slider`] from 0 to `max` for a value along each axis, `width` wide in all: one for the three,
+/// or, `apart` (or as they differ), one an axis. The link at its right end sets which; linked
+/// again, the three take the largest. Published as `handle` (`:y` and `:z` for the other axes,
+/// `:link` for the link). The sliders' response, the link's left out.
+pub(crate) fn axes_slider(
+    ui: &mut egui::Ui,
+    value: &mut glam::DVec3,
+    apart: &mut bool,
+    max: f64,
+    width: f32,
+    handle: &str,
+) -> egui::Response {
+    /// The link's side and its icon's, the axes' letters' room.
+    const LINK: f32 = 20.0;
+    const LINK_ICON: f32 = 16.0;
+    const LETTER: f32 = 10.0;
+    let split = *apart || value.x != value.y || value.y != value.z;
+    let published = |suffix: &str, r: &egui::Response| crate::kit::handles::publish(|| format!("{handle}{suffix}"), r.rect);
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let row = |ui: &mut egui::Ui, value: &mut f64, letter: Option<&str>, link: bool| {
+            ui.horizontal(|ui| {
+                let mut room = width - LINK - 4.0;
+                if let Some(letter) = letter {
+                    room -= LETTER + 4.0;
+                    ui.add_sized([LETTER, slider_height(ui)], egui::Label::new(letter).selectable(false));
+                }
+                let r = slider(ui, value, 0.0..=max, room);
+                let link = link.then(|| {
+                    let (icon, tip) =
+                        if split { (icons::UNLINK, t!("kit.axes.link_tip")) } else { (icons::LINK, t!("kit.axes.unlink_tip")) };
+                    super::IconButton::new(icon, LINK, LINK_ICON).look(super::Look::Veil).show(ui).tip(tip)
+                });
+                (r, link)
+            })
+            .inner
+        };
+        let (mut all, link) = if split {
+            let (x, link) = row(ui, &mut value.x, Some("X"), true);
+            let (y, _) = row(ui, &mut value.y, Some("Y"), false);
+            let (z, _) = row(ui, &mut value.z, Some("Z"), false);
+            published("", &x);
+            published(":y", &y);
+            published(":z", &z);
+            (x | y | z, link)
+        } else {
+            let mut one = value.x;
+            let (r, link) = row(ui, &mut one, None, true);
+            *value = glam::DVec3::splat(one);
+            published("", &r);
+            (r, link)
+        };
+        if let Some(link) = link {
+            published(":link", &link);
+            if link.clicked() {
+                *apart = !split;
+                if split {
+                    *value = glam::DVec3::splat(value.max_element());
+                }
+                all.mark_changed();
+            }
+        }
+        all
+    })
+    .inner
 }
 
 /// A row's name (a body's, a component's) edited in place in its navigator row (docs/model/bodies.md#body-names), under the key

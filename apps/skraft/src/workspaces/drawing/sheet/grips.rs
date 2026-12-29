@@ -20,10 +20,12 @@ pub(super) enum Handle {
     Round(i8, i8),
     /// A base view frame's corner: its scale.
     Scale(i8, i8),
-    /// A text's top right: its height.
+    /// A text's top right, a parts list's bottom right: its text's height.
     Size,
     /// A dimension's line (linear) or text (radius, diameter) or arc (angle).
     Dim,
+    /// A part mark's bubble ([`Grip::mark`]).
+    Mark,
 }
 
 impl Handle {
@@ -36,7 +38,7 @@ impl Handle {
             Handle::Side(x, y) | Handle::Scale(x, y) if x == y => C::ResizeNeSw,
             Handle::Side(..) | Handle::Scale(..) => C::ResizeNwSe,
             Handle::Size => C::ResizeVertical,
-            Handle::End(_) | Handle::Dim => C::Move,
+            Handle::End(_) | Handle::Dim | Handle::Mark => C::Move,
         }
     }
 }
@@ -53,6 +55,8 @@ pub(super) struct Grip {
     pub(super) lo: DVec2,
     pub(super) hi: DVec2,
     pub(super) line: Option<DimLine>,
+    /// The bubble taken, and where its view stands.
+    pub(super) mark: Option<(skraft_model::PartMark, DVec2)>,
 }
 
 /// The handles of element `el` (`frame`: its box on the sheet as last drawn), on the sheet.
@@ -93,6 +97,7 @@ pub(super) fn handles(
                 .collect()
         }),
         ElementKind::Text { .. } => frame.map_or_else(Vec::new, |(_, hi)| vec![(Handle::Size, hi)]),
+        ElementKind::PartsTable(_) => frame.map_or_else(Vec::new, |(lo, hi)| vec![(Handle::Size, DVec2::new(hi.x, lo.y))]),
         ElementKind::Dimension(dim) => view_map(e, d, views, dim.view, projection)
             .map_or_else(Vec::new, |(r, c)| vec![(Handle::Dim, skraft_model::drawing::dims::shape(e.document(), &r, c, dim).grip)]),
         _ => Vec::new(),
@@ -124,12 +129,6 @@ pub(super) fn resized(min: DVec2, max: DVec2, sx: i8, sy: i8, p: DVec2, keep: bo
     (lo.min(hi), lo.max(hi))
 }
 
-/// The standard scale nearest `s` (as a ratio: their logarithms).
-pub(crate) fn nearest_scale(s: f64) -> f64 {
-    let s = s.max(1e-9);
-    SCALES.iter().copied().min_by(|a, b| (a.ln() - s.ln()).abs().total_cmp(&(b.ln() - s.ln()).abs())).unwrap_or(1.0)
-}
-
 /// The least side a perspective view's frame is cropped to (paper millimetres).
 const MIN_VIEW_MM: f64 = 5.0;
 
@@ -153,13 +152,12 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
         (ElementKind::Circle { center, .. }, Handle::Round(..)) => {
             ElementKind::Circle { center: *center, radius: center.distance(p).max(MIN_RADIUS) }
         }
-        // With Shift, a parallel view's scale: as far out as the pointer is from its middle, the
-        // nearest standard one.
+        // With Shift, a parallel view's scale: as far out as the pointer is from its middle.
         (ElementKind::View(v), Handle::Scale(sx, sy)) => match &v.kind {
             ViewKind::Base { subject, look, scale, at } if shift && look.frame().1.is_none() => {
                 let (half, middle) = (((g.hi - g.lo) / 2.0).max(DVec2::splat(1e-9)), (g.lo + g.hi) / 2.0);
                 let k = ((p.x - middle.x).abs() / half.x).max((p.y - middle.y).abs() / half.y);
-                let new = nearest_scale(scale * k);
+                let new = round_scale(scale * k);
                 let kind = ViewKind::Base { subject: subject.clone(), look: look.clone(), scale: new, at: *at };
                 ElementKind::View(View { kind, crop: v.crop.map(|c| c.scaled(new / scale)), ..v.clone() })
             }
@@ -177,6 +175,13 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
             let size = ((size * k).clamp(0.5, 200.0) * 10.0).round() / 10.0;
             ElementKind::Text { at: *at, text: text.clone(), size }
         }
+        // A parts list's text height: its right side where the pointer is.
+        (ElementKind::PartsTable(t), Handle::Size) => {
+            let k = (p.x - t.at.x) / (g.hi.x - t.at.x).max(1e-9);
+            let range = skraft_model::DIM_TEXT_RANGE;
+            let size = ((t.text_mm() * k).clamp(*range.start(), *range.end()) * 10.0).round() / 10.0;
+            ElementKind::PartsTable(skraft_model::PartsTable { text: Some(size), ..t.clone() })
+        }
         // A linear dimension's line across itself, as far as the pointer went that way.
         (ElementKind::Dimension(dim @ Dimension { kind: DimKind::Linear { a, b, orient, across, diameter, .. }, .. }), Handle::Dim)
             if let Some(l) = &g.line =>
@@ -186,6 +191,7 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
             ElementKind::Dimension(Dimension { kind, ..dim.clone() })
         }
         (kind @ ElementKind::Dimension(_), Handle::Dim) => kind.dragged(p - g.start),
+        (ElementKind::Marks(m), Handle::Mark) if let Some((mark, origin)) = &g.mark => ElementKind::Marks(m.with_moved(mark, p - *origin)),
         (kind, _) => kind.clone(),
     }
 }
@@ -213,7 +219,21 @@ pub(super) fn handle_at(e: &Editor, st: &mut SheetState, pv: &Paperview, p: egui
         .map(|(h, q)| (h, q, pv.to_screen(q).distance(p)))
         .filter(|(_, _, dist)| *dist <= GRIP_PT)
         .min_by(|a, b| a.2.total_cmp(&b.2))?;
-    Some(Grip { element: el.id, handle, start, from: pv.to_sheet(p), kind: el.kind, lo, hi, line: None })
+    Some(Grip { element: el.id, handle, start, from: pv.to_sheet(p), kind: el.kind, lo, hi, line: None, mark: None })
+}
+
+/// The bubble of part marks under `p` (screen points), theirs picked or not.
+pub(super) fn mark_at(e: &Editor, st: &mut SheetState, pv: &Paperview, p: egui::Pos2) -> Option<Grip> {
+    let element = st.frame_at(p)?;
+    let d = e.document().drawing();
+    let ElementKind::Marks(m) = &d.element(element)?.kind else { return None };
+    let projection = st.projection(d);
+    let shown = st.views.marks(e, d, m, projection)?;
+    let from = pv.to_sheet(p);
+    let mark = shown.marks.into_iter().rev().find(|x| x.holds(from - shown.origin))?;
+    let start = shown.origin + mark.at;
+    let kind = ElementKind::Marks(m.clone());
+    Some(Grip { element, handle: Handle::Mark, start, from, kind, lo: start, hi: start, line: None, mark: Some((mark, shown.origin)) })
 }
 
 impl Grip {
@@ -290,6 +310,7 @@ pub(super) fn measure_of(g: &Grip) -> Option<Measure> {
             Some(Measure::Scale(*scale))
         }
         (ElementKind::Text { size, .. }, Handle::Size) => lengths(t!("drawing.vcb.height"), vec![*size]),
+        (ElementKind::PartsTable(t), Handle::Size) => lengths(t!("drawing.vcb.text_height"), vec![t.text_mm()]),
         (ElementKind::Dimension(dim), Handle::Dim) => match &dim.kind {
             DimKind::Linear { offset, .. } => lengths(t!("drawing.vcb.distance"), vec![*offset]),
             DimKind::Radius { at, .. } | DimKind::Chamfer { at, .. } => lengths(t!("drawing.vcb.distance"), vec![at.length()]),
@@ -300,7 +321,7 @@ pub(super) fn measure_of(g: &Grip) -> Option<Measure> {
 }
 
 /// A scale typed: `1:20`, `2:1`, `1/20` or a ratio (`0.05`).
-pub(super) fn parse_scale(text: &str) -> Option<f64> {
+pub(crate) fn parse_scale(text: &str) -> Option<f64> {
     let t = text.trim().replace(',', ".");
     let ratio = match t.split_once([':', '/']) {
         Some((a, b)) => a.trim().parse::<f64>().ok()? / b.trim().parse::<f64>().ok()?,
@@ -378,6 +399,13 @@ pub(super) fn typed_kind(g: &Grip, text: &str, units: &skraft_model::Units) -> R
             }
             Ok(ElementKind::Text { at: *at, text: words.clone(), size })
         }
+        (ElementKind::PartsTable(t), Handle::Size, Some(vcb)) => {
+            let size = lengths(vcb)?[0].abs();
+            if !skraft_model::DIM_TEXT_RANGE.contains(&size) {
+                return Err(refused());
+            }
+            Ok(ElementKind::PartsTable(skraft_model::PartsTable { text: Some(size), ..t.clone() }))
+        }
         (ElementKind::Dimension(dim), Handle::Dim, Some(vcb)) => {
             let d = lengths(vcb)?[0];
             let kind = match &dim.kind {
@@ -407,5 +435,5 @@ pub(super) fn sketch_grip(tool: SheetTool, from: DVec2, to: DVec2) -> Grip {
         SheetTool::Circle => (ElementKind::Circle { center: from, radius: from.distance(to) }, Handle::Round(1, 0)),
         _ => (ElementKind::Line { from, to }, Handle::End(1)),
     };
-    Grip { element: Id(0), handle, start: to, from: to, kind, lo: from.min(to), hi: from.max(to), line: None }
+    Grip { element: Id(0), handle, start: to, from: to, kind, lo: from.min(to), hi: from.max(to), line: None, mark: None }
 }

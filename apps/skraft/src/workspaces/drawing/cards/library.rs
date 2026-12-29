@@ -27,13 +27,13 @@ pub struct CompositionsState {
 
 impl CompositionsState {
     /// The outline of composition `id`, drawn as the presentation shown projects its views.
-    pub fn sketch(&mut self, e: &Editor, id: Id, projection: Projection) -> Option<&Sketch> {
+    pub fn sketch(&mut self, ctx: &egui::Context, e: &Editor, id: Id, projection: Projection) -> Option<&Sketch> {
         let revision = e.history().revision();
         if self.sketches.as_ref().is_none_or(|(r, p, _)| *r != revision || *p != projection) {
             self.sketches = Some((revision, projection, HashMap::new()));
         }
         let (_, _, sketches) = self.sketches.as_mut()?;
-        sketches.entry(id).or_insert_with(|| sketch_of(e, id, projection)).as_ref()
+        sketches.entry(id).or_insert_with(|| sketch_of(ctx, e, id, projection)).as_ref()
     }
 }
 
@@ -79,7 +79,7 @@ fn ink_of(ui: &egui::Ui, d: &Drawing, st: &SheetState, id: Id) -> Ink {
 fn picture(ui: &egui::Ui, e: &Editor, st: &mut SheetState, id: Id, rect: egui::Rect, ink: &Ink) {
     ui.painter().rect_filled(rect, 4.0, ui.visuals().faint_bg_color);
     let projection = st.projection(e.document().drawing());
-    if let Some(sketch) = st.library.sketch(e, id, projection) {
+    if let Some(sketch) = st.library.sketch(ui.ctx(), e, id, projection) {
         sketch.paint_in(ui.painter(), rect.shrink((rect.width() * 0.12).max(2.0)), egui::Stroke::new(1.0, ink.text));
     }
 }

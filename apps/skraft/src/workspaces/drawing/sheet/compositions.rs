@@ -44,7 +44,7 @@ pub(super) fn carry_composition(
         .filter(|(_, to, _)| !matches!(to, Container::Composition(x) if d.reaches(composition, *x)));
     // Outlined as the presentation it lands in projects its views.
     let projection = target.and_then(|(s, ..)| d.presentation_of(s)).map_or_else(|| st.projection(d), |p| p.projection);
-    let Some(sketch) = st.library.sketch(e, composition, projection).cloned() else {
+    let Some(sketch) = st.library.sketch(ui.ctx(), e, composition, projection).cloned() else {
         if !down {
             st.carried = None;
         }

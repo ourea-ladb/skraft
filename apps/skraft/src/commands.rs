@@ -111,8 +111,11 @@ pub const COMMANDS: &[Command] = &[
     c("drawing.add_view", || t!("menu.drawing.add_view"), M::Edit, None),
     // Views projected from the view picked, placed on the side the pointer is.
     c("drawing.project_view", || t!("menu.drawing.project_view"), M::Edit, None),
-    // The view picked turned from the sheet (docs/ui/drawing.md#framing-a-view).
+    // The view picked adjusted where it is (docs/ui/drawing.md#adjusting-a-view).
     c("drawing.frame_view", || t!("menu.drawing.frame_view"), M::Edit, None),
+    // The parts a view shows (docs/ui/drawing.md#parts-lists).
+    c("drawing.add_marks", || t!("menu.drawing.add_marks"), M::Edit, None),
+    c("drawing.add_parts_table", || t!("menu.drawing.add_parts_table"), M::Edit, None),
     // The elements picked gathered into a composition, an occurrence ungrouped, given a composition of its own,
     // its composition edited in place (docs/ui/drawing.md#compositions).
     g("drawing.group", || t!("menu.drawing.group"), M::Edit, Some("G")),
@@ -565,6 +568,8 @@ pub enum Action {
     FlatLayers,
     /// The parts list's options' box: its sort strategy (docs/decisions/0081-parts-list-sort-strategy.md).
     PartsOptions,
+    /// « Mettre en plan… », on the parts list or one of its groups.
+    LayOutParts(Option<skraft_model::PartsGroup>),
     /// Export the document's materials (`.skraftmat`): one, or all (`None`); import some
     /// (docs/io/file-format.md).
     ExportMaterials(Option<Id>),
@@ -756,6 +761,8 @@ pub fn about(id: &str) -> Option<String> {
         "drawing.add_view" => t!("command_about.drawing.add_view"),
         "drawing.project_view" => t!("command_about.drawing.project_view"),
         "drawing.frame_view" => t!("command_about.drawing.frame_view"),
+        "drawing.add_marks" => t!("command_about.drawing.add_marks"),
+        "drawing.add_parts_table" => t!("command_about.drawing.add_parts_table"),
         "drawing.tool_text" => t!("command_about.drawing.tool_text"),
         "drawing.tool_rect" => t!("command_about.drawing.tool_rect"),
         "drawing.tool_circle" => t!("command_about.drawing.tool_circle"),

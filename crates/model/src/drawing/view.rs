@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 
 use super::is_default;
-use crate::{EntityPath, Id, TangentEdges};
+use crate::{EntityPath, Id, StdDim, TangentEdges};
 
 /// A view of the model on a sheet.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -26,6 +26,10 @@ pub struct View {
     /// only as the other edges (docs/ui/drawing.md#tangent-edges).
     #[serde(default, skip_serializing_if = "is_default")]
     pub tangent_edges: TangentEdges,
+    /// How far apart a base view moves its parts along its subject's axes, those projected from it taking it
+    /// ([`super::Shown`], docs/ui/drawing.md#exploded-views).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub explode: DVec3,
 }
 
 /// A view's frame on the paper, in millimetres from the point of the sheet its subject hangs on
@@ -72,6 +76,20 @@ pub enum Subject {
     Component(Id),
     /// These occurrences, where they stand in the model.
     Occurrences(Vec<EntityPath>),
+    /// The parts of a group of the parts list, where they stand, as the model is now.
+    Group(PartsGroup),
+}
+
+/// A group of the parts list.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PartsGroup {
+    /// The parts of this material at this standard dimension.
+    Material { material: Id, dim: StdDim },
+    /// The parts without material.
+    Bare,
+    /// The components bought.
+    Bought,
 }
 
 /// From where a base view looks.

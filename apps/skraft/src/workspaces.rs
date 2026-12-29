@@ -245,6 +245,12 @@ pub const WORKSPACES: &[Workspace] = &[
                     &["drawing.add_view", "drawing.project_view", "drawing.frame_view"],
                 ),
                 group(
+                    "parts",
+                    || t!("ribbon.group.parts"),
+                    &["drawing.add_marks", "drawing.add_parts_table"],
+                    &["drawing.add_marks", "drawing.add_parts_table"],
+                ),
+                group(
                     "draw",
                     || t!("ribbon.group.draw"),
                     &["drawing.tool_text", "drawing.tool_rect", "drawing.tool_circle", "drawing.tool_line"],

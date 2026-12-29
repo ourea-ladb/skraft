@@ -20,10 +20,10 @@ use crate::kit::widgets::{
     StdKey, TabStrip, TabsAlign, TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button, badge_field, band_block,
     bar_menu, bar_menu_kept_open, card_slide, card_slides, card_title, choice_bar, choice_field, choice_item, command_header, command_item,
     confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form, form_columns, framed_field, icon_pill, info_mark, info_separator,
-    key_toggle, keycaps, keypad, link, link_mark, live_area, live_field, live_link, locked_badge, mark_count, modal_list, option_button,
-    picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list,
-    source_mark, source_rail, start_rename, std_attributes, tick, tile_outline, title_button, tree_line, tree_row, unpin_menu, veiled_area,
-    warning, warning_box, warning_flag, warning_mark,
+    key_toggle, keycaps, keypad, link, link_mark, listed_field, live_area, live_field, live_link, locked_badge, mark_count, modal_list,
+    option_button, picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list,
+    sort_list, source_mark, source_rail, start_rename, std_attributes, tick, tile_outline, title_button, tree_line, tree_row, unpin_menu,
+    veiled_area, warning, warning_box, warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -85,6 +85,7 @@ pub struct KitGallery {
     choice: usize,
     checks: [bool; 2],
     picked: Option<String>,
+    listed: String,
     framed: String,
     live: String,
     badges: String,
@@ -149,6 +150,7 @@ impl Default for KitGallery {
             choice: 0,
             checks: [true, false],
             picked: None,
+            listed: "1:10".to_owned(),
             framed: "120".to_owned(),
             live: t!("gallery.sample.name"),
             badges: "A_{width}_B".to_owned(),
@@ -378,6 +380,24 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
             });
         });
     });
+    entry(ui, "slider", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 1, "slider(value, range, width)", |ui| {
+                let mut value = 1.0;
+                crate::kit::widgets::slider(ui, &mut value, 0.0..=3.0, 140.0)
+            });
+        });
+    });
+    entry(ui, "axes_slider", |ui| {
+        row(ui, |ui| {
+            for (value, call) in [(glam::DVec3::ONE, "linked"), (glam::DVec3::new(0.0, 1.0, 2.0), "apart")] {
+                specimen(ui, 1, call, |ui| {
+                    let (mut value, mut apart) = (value, false);
+                    crate::kit::widgets::axes_slider(ui, &mut value, &mut apart, 3.0, 180.0, "gallery_axes")
+                });
+            }
+        });
+    });
     entry(ui, "warning_flag", |ui| {
         row(ui, |ui| {
             let label = t!("gallery.sample.label");
@@ -534,6 +554,17 @@ fn choices(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 2, "choice_field", |ui| {
                 if let Some(p) = choice_field(ui, window_id().with("field"), g.picked.as_deref(), &values, width(2)) {
                     g.picked = Some(p);
+                }
+            });
+        });
+    });
+    entry(ui, "listed_field", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 2, "listed_field(ui, id, shown, values, Field::text(width))", |ui| {
+                let usual = ["1:5", "1:10", "1:20"].map(str::to_owned);
+                let look = Field { reset: Reset::None, ..Field::text(width(2)) };
+                if let Some(t) = listed_field(ui, window_id().with("listed"), &g.listed, &usual, look) {
+                    g.listed = t;
                 }
             });
         });

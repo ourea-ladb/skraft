@@ -112,7 +112,7 @@ pub(crate) fn occurrences_bounds(
         let mesh = cx.scene.definition_mesh(def).filter(|m| !square(&t.matrix3) && m.parts.iter().any(|p| !p.mesh.positions.is_empty()));
         if let Some(m) = mesh {
             b.add_mesh(m, t);
-        } else if let Some((lo, hi)) = shape.and_then(|s| cx.scene.bounds_of(s).or_else(|| s.vertex_bounds())) {
+        } else if let Some((lo, hi)) = shape.and_then(|s| cx.scene.box_of(s)) {
             box_corners(lo, hi).into_iter().for_each(|c| b.add(t.transform_point3(c)));
         }
     };
@@ -145,7 +145,7 @@ pub(crate) fn bodies_bounds(cx: &Cx<'_>, part: &Part, bodies: &[&BodyOccurrence]
         let mesh = key.and_then(|k| cx.scene.definition_mesh(k)).filter(|_| !square(&t.matrix3));
         if let Some(m) = mesh {
             b.add_mesh(m, t);
-        } else if let Some((lo, hi)) = cx.scene.bounds_of(part.solid_of(body)).or_else(|| part.solid_of(body).vertex_bounds()) {
+        } else if let Some((lo, hi)) = cx.scene.box_of(part.solid_of(body)) {
             box_corners(lo, hi).into_iter().for_each(|c| b.add(t.transform_point3(c)));
         }
     }

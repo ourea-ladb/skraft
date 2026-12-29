@@ -37,6 +37,9 @@ pub(super) enum Tool<'a> {
     Clear { tip: &'a str },
     /// A chevron: the field opens a menu.
     Chevron,
+    /// A chevron clicked to list the usual values of a field typed in (the caller's menu, on its
+    /// response).
+    List,
     /// « + »: a menu of what goes in the text (the caller's, on its response).
     Insert { tip: &'a str },
     /// « ↗ » opening `url` in the browser, shown while it is not empty.
@@ -51,6 +54,7 @@ pub(super) enum ToolKind {
     Pill,
     Clear,
     Chevron,
+    List,
     Insert,
     Link,
 }
@@ -63,6 +67,7 @@ impl Tool<'_> {
             Tool::Pill(_) => ToolKind::Pill,
             Tool::Clear { .. } => ToolKind::Clear,
             Tool::Chevron => ToolKind::Chevron,
+            Tool::List => ToolKind::List,
             Tool::Insert { .. } => ToolKind::Insert,
             Tool::Link { .. } => ToolKind::Link,
         }
@@ -84,7 +89,7 @@ pub(super) struct TextInput<'a> {
     height: f32,
     left: Vec<Tool<'a>>,
     right: Vec<Tool<'a>>,
-    /// Its name among the named handles, and its tools' (`<handle>:clear`, `<handle>:unit`).
+    /// Its name among the named handles, and its tools' (`<handle>:clear`, `<handle>:unit`, `<handle>:list`).
     handle: Option<String>,
 }
 
@@ -200,7 +205,7 @@ impl<'a> TextInput<'a> {
                     );
                     (at, TOOL_MARGIN + at.width())
                 }
-                Tool::Clear { .. } | Tool::Chevron | Tool::Insert { .. } | Tool::Link { .. } => {
+                Tool::Clear { .. } | Tool::Chevron | Tool::List | Tool::Insert { .. } | Tool::Link { .. } => {
                     let at =
                         egui::Rect::from_min_size(egui::pos2(left + TOOL_MARGIN, rect.top() + TOOL_MARGIN), egui::Vec2::splat(TOOL_SIDE));
                     (at, TOOL_MARGIN + TOOL_SIDE)
@@ -279,6 +284,14 @@ impl<'a> TextInput<'a> {
                 Tool::Chevron => {
                     let ink = ui.visuals().text_color();
                     crate::kit::icons::chevron(ui, at.center(), 14.0, ink, 0.0);
+                }
+                Tool::List => {
+                    let r = ui.interact(at, key, egui::Sense::CLICK).on_hover_cursor(egui::CursorIcon::PointingHand);
+                    crate::kit::icons::chevron(ui, at.center(), 14.0, v.text_color(), 0.0);
+                    if let Some(name) = &self.handle {
+                        handles::publish(|| format!("{name}:list"), at);
+                    }
+                    tools.push((ToolKind::List, r));
                 }
                 Tool::Insert { tip } => {
                     let r = ui.interact(at, key, egui::Sense::CLICK).on_hover_cursor(egui::CursorIcon::PointingHand);

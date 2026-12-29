@@ -2,15 +2,25 @@
 
 use super::*;
 
+/// How many looks of a view are kept: two projections, and a gesture's last frames.
+const LOOKS_KEPT: usize = 8;
+
 /// What each view shows (its parts, its box, what its lines are computed from), kept while
 /// the document and its meshes stay as they are: a sheet drawn again computes none of it.
 #[derive(Clone, Debug, Default)]
-pub(super) struct ViewsCache {
+pub struct ViewsCache {
     pub(super) key: (u64, u64),
     /// By view and the direction it looks along: a composition's projected view looks its
     /// presentation's way (docs/ui/drawing.md#compositions).
-    pub(super) views: HashMap<(Id, [u64; 19]), Arc<ViewData>>,
+    pub(super) views: HashMap<(Id, LookKey), Arc<ViewData>>,
+    /// What the parts list says of them.
+    pub(super) parts: PartsCache,
+    /// The dimensions as drawn, each for what it is and how its view looks.
+    dims: HashMap<Id, (DimKey, Arc<skraft_model::drawing::dims::DimShape>)>,
 }
+
+/// What a dimension is drawn from: itself, its view's look, scale and place.
+type DimKey = (Dimension, LookKey, [u64; 3]);
 
 /// What a view shows.
 pub(super) struct ViewData {
@@ -165,11 +175,17 @@ impl ViewsCache {
         if key != self.key {
             self.key = key;
             self.views.clear();
+            self.dims.clear();
+        }
+        // Turned by a gesture, a look a frame: the last few kept.
+        let look = (id, e_key(r));
+        if !self.views.contains_key(&look) && self.views.keys().filter(|k| k.0 == id).count() >= LOOKS_KEPT {
+            self.views.retain(|k, _| k.0 != id);
         }
         self.views
-            .entry((id, e_key(r)))
+            .entry(look)
             .or_insert_with(|| {
-                let placed = e.document().subject_parts(r.subject);
+                let placed = e.document().subject_parts(r);
                 let mut by_part: HashMap<Id, Vec<Placed>> = HashMap::new();
                 for p in &placed {
                     by_part.entry(p.part).or_default().push((p.transform, p.shown()));
@@ -188,6 +204,26 @@ impl ViewsCache {
                 })
             })
             .clone()
+    }
+
+    /// Dimension `id`, `dim`, on its view `r`, as drawn: finding what it measures walks every part
+    /// its view shows, too long for each frame.
+    pub(super) fn dim(
+        &mut self,
+        e: &Editor,
+        id: Id,
+        dim: &Dimension,
+        r: &Resolved<'_>,
+    ) -> Option<Arc<skraft_model::drawing::dims::DimShape>> {
+        let centre = self.get(e, dim.view, r).centre()?;
+        let place = [r.scale, r.at.x, r.at.y].map(f64::to_bits);
+        let look = e_key(r);
+        if let Some((_, shape)) = self.dims.get(&id).filter(|((d, l, p), _)| *l == look && *p == place && d == dim) {
+            return Some(shape.clone());
+        }
+        let shape = Arc::new(skraft_model::drawing::dims::shape(e.document(), r, centre, dim));
+        self.dims.insert(id, ((dim.clone(), look, place), shape.clone()));
+        Some(shape)
     }
 }
 
@@ -238,7 +274,7 @@ pub fn images_of(e: &Editor, parts: &[(Id, Vec<Placed>)]) -> Arc<[String]> {
 /// depth (along its forward); its parts' exact boxes' corners, projected. None while nothing is
 /// known of them.
 pub fn subject_box3(e: &Editor, r: &Resolved<'_>) -> Option<(DVec3, DVec3)> {
-    box_of(e, r, &e.document().subject_parts(r.subject))
+    box_of(e, r, &e.document().subject_parts(r))
 }
 
 /// The box of `placed` seen in `r`'s frame.

@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, crates/tools/src/editor/flat_parts.rs, apps/skraft/src/workspaces/common/dialogs/component.rs]
+code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, crates/tools/src/editor/flat_parts.rs, apps/skraft/src/workspaces/common/dialogs/component.rs, apps/skraft/src/workspaces/common/parts_table.rs, apps/skraft/src/workspaces/parts/dialogs/lay_out.rs, apps/skraft/src/workspaces/drawing/sheet/lay_out.rs]
 ---
 
 # Parts list
@@ -403,6 +403,28 @@ selects nothing in the view; it checks parts of its own ([Checked parts](#checke
   every part**, as OpenCutList's « Générer »; a part leaving its group (its material changed,
   gone) is dropped from the parts checked.
 - No shortcut: checking is the mouse's.
+
+## Laying out
+
+« Mettre en plan… », the drawing's icon in the list's title bar (`parts_list:lay_out`), makes a sheet
+of the list's parts and opens it in the « Mise en plan » workspace
+([decision 0099](../decisions/0099-drawing-the-parts-of-a-view-on-its-sheet.md), OpenCutList's « Layout »).
+A group's own button, after « Calepinage… » (`parts_list_lay_out:<k>`), does it for the group.
+
+- **An action box** (`parts/dialogs/lay_out.rs`) asks for the parts, the marks (on each occurrence,
+  one per part, none) and the parts list (one table, one per material, none). The parts offered are
+  the whole model, those the list shows when a selection, a search or a hidden group leaves some out, and those
+  checked; the last of these that applies comes chosen.
+- **From a group**, the view shows the group as a rule (`Subject::Group`), which follows the model; its
+  parts checked, when there are some, as a fixed list, the box saying so with the same notice as
+  the cutting diagram's.
+- **The sheet** (`sheet::lay_out`, `Operation::AddDrawnSheet`, one step to undo) goes to the
+  presentation shown, or to a new one: an isometric view in visible lines, at the largest standard
+  scale that fits, its marks around it, its parts list in the top right corner, or above the view
+  when it is wider than 45 % of the paper.
+
+The box is the parts list's and the sheet the drawing's: `workspaces/common/lay_out.rs` holds what one asks
+of the other.
 
 ## Filtering
 

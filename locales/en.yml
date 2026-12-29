@@ -130,6 +130,8 @@ menu:
     add_view: "New View"
     project_view: "Projected View"
     frame_view: "Frame View"
+    add_marks: "Part Marks"
+    add_parts_table: "Parts List"
     tool_text: "Text"
     tool_rect: "Rectangle"
     tool_circle: "Circle"
@@ -231,6 +233,7 @@ ribbon:
     arrange: "Arrange"
     style: "Style"
     dimension: "Dimension"
+    parts: "Parts"
     measure: "Measure"
     section: "Section"
     view: "View"
@@ -324,7 +327,9 @@ command_about:
     print: "Print the current presentation."
     add_view: "Place a view of the whole model or of selected parts on the sheet."
     project_view: "Place a view projected from the selected view and aligned with it."
-    frame_view: "Show the model beyond the frame of the view, to adjust the framing or turn the view."
+    frame_view: "Turn the view, zoom it or slide what it shows, in place on the sheet."
+    add_marks: "Mark the parts of a view with their numbers from the parts list."
+    add_parts_table: "Place on the sheet the list of the parts a view shows, with their numbers."
     tool_text: "Add text to the sheet."
     tool_rect: "Draw a rectangle on the sheet."
     tool_circle: "Draw a circle on the sheet."
@@ -788,7 +793,6 @@ command_off:
   view: "Needs a selected view."
   parallel_view: "Needs a selected parallel view."
   composition: "Needs a selected composition."
-  framing: "Waits until the view is framed."
 
 palette:
   hint: "Command"
@@ -1085,13 +1089,14 @@ drawing:
   sheet_name: "Sheet %{n}"
   # The status bar on a sheet, per tool and step.
   hint:
-    select: "Click to select · Drag: rectangle (→ inside, ← touching), or move the selection · Shift: add/remove · Middle or right button: pan the view · Double-click: adjust the framing"
+    select: "Click to select · Drag: rectangle (→ inside, ← touching), or move the selection · Shift: add/remove · Middle or right button: pan the view · Double-click: adjust a view, fit the sheet"
     select_open: "In the composition: click to select · Drag: rectangle or move · Click outside its box or press Esc: exit"
     moving: "Release to place the selection · Esc: cancel"
     grip: "Release to finish · Shift: keep the proportions · Esc: cancel"
     project: "Click on one side of the base view to place the projected view · Space: done"
     place_view: "Click on the sheet to place the view · Esc: cancel"
-    frame_view: "Drag: turn · Shift + drag: move the viewpoint · Wheel: zoom · Other gestures: as in the 3D view · Enter: confirm"
+    place_parts_table: "Click to place the view's parts list: its top left corner · Esc: cancel"
+    frame_view: "Drag: turn · Shift + drag: move the viewpoint · Wheel: zoom · Other gestures: as in the 3D view · Click elsewhere: finish"
     text: "Click to place a text, then type it in the entity info · Space: done"
     rect: "Click the first corner of the rectangle (or drag) · Space: done"
     rect_second: "Click the opposite corner, or type the size · Esc: cancel"
@@ -1133,6 +1138,9 @@ drawing:
     orphan_tip: "What it measured is no longer in the model. Delete it and add a new dimension"
     unseen: "out of view"
     unseen_tip: "It is not drawn, because one of the points it measures is behind the viewpoint of the perspective view"
+    apart: "exploded"
+    apart_tip: "It is not drawn, because the exploded view moves the parts it measures apart. It comes back when the view is no longer exploded"
+    apart_refused: "The exploded view moves these two parts apart. Measure them in a view that is not exploded"
     text_default: "Drawing (%{size})"
     place_auto: "Automatic"
     place_before: "Before"
@@ -1141,6 +1149,25 @@ drawing:
     arrows_auto: "Automatic"
     arrows_inside: "Inside"
     arrows_outside: "Outside"
+  # The marks of the parts of a view (docs/ui/drawing.md#part-marks).
+  marks:
+    there: "This view already has its marks, hidden or locked"
+    number: "Number"
+    number_and_name: "Number and name"
+    one_per_part: "One per part"
+    coloured: "Color"
+    coloured_tip: "Fill the bubbles with the color of the parts' material"
+    lay_out: "Reposition"
+    lay_out_tip: "Put the marks moved by hand back in their automatic positions"
+    numbers: "Numbers"
+    alike: "Duplicates"
+    number_through: "Number the parts continuously through the whole list: one number per part"
+  # The parts list of a view (docs/ui/drawing.md#parts-lists).
+  parts_table:
+    text_default: "Auto (%{size})"
+    all_materials: "All"
+    by_material: "By material"
+    columns: "Columns"
   template:
     default: "A4 with title block"
     sheet: "Sheet: {sheet}"
@@ -1163,12 +1190,9 @@ drawing:
   frame_auto: "Automatic"
   frame_free: "Free"
   framer:
-    ok: "Confirm"
     empty: "There is nothing in this view"
     show_all: "Show All"
     fit_frame: "Fit Frame"
-    parallel: "Parallel"
-    perspective: "Perspective"
     has_projections: "This view must stay parallel, because other views are projected from it"
   picker:
     title_new: "What should the new view show?"
@@ -1207,6 +1231,7 @@ drawing:
     size: "Dimensions"
     width: "Width"
     height: "Height"
+    text_height: "Text height"
     length: "Length"
     distance: "Distance"
     radius: "Radius"
@@ -1236,6 +1261,7 @@ parts_list:
     width: "Width"
     thickness: "Thickness"
     quantity: "Qty"
+    material: "Material"
     with_unit: "%{name} (%{unit})"
   empty: "There are no parts in the model"
   # The 3D selection filters the list, as OpenCutList's (decision 0069).
@@ -1325,6 +1351,7 @@ parts_list:
   mirrored_tip: "This part is a mirror image of its definition"
   print_tip: "Print the parts list"
   pdf_tip: "Export the parts list as a PDF"
+  lay_out_tip: "Lay out the parts of the list on a sheet, with their marks and their parts list"
   options_tip: "Parts list options"
   group:
     title: "%{material} / %{dim}"
@@ -1366,6 +1393,9 @@ panel:
     type_guide: "Guide"
     type_view: "View"
     type_projected_view: "Projected view"
+    type_marks: "$t(menu.drawing.add_marks)"
+    type_parts_table: "$t(menu.drawing.add_parts_table)"
+    of_view: "Of view"
     type_sheet: "Sheet"
     subject: "Contents"
     view_frame: "Frame"
@@ -1382,6 +1412,7 @@ panel:
     arrows: "Arrows"
     dim_text: "Dimension text"
     view_transparent: "Transparent background"
+    view_explode: "Explode"
     view_tangent_edges: "$t(prefs.model.tangent_edges)"
     value: "Value"
     type_text: "Text"
@@ -3044,6 +3075,36 @@ error:
     unreadable: "unreadable preferences: %{error}"
     no_config_dir: "no configuration folder"
     no_browser_storage: "browser storage unavailable"
+
+# The kit's widgets (docs/ui/interface.md#widgets).
+kit:
+  axes:
+    link_tip: "Link the three axes"
+    unlink_tip: "Set each axis separately"
+
+# Laying out the parts of the list on a sheet (docs/ui/parts-list.md#laying-out).
+lay_out:
+  open_tip: "Lay out the parts of this group on a sheet"
+  open_checked_tip: "Lay out the checked part in this group on a sheet"
+  open_checked_tip_plural: "Lay out the %{count} checked parts in this group on a sheet"
+  scope: "The sheet is limited to %{parts}."
+  title: "Lay Out"
+  ok: "Lay Out"
+  parts: "Parts"
+  all: "The whole model"
+  shown: "The parts shown (%{count})"
+  checked: "The checked parts (%{count})"
+  marks: "Part marks"
+  marks_occurrences: "On each copy"
+  marks_occurrences_tip: "A mark on every copy of a part"
+  marks_parts: "One per part"
+  marks_parts_tip: "A single mark per part, on its frontmost copy"
+  marks_none: "None"
+  table: "Parts list"
+  table_one: "One table"
+  table_by_material: "One table per material"
+  table_none: "None"
+  nothing: "There are no parts to show"
 
 parts_options:
   title: "Options"

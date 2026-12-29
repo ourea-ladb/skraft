@@ -299,7 +299,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   key, the keypad open), at least or exactly a size (its label cut with « … »: a view's subject
   in its row of fields). **`.small()`**, the mini button beside a title or under a list
   (« Purger », « Préréglages », « Aide », « + Ajouter une chute »): a smaller text (11 pt) and icon, its
-  height and side margins its own, the same in a card and in a modal box. Its label painted by
+  height and side margins its own, the same in a card and in a modal box; `bare`, its icon alone
+  where the label has no room (a parts list group's). Its label painted by
   the kit, 0.5 pt above egui's place (`TEXT_RISE`, a field's text's too: egui's sets the letters low, under the
   button's middle and its icon's), in its state's ink (on a band, the band's buttons').
   **`TintedButton`**, the same in colours of its own, of a stable size, laid out by hand (a
@@ -310,6 +311,9 @@ In `apps/skraft/src/kit/widgets.rs`:
   (OpenCutList's info alert: « Ce calepinage se limite aux 2 pièces cochées. »), across the
   body, its text centred and wrapped, on the selection's ground in its colour as the rows checked,
   a part in semibold (`notice_parts` cuts a catalog's text at a mark for it).
+- **`slider`**: a value slid between two bounds by tenths, its figures beside it, as wide in
+  all as a field. **`axes_slider`**, one for X, Y and Z linked, or one each: the link at its
+  end parts them (a view's « Éclaté »).
 - **`warning_flag`**: a warning and the action that clears it, one rounded zone
   (OpenCutList's « Épaisseur non standard | + »): the warning's icon and text in the warning's
   colour on a faint ground of it, a mini button high, then, after a thin line, the action's
@@ -442,8 +446,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   Preferences to its gestures, « Empreindre »'s tenon to its clearances; **`overlay::arrow`**,
   an arrow, its open head drawn with its line's stroke: a texture's grain in the material box.
 - **`option_button`** and **`segmented`**, the option bar's toggles and choices; a few values
-  side by side elsewhere too (the theme in the preferences, the view framer's directions and
-  lens). A segment can be disabled (`Segment::enabled`): dimmed, its tip saying why.
+  side by side elsewhere too (the theme in the preferences, the directions of a view being
+  adjusted). A segment can be disabled (`Segment::enabled`): dimmed, its tip saying why.
 - **A block of a list of groups** (`block.rs`): **`band_block`**, square cornered, framed on the cards' ground, a
   band of a colour, if any, down its left edge (a group's category), its title row on a fainter ground
   closed by a line in the outline's colour, then its body, as wide as the frame (a table in it keeps its cell margin on its edges, `edge_margin`, so that its rows' hover and selection fills reach the frame: `egui_extras` paints none outside the table); its `BlockLook`: `Plain`, `Dimmed` (a group hidden: half opaque, its title
@@ -464,6 +468,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   and in a menu (the tabs' ⋯).
   **Why:** in a card or a box a list is read as a value, like the fields beside it; egui's
   combo box drew a button, a second look for the same thing.
+- **`listed_field`** (`field.rs`), a `framed_field` whose chevron lists its usual values, any
+  other typed (a view's scale); published `<handle>:list`, its values `<handle>:<k>`.
 - **`LabelButton`**, a large button, an icon before its label (the start page's): the main one
   filled and outlined with the selection's colours, the others framed as a field; measured,
   then drawn where its caller lays it out.
@@ -591,7 +597,7 @@ egui layer itself (`kit/guard.rs` checks it):
 | Role | egui layer | What |
 |---|---|---|
 | `MARKS` | `Background` | where a dragged card or pin would land |
-| `FURNITURE` | `Middle` | the cards, docked or floating, the windows (the Preferences, the journal…), the steps bar and the validation, the view framer's bar |
+| `FURNITURE` | `Middle` | the cards, docked or floating, the windows (the Preferences, the journal…), the steps bar and the validation, the bar of a view being adjusted |
 | `TRANSIENT` | `Foreground` | the modal boxes, the command palette, the menus and popups, the keypad, the loupe, the toasts |
 | `TIPS` | `Tooltip` | the tips, a dragged row's ghost, the zoom label, a dropped file's mark |
 

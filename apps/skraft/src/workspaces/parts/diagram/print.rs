@@ -222,7 +222,7 @@ fn unplaced_table(summary: &Summary, ctx: &Ctx) -> Table {
 fn parts_table(bins: &dyn Bins, ctx: &Ctx, set: &[usize], copy: &[Vec<usize>]) -> Table {
     let (mut group, _) = bin_group(bins, ctx, set, copy);
     group.rows.sort_by_key(|r| r.number);
-    crate::workspaces::parts::table::print::rows_table(&group, ctx.units)
+    crate::workspaces::common::parts_table::rows_table(&group, ctx.units)
 }
 
 /// The bin `k`, at `scale`, centred across `room` from its top: drawn as on the screen, its size
@@ -350,6 +350,12 @@ mod tests {
         let shapes = [Some(Arc::new(corner_off())), None, None, None];
         assert_eq!(printed(&g, &mut diagram, &shapes, "sheets-shapes.pdf", a4.points(true), true), layouts);
         printed(&g, &mut diagram, &shapes, "sheets-portrait-mono.pdf", a4.points(false), false);
+        // Numbered with digits through a long list.
+        let mut far = g.clone();
+        for r in &mut far.rows {
+            (r.number, r.numbered) = (r.number + 116, skraft_model::cutlist::NumberStyle::Digits);
+        }
+        assert_eq!(printed(&far, &mut diagram, &[], "sheets-digits.pdf", a4.points(true), true), layouts);
     }
 
     #[test]

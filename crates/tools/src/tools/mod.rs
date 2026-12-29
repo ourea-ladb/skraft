@@ -1795,6 +1795,7 @@ cursors! {
     DimChamfer,
     PlaceView,
     ProjectView,
+    PartsTable,
     Text,
     /// Instruments: the shape tools' and the sheet's pencils, each with its tool's icon, Paint's
     /// brush (occurrences, faces), its pipette (docs/render/look.md).

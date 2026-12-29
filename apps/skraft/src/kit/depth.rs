@@ -9,7 +9,7 @@ use egui::{Context, Id, LayerId, Order};
 pub(crate) const MARKS: Order = Order::Background;
 
 /// The screen's furniture: the cards, docked or floating, the windows, the steps bar, the
-/// validation, the drawing sheet's view framer bar.
+/// validation, the bar of the view active on a drawing sheet.
 pub(crate) const FURNITURE: Order = Order::Middle;
 
 /// What comes and goes over the furniture: the modal boxes, the menus and popups, the keypad,

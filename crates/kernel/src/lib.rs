@@ -330,6 +330,17 @@ impl Solid {
         Some(it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p))))
     }
 
+    /// Its exact box if the kernel has measured it, here or in a worker ([`Solid::keep_bounds`]);
+    /// else its vertices'. Never computes.
+    pub fn known_bounds(&self) -> Option<(DVec3, DVec3)> {
+        self.measured.bounds.get().copied().or_else(|| self.vertex_bounds())
+    }
+
+    /// Keeps the exact box a worker measured on this solid.
+    pub fn keep_bounds(&self, exact: (DVec3, DVec3)) {
+        self.measured.bounds.get_or_init(|| exact);
+    }
+
     /// Is it exactly its axis-aligned box ([`Solid::vertex_bounds`]): one piece, six planar
     /// faces square to its axes on the box's sides, its eight vertices the box's corners? Read
     /// from the record (a box drawn around it adds nothing: docs/tools/copy-array.md).

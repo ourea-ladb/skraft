@@ -250,8 +250,8 @@ pub fn part_colors(ui: &egui::Ui, number: usize) -> (egui::Color32, egui::Color3
 pub fn title(group: &Group, units: &Units, checked: usize) -> String {
     let GroupKind::Material { name, dim, .. } = &group.kind else { return String::new() };
     // As the parts list writes a group's title (its catalog's « %{material} / %{dim} »).
-    let dim = super::table::dim_text(*dim, units);
-    let group = super::table::title_text(name, dim.as_deref()).0;
+    let dim = crate::workspaces::common::parts_table::dim_text(*dim, units);
+    let group = crate::workspaces::common::parts_table::title_text(name, dim.as_deref()).0;
     if checked > 0 {
         skraft_i18n::tp!("parts_list.diagram.title_checked", checked, group = group)
     } else {

@@ -92,10 +92,17 @@ const INFO_LABELS: &[&str] = &[
     "panel.entity_info.view_frame",
     "panel.entity_info.view_transparent",
     "panel.entity_info.view_tangent_edges",
+    "panel.entity_info.view_explode",
+    "drawing.marks.numbers",
+    "drawing.marks.one_per_part",
+    "drawing.marks.coloured",
     "panel.entity_info.dim_text",
     "panel.materials.kind_label",
     "panel.materials.color",
     "panel.materials.look",
+    "panel.entity_info.of_view",
+    "drawing.parts_table.by_material",
+    "drawing.parts_table.columns",
 ];
 
 /// An entity info's grid: label and value columns, the labels' as wide whatever the entity

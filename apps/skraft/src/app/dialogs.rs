@@ -10,7 +10,8 @@ impl SkraftApp {
         let Some(d) = self.docs.active_mut() else { return };
         let Some(mut picker) = d.sheet.picker.take() else { return };
         let doc = d.id;
-        match picker.show(ctx, &d.editor, &mut self.viewport.thumbnails, doc) {
+        let groups = d.sheet.whole_parts(&d.editor);
+        match picker.show(ctx, &d.editor, &groups, &mut self.viewport.thumbnails, doc) {
             crate::workspaces::drawing::dialogs::view_picker::Answer::Open => d.sheet.picker = Some(picker),
             crate::workspaces::drawing::dialogs::view_picker::Answer::Cancel => {}
             crate::workspaces::drawing::dialogs::view_picker::Answer::Done(subject) => {
@@ -275,6 +276,46 @@ impl SkraftApp {
         }
     }
 
+    /// Opens « Mettre en plan… » on the parts list shown, or on its group `of`.
+    pub(super) fn open_lay_out(&mut self, of: Option<skraft_model::PartsGroup>) {
+        use crate::workspaces::parts::dialogs::lay_out::Dialog;
+        let Some(d) = self.docs.active_mut() else { return };
+        self.lay_out = Some(match of {
+            Some(of) => {
+                let (subject, checked) = d.parts_list.group_scope(&d.editor, of);
+                let name = crate::workspaces::common::parts_table::group_name(d.editor.document(), &of);
+                Dialog::of_group(d.id, name, subject, checked)
+            }
+            None => {
+                let (scopes, scope) = d.parts_list.scopes(&d.editor);
+                Dialog::new(d.id, scopes, scope)
+            }
+        });
+    }
+
+    /// « Mettre en plan… »: its sheet made, shown in the drawing workspace.
+    pub(super) fn lay_out_dialog(&mut self, ctx: &egui::Context) {
+        use crate::workspaces::parts::dialogs::lay_out::Answer;
+        let Some(dialog) = &mut self.lay_out else { return };
+        let doc = dialog.doc;
+        let answer = if self.docs.by_id_mut(doc).is_some() { dialog.show(ctx) } else { Answer::Cancel };
+        let ask = match answer {
+            Answer::Open => return,
+            Answer::Cancel => {
+                self.lay_out = None;
+                return;
+            }
+            Answer::Run(ask) => ask,
+        };
+        self.lay_out = None;
+        let Some(d) = self.docs.by_id_mut(doc) else { return };
+        d.sheet.parts_defaults = d.parts_list.defaults.clone();
+        let made = crate::workspaces::drawing::sheet::lay_out(ctx, &mut d.editor, &mut d.sheet, ask);
+        if let Err(e) = made.and_then(|_| self.set_workspace("drawing")) {
+            self.toasts.push(Note::error(t!("notice.op_failed", op = t!("lay_out.title")), e));
+        }
+    }
+
     /// Opens the cutting diagram's box of a group (decision 0067): on its settings, else the user's
     /// defaults.
     pub(super) fn open_cutting(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {
@@ -286,7 +327,7 @@ impl SkraftApp {
         let units = doc.settings().units.clone();
         let settings = doc.cutting(material, dim).cloned().unwrap_or_else(|| self.prefs.presets.mine::<CuttingSettings>(&units));
         let name = doc.material(material).map(|m| m.name.clone()).unwrap_or_default();
-        let subject = match crate::workspaces::parts::table::dim_text(dim, &units) {
+        let subject = match crate::workspaces::common::parts_table::dim_text(dim, &units) {
             Some(dim) => format!("{name} / {dim}"),
             None => name,
         };

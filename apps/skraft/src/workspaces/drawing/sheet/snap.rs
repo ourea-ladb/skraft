@@ -257,7 +257,10 @@ pub(super) fn start_moving(e: &Editor, st: &mut SheetState, sheet: Id, to: Conta
         }
     }
     // What moves with it is no target: a view's projections and dimensions.
-    let skip = e.document().families(to, &st.selected).unwrap_or_else(|_| st.selected.clone());
+    let hung: Vec<Id> = st.selected.iter().copied().filter(|id| d.element(*id).is_some_and(|el| el.kind.carried_by().is_some())).collect();
+    let mut skip = e.document().families(to, &hung).unwrap_or(hung);
+    let list = d.elements_in(to).unwrap_or(&[]);
+    skip.extend(list.iter().map(|el| el.id).filter(|id| st.selected.contains(id) || carried(d, *id, &st.selected)));
     let open = st.open.clone();
     let (on, align) = sheet_points(e, d, &mut st.views, sheet, &open, &skip, false);
     let turned = place.matrix2.x_axis.y.abs() > 1e-12 || place.matrix2.x_axis.x < 0.0;
@@ -386,7 +389,7 @@ pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Op
             let d = e.document().drawing();
             let projection = st.projection(d);
             let (r, c) = view_map(e, d, &mut st.views, dim.view, projection)?;
-            let find = |x: &skraft_model::Anchor| e.document().find(r.subject, x);
+            let find = |x: &skraft_model::Anchor| e.document().find(&r, x);
             let sight = skraft_model::drawing::dims::Sight::of(&r, c);
             let ends = skraft_model::drawing::dims::linear_ends(&sight, find(a), find(b), a.at, b.at);
             // At its points' middle: the same everywhere but in perspective.
@@ -408,8 +411,7 @@ pub(super) fn dim_lines(e: &Editor, st: &mut SheetState, sheet: Id, skip: Option
         if shown.hidden || Some(el.id) == skip {
             continue;
         }
-        let Some((r, c)) = view_map(e, d, &mut st.views, other.view, shown.projection) else { continue };
-        let s = skraft_model::drawing::dims::shape(e.document(), &r, c, other);
+        let Some(s) = d.resolve_as(other.view, shown.projection).and_then(|r| st.views.dim(e, el.id, other, &r)) else { continue };
         let t = shown.transform;
         out.push((t.transform_point2(s.grip), t.transform_vector2(DVec2::from_angle(s.text_angle))));
     }
