@@ -14,12 +14,12 @@ const BESIDE: f64 = 0.45;
 
 /// Makes the sheet `ask` tells in the presentation shown (made if there is none), and shows it.
 pub fn lay_out(ctx: &egui::Context, e: &mut Editor, st: &mut SheetState, ask: LayOut) -> Result<(), String> {
-    let LayOut { subject, explode, marks, table } = ask;
+    let LayOut { subject, marks, table } = ask;
     let shown = st.presentation(e.document().drawing());
     let (presentation, paper) = (shown.map(|p| p.id), shown.map_or(Paper::DEFAULT, |p| p.next_paper()));
     let look = Look::Standard(Direction::Iso);
     let (frame, perspective) = look.frame();
-    let probe = Resolved { subject: &subject, frame, perspective, scale: 1.0, at: DVec2::ZERO, crop: None, explode };
+    let probe = Resolved { subject: &subject, frame, perspective, scale: 1.0, at: DVec2::ZERO, crop: None, explode: DVec3::ZERO };
     let size = subject_box(e, &probe).map(|(lo, hi)| hi - lo).ok_or_else(|| t!("lay_out.nothing"))?;
     // The view is the sheet's first element, what hangs on it names it so.
     let view = Id(0);
@@ -49,7 +49,7 @@ pub fn lay_out(ctx: &egui::Context, e: &mut Editor, st: &mut SheetState, ask: La
         crop: None,
         transparent: false,
         tangent_edges: Default::default(),
-        explode,
+        explode: DVec3::ZERO,
     };
     let mut elements = vec![ElementKind::View(base)];
     if marks != MarksAsked::None {

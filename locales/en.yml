@@ -3098,7 +3098,6 @@ lay_out:
   all: "The whole model"
   shown: "The parts shown (%{count})"
   checked: "The checked parts (%{count})"
-  explode: "Explode"
   marks: "Part marks"
   marks_occurrences: "On each copy"
   marks_occurrences_tip: "A mark on every copy of a part"

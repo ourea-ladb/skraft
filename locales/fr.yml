@@ -3375,7 +3375,6 @@ lay_out:
   all: "Tout le modèle"
   shown: "Les pièces affichées (%{count})"
   checked: "Les pièces cochées (%{count})"
-  explode: "Éclaté"
   marks: "Repères"
   marks_occurrences: "Sur chaque exemplaire"
   marks_occurrences_tip: "Un repère sur chaque exemplaire d'une pièce"
