@@ -522,7 +522,7 @@ the path of what holds it, a composition or a source as `Document::resolve_conta
   [Opening a part](../model/opening-a-part.md#the-combined-result)), its faces as a ghost's (`fs_face_ghost`) with no depth test
   (`faces_over`), after the ghosts' faces and before the lines, which they would wash out. In
   the colour of what it is, the `Look` its part open would give it
-  ([Opening a part](../model/opening-a-part.md)): a blank in its part's material, a machining
+  ([Opening a part](../model/opening-a-part.md)): a blank grey, a machining
   red, an intersection blue-green, a failed one its own colour.
 - **Its edges**, the B-rep edges of its mesh (`Snaps::edges`), in the hover's ink with the
   drawing tools' pen (`Pen::x_ray`): plain where seen, translucent dashes where hidden, lifted

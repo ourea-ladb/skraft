@@ -334,6 +334,9 @@ pub struct Theme {
     pub ghost_opacity: f32,
     /// How opaque the edges of what the eraser would take are (its faces: `ghost_opacity`).
     pub ghost_edge_opacity: f32,
+    /// An open part's blanks (ghosts at `ghost_opacity`): a neutral grey, never their material,
+    /// which could read as a machining or an intersection.
+    pub blank: Rgba,
     /// The tools of an open part's machinings (ghosts, a little more opaque than its blanks:
     /// `machining_opacity`), and those that failed to cut (opaque).
     pub machining: Rgba,
@@ -420,6 +423,7 @@ impl Theme {
             hatch_opacity: 0.5,
             ghost_opacity: 0.15,
             ghost_edge_opacity: 0.35,
+            blank: srgb(120, 124, 130),
             machining: srgb(215, 75, 60),
             machining_opacity: 0.3,
             machining_failed: srgb(150, 20, 110),
@@ -458,6 +462,7 @@ impl Theme {
         Theme {
             mode: Mode::Dark,
             ui: UiTokens::dark(),
+            blank: srgb(190, 194, 200),
             selected: MarkColors { face: [0.1, 0.3, 1.0, 0.0], edge: srgb(70, 140, 255) },
             picked: MarkColors { face: [0.1, 0.3, 1.0, 0.0], edge: srgb(70, 140, 255) },
             picked_related: MarkColors { face: [0.1, 0.3, 1.0, 0.0], edge: srgba(70, 140, 255, 102) },

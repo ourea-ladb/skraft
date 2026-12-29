@@ -51,7 +51,7 @@ qu'il contient ; une composition la propose aussi.
 
 Pièce fermée, déplier sa ligne dans le « Navigateur » liste ses corps. Survoler l'un d'eux le
 dessine dans la vue, à travers la pièce : rempli de la couleur de ce qu'il est, rouge pour un
-usinage, la matière de la pièce pour un brut ; ses arêtes en trait plein là où elles se voient,
+usinage, gris pour un brut ; ses arêtes en trait plein là où elles se voient,
 en tirets là où la matière les cache. Une composition montre ce qu'elle donne, un « Profil »
 seulement son contour.
 

@@ -37,7 +37,7 @@ bodies, a free shape) is the model's: [Booleans between parts](../model/bodies.m
     (`Mark::PickedRelated`);
   - **the tools** see-through, as the body each will become in its target
     ([Bodies](../model/bodies.md)): a machining's red ghost for « Soustraire », an
-    intersection's for « Intersecter », a positive body's plain ghost for « Unir »; what they
+    intersection's for « Intersecter », a blank's grey ghost for « Unir »; what they
     enter of a target shows through;
   - **a badge** on each part picked, its step's name (A the targets, B the tools), as the
     steps bar draws it, at the point clicked, over everything
