@@ -66,6 +66,12 @@ makes again, in French, the images of the scenarios it touches or whose look it 
 (`scripts/guide-shots.sh <scenario>…`), never all of them; the other languages' at the
 version's tag ([Translations](#translations)).
 
+A run changes more images than the change does: a row hovered, a few pixels of an edge.
+`scripts/guide-shots-diff.py` lists the images changed since the last commit, the most changed
+first, and puts the former and the new one side by side in `target/guide-shots-diff/`. Keep the
+images the change touches, and restore the others with `git restore`. It needs Python with
+Pillow.
+
 The app runs as a user sees it (`SKRAFT_GUIDE_SHOTS=1`, `system::control::guide_shots`): no
 dev build's badge, the control channel's mark off, no toasts, the option cards opaque as under the
 pointer. Its window opens at its first size, 1280 × 800 points: eframe's storage is beside the
@@ -357,5 +363,7 @@ browser reads long text better.
 - `cargo run --bin skraft-guide -- status <language>`, `labels <language>`: what a translation
   lacks, the interface's words in that language ([Translations](#translations)).
 - `scripts/guide-shots.sh [--language <language>] [scenario…]`: the images, again.
+- `scripts/guide-shots-diff.py [--base <rev>] [--min <percent>] [name…]`: the images changed,
+  measured and side by side ([Images](#images)).
 - `cargo run --bin skraft-guide-site -- <folder>`: the site; `scripts/build-web.sh` then
   `scripts/serve-web.sh` to read it at `http://localhost:8080/guide/`.
