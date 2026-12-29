@@ -9830,7 +9830,7 @@ fn standing_u(e: &mut Editor) -> Id {
 /// The faces the taper tool's preview would lean (its fixed face's pick first, left out).
 fn taper_picks(e: &Editor) -> Vec<DVec3> {
     match e.preview().blend.map(|b| b.op) {
-        Some(Operation::Taper { picks, .. }) => picks[1..].to_vec(),
+        Some(Operation::Taper { picks, .. } | Operation::SetTaper { picks, .. }) => picks[1..].to_vec(),
         o => panic!("{o:?}"),
     }
 }
@@ -11423,7 +11423,19 @@ fn letting_go_of_a_taper_node_s_faces_undoes_it() {
     assert_eq!(e.tool_kind(), ToolKind::Taper);
     e.input(ToolInput::Hover { px: top });
     assert!(e.tool_awaits_validation(), "its faces as they are");
-    // Esc leaves it as it is; opened again.
+    // A drag over the dots under way (seen from an angle: from above, they are edge-on): Esc
+    // stops it, the node still open.
+    let from_top = e.camera.clone();
+    let area = crate::camera::ViewArea::full(e.viewport_size());
+    e.camera.set_standard_view(StandardView::Iso, glam::DMat3::IDENTITY, Some((DVec3::splat(-200.0), DVec3::splat(200.0))), area);
+    let right = px(&e, DVec3::new(100.0, 30.0, 20.0));
+    e.input(ToolInput::DragStart { px: right, mods: Modifiers::default() });
+    assert_eq!(taper_picks(&e).len(), 3, "the right face let go");
+    key(&mut e, Key::Escape);
+    assert!(e.open_node().is_some());
+    assert_eq!(taper_picks(&e).len(), 3, "still let go");
+    e.camera = from_top;
+    // Esc again leaves it as it was; opened again.
     key(&mut e, Key::Escape);
     assert!(e.open_node().is_none() && e.tool_kind() == ToolKind::Select);
     e.edit_blend(node);

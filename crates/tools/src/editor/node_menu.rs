@@ -357,7 +357,7 @@ impl Editor {
     }
 
     /// The generator open left — `apply`: validated (a click off its source, Enter), what it
-    /// makes pending applied in one step; else (Esc at its tool's first step) given up —: Select
+    /// makes pending applied in one step; else (Esc, no gesture under way) given up —: Select
     /// on, its source hidden again, the parts it made shown.
     pub fn leave_generator(&mut self, apply: bool) {
         let Some(e) = self.generator_edit.clone() else { return };

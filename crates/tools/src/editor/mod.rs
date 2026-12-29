@@ -1725,7 +1725,7 @@ impl Editor {
 
     /// Feeds the active tool. Esc goes back one step of the tool; at its first step, it does
     /// nothing more, but with Select, where it clears the selection (or closes the open part),
-    /// and in a body open (its profile edited), which it leaves.
+    /// and in what is open to be edited (a profile, a generator, a node), which it leaves.
     /// Delete erases the selection.
     pub fn input(&mut self, input: ToolInput) {
         // A click in the view, or Esc, chooses something else than the model.

@@ -1051,9 +1051,10 @@ impl Tool for TaperTool {
         self.node.busy(self.fixed.is_some())
     }
 
-    /// In a node open, only its slope grip held is a gesture to step back from.
+    /// In a node open, only a gesture is stepped back from: its slope grip held, a drag over the
+    /// dots.
     fn steps_back(&self) -> bool {
-        if self.node.on() { self.held.is_some() } else { self.busy() }
+        if self.node.on() { self.held.is_some() || self.dot_drag.is_some() } else { self.busy() }
     }
 
     fn edits_node(&self) -> bool {
@@ -1132,7 +1133,7 @@ impl Tool for TaperTool {
         Some(Steps { count: 2, index, text, names: Vec::new() })
     }
 
-    /// A node's faces wait for it once changed (all let go: to undo it); new ones as soon as
+    /// A node open waits for it all along (its faces all let go: to undo it); new faces as soon as
     /// one is picked.
     fn awaits_validation(&self) -> bool {
         self.node.on() || (self.fixed.is_some() && !self.faces.is_empty())
@@ -1151,6 +1152,12 @@ impl Tool for TaperTool {
         // The grip held: the slope as it was.
         if let Some(h) = self.held.take() {
             (self.angle, self.inset) = h.before;
+            return;
+        }
+        // In a node open, the drag over the dots stopped, the faces it crossed kept as they are
+        // (as in a paneling open).
+        if self.node.on() {
+            self.dot_drag = None;
             return;
         }
         if self.faces.is_empty() {

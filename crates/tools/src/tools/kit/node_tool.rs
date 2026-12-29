@@ -166,8 +166,8 @@ pub(in crate::tools) trait NodeTool: Tool {
 }
 
 /// Enter on `tool`'s node open: what validates it applied, then closed ([`validated`]), the tool
-/// reset; nothing to apply, closed all the same; refused, said. None while no node is open: Enter is the
-/// tool's.
+/// reset; nothing to apply, closed all the same; refused, said. None while no node is open:
+/// Enter is the tool's.
 pub(in crate::tools) fn entered<T: NodeTool>(tool: &mut T, cx: &Cx<'_>) -> Option<Vec<Command>> {
     if !tool.edit().on() {
         return None;
