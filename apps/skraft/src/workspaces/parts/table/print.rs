@@ -4,14 +4,15 @@
 //! group kept whole on a page when it fits, or each on a page of its own. The first page headed
 //! by the list's title, the document, the date and the unit; every page numbered at its foot.
 
-use egui::{Align, Color32, Vec2};
+use egui::{Align, Vec2};
 use skraft_i18n::{t, tp};
 use skraft_model::Units;
-use skraft_model::cutlist::{Group, GroupKind};
+use skraft_model::cutlist::Group;
 use skraft_tools::Editor;
 
-use super::{Column, columns, summary_cells, summary_columns, summary_sums, title, title_text, total_value};
-use crate::kit::paper::{self, Edges, Heading, Mark, Table, TableCell, Title};
+use super::{summary_cells, summary_columns, summary_sums, total_value};
+use crate::kit::paper::{self, Edges, Heading, Table, TableCell, Title};
+use crate::workspaces::common::parts_table::{chip, rows_table, title, title_text};
 
 /// The groups `groups` (as the list shows them) on pages `page` large, as a PDF: `document`, the
 /// document's name, `date` today's, in the heading; `per_group`, each group on a page of its
@@ -53,14 +54,6 @@ pub fn pdf(
         let widths = tables[*i].layout(c, width);
         tables[*i].draw(c, at, &widths, rows.clone(), *on, Edges::Framed);
     })
-}
-
-/// A group's material's colour, its chip on paper: none for the bought items nor without
-/// material.
-fn chip(editor: &Editor, g: &Group) -> Option<Color32> {
-    let GroupKind::Material { material, .. } = &g.kind else { return None };
-    let [r, g, b] = editor.document().material(*material).ok()?.color;
-    Some(Color32::from_rgb(r, g, b))
 }
 
 /// The summary: a row per group (its chip, its title), its count, its total in its column, its
@@ -117,43 +110,6 @@ fn group_table(editor: &Editor, g: &Group, units: &Units) -> Table {
     };
     let title = Title { text, strong_from: dim.is_some().then_some(from), chip: chip(editor, g), side: Some(side), ..Title::default() };
     Table { title: Some(title), ..rows_table(g, units) }
-}
-
-/// The parts of `g` without a title, as the list prints them (a cutting diagram's layout too):
-/// its columns (the screen's, by its category), a row per part in `g`'s order — its number in
-/// bold, a mirrored part's mark at its name's end —, the name's column taking the room left.
-pub fn rows_table(g: &Group, units: &Units) -> Table {
-    let cols = columns(g);
-    Table {
-        title: None,
-        headers: cols.iter().map(|c| c.header(units)).collect(),
-        rows: g
-            .rows
-            .iter()
-            .map(|r| {
-                cols.iter()
-                    .map(|c| {
-                        let text = c.cell(r, g.cut, units);
-                        match c {
-                            Column::Number => TableCell::strong(text),
-                            Column::Name if r.mirrored => TableCell { marks: vec![Mark::Mirror], ..TableCell::new(text) },
-                            _ => TableCell::new(text),
-                        }
-                    })
-                    .collect()
-            })
-            .collect(),
-        align: cols
-            .iter()
-            .map(|c| match c {
-                Column::Number => Align::Center,
-                _ if c.numeric() => Align::Max,
-                _ => Align::Min,
-            })
-            .collect(),
-        fill: cols.iter().position(|c| *c == Column::Name).unwrap_or(0),
-        total: false,
-    }
 }
 
 #[cfg(test)]

@@ -325,6 +325,7 @@ pub(super) fn draw_elements(
         let drawn = match &el.kind {
             ElementKind::View(v) => draw_view(&ink, &mut pictures, &pv, shown, v, mark),
             ElementKind::Dimension(dim) => draw_dimension(&ink, pictures.views, &pv, shown, dim, mark),
+            ElementKind::PartsTable(t) => Some(draw_parts_table(&ink, pictures.views, &pv, shown, t, mark)),
             // `placed` goes through them.
             ElementKind::Occurrence(_) => None,
             other => Some(draw_figure(&ink, &pv, shown, other, mark)),
@@ -610,6 +611,29 @@ fn draw_dimension(
     Some((rect, shape.bounds()))
 }
 
+/// A view's parts list; picked, outlined on its box.
+fn draw_parts_table(
+    k: &Ink<'_>,
+    views: &mut ViewsCache,
+    pv: &Paperview,
+    shown: &skraft_model::Placed<'_>,
+    t: &skraft_model::PartsTable,
+    Mark { alone, picked, .. }: Mark,
+) -> (egui::Rect, (DVec2, DVec2)) {
+    let Ink { painter, e, d, accent, .. } = *k;
+    let laid = views.parts.table(painter.ctx(), e, d, t);
+    laid.draw(&mut SheetCanvas { painter, pv: *pv, at: t.at, scale: laid.scale });
+    let (lo, hi) = laid.bounds(t.at);
+    let r = pv.rect(lo, hi);
+    if picked {
+        stroke_box(painter, pv, pv.quad(lo, hi), accent);
+    }
+    if alone {
+        crate::kit::handles::publish(|| format!("sheet_element:{}", shown.element.id.0), r);
+    }
+    (r, (lo, hi))
+}
+
 /// A text, a line, a rectangle, a circle, an image (its frame for now); picked, outlined on
 /// its box as a view's frame.
 fn draw_figure(
@@ -650,7 +674,7 @@ fn draw_figure(
             painter.line_segment([quad[3], quad[1]], thin);
             (egui::Rect::from_points(&quad), (*min, *max))
         }
-        ElementKind::View(_) | ElementKind::Dimension(_) | ElementKind::Occurrence(_) => unreachable!(),
+        ElementKind::View(_) | ElementKind::Dimension(_) | ElementKind::PartsTable(_) | ElementKind::Occurrence(_) => unreachable!(),
     };
     if picked {
         stroke_box(painter, pv, pv.quad(b.0, b.1), accent);

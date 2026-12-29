@@ -15,7 +15,8 @@ use skraft_tools::Editor;
 
 use skraft_model::drawing::dims::{LINE_STEP_EM, text_width};
 
-use crate::workspaces::drawing::sheet::{DIM_MM, Fields, THIN_MM, Wanted, hidden_dash};
+use crate::kit::paper::{PdfCanvas, PdfFonts};
+use crate::workspaces::drawing::sheet::{DIM_MM, Fields, PartsCache, THIN_MM, Wanted, hidden_dash};
 
 /// The pictures' resolution, dots per inch.
 pub const DPI: f64 = 200.0;
@@ -30,8 +31,10 @@ pub fn picture_ppp(dpi: f64) -> f32 {
 const PT: f64 = 72.0 / 25.4;
 
 /// Presentation `presentation` of `e`'s document as a PDF, each of its sheets a page; `title`
-/// its `{document}` field; `picture` draws a view's picture (RGBA, rows top first).
+/// its `{document}` field; `ctx`'s fonts measure the parts lists; `picture` draws a view's
+/// picture (RGBA, rows top first).
 pub fn drawing_pdf(
+    ctx: &egui::Context,
     e: &Editor,
     title: &str,
     presentation: skraft_model::Id,
@@ -43,6 +46,8 @@ pub fn drawing_pdf(
         return Err(skraft_i18n::t!("drawing.no_sheet"));
     }
     let font = Font::new(Data::from(crate::kit::style::PLEX_SANS.to_vec()), 0).ok_or("font")?;
+    let fonts = PdfFonts::new()?;
+    let mut parts = PartsCache::default();
     let mut document = Document::new();
     for sheet in sheets {
         let (w, h) = (sheet.paper.width, sheet.paper.height);
@@ -120,6 +125,12 @@ pub fn drawing_pdf(
                         }
                         surface.pop();
                     }
+                    ElementKind::PartsTable(t) => {
+                        let laid = parts.table(ctx, e, d, t);
+                        push_paper_points(&mut surface, at(t.at), laid.scale);
+                        laid.draw(&mut PdfCanvas { surface: &mut surface, fonts: &fonts, ctx });
+                        surface.pop();
+                    }
                     // Never one: `placed` goes through them.
                     ElementKind::Occurrence(_) => {}
                 }
@@ -135,6 +146,12 @@ pub fn drawing_pdf(
 /// Sheet millimetres (y up) to page points (y down), on a page `h` millimetres high.
 fn page_point(p: DVec2, h: f64) -> Point {
     Point::from_xy((p.x * PT) as f32, ((h - p.y) * PT) as f32)
+}
+
+/// The kit's paper points taken to the page, `scale` millimetres each, their origin at `at`.
+fn push_paper_points(surface: &mut krilla::surface::Surface<'_>, at: Point, scale: f64) {
+    let k = (scale * PT) as f32;
+    surface.push_transform(&Transform::from_row(k, 0.0, 0.0, k, at.x, at.y));
 }
 
 /// A line `mm` millimetres wide in the grey `grey` (an sRGB byte), dashed as `dash` (millimetres).
@@ -361,7 +378,7 @@ mod tests {
         }
         hold.settle(|| e.poll());
         let presentation = e.document().drawing().presentations[0].id;
-        let bytes = super::drawing_pdf(&e, "Test.skraft", presentation, |_| None).unwrap();
+        let bytes = super::drawing_pdf(&crate::kit::paper::tests::context(), &e, "Test.skraft", presentation, |_| None).unwrap();
         (e, bytes)
     }
 
@@ -417,9 +434,9 @@ mod tests {
                 })
                 .count()
         };
-        assert_eq!(pages(&super::drawing_pdf(&e, "T", two, |_| None).unwrap()), 2);
-        assert_eq!(pages(&super::drawing_pdf(&e, "T", one, |_| None).unwrap()), 1);
-        assert!(super::drawing_pdf(&e, "T", none, |_| None).is_err(), "no sheet, no PDF");
+        assert_eq!(pages(&super::drawing_pdf(&crate::kit::paper::tests::context(), &e, "T", two, |_| None).unwrap()), 2);
+        assert_eq!(pages(&super::drawing_pdf(&crate::kit::paper::tests::context(), &e, "T", one, |_| None).unwrap()), 1);
+        assert!(super::drawing_pdf(&crate::kit::paper::tests::context(), &e, "T", none, |_| None).is_err(), "no sheet, no PDF");
     }
 
     #[test]
@@ -439,6 +456,41 @@ mod tests {
         let value = Some(Value::Text("Martin".into()));
         e.apply(Operation::SetField { on: FieldOn::Presentation(p), key: "user.client".into(), value }).unwrap();
         assert_eq!(super::missing_fields(&e, p), ["indice"]);
+    }
+
+    /// A view's parts list prints its rows; its box is the one it was laid out at.
+    #[test]
+    fn a_views_parts_list_prints() {
+        use skraft_model::{PartsTable, TableColumn};
+        let mut h = skraft_model::History::new(Document::new());
+        let root = h.document().root();
+        for k in 1..=3 {
+            let primitive = skraft_model::Primitive::Box {
+                origin: glam::DVec3::X * 500.0 * k as f64,
+                size: glam::DVec3::new(300.0, 100.0 * k as f64, 18.0),
+            };
+            h.apply(Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None }).unwrap();
+        }
+        let (mut e, plain) = sheet_of(h.document().clone());
+        let d = e.document().drawing();
+        let (presentation, sheet) = (d.presentations[0].id, d.presentations[0].sheets[0].id);
+        let view = d.presentations[0].sheets[0].elements.iter().find(|el| matches!(el.kind, ElementKind::View(_))).unwrap().id;
+        let table = PartsTable::new(view, DVec2::new(20.0, 190.0));
+        let ctx = crate::kit::paper::tests::context();
+        let mut cache = crate::workspaces::drawing::sheet::PartsCache::default();
+        let (lo, hi) = cache.table(&ctx, &e, d, &table).bounds(table.at);
+        assert_eq!((lo.x, hi.y), (20.0, 190.0));
+        // A header and three rows, 14 points each for a text of 8.5.
+        assert!(((hi - lo).y - 4.0 * 14.0 * 3.0 / 8.5).abs() < 1e-3, "{lo} {hi}");
+        let thin = PartsTable { without: vec![TableColumn::Material, TableColumn::Thickness], ..table.clone() };
+        let (a, b) = cache.table(&ctx, &e, d, &thin).bounds(table.at);
+        assert!((b - a).x < (hi - lo).x, "two columns less");
+        e.apply(Operation::AddElement { to: Container::Sheet(sheet), element: ElementKind::PartsTable(table) }).unwrap();
+        let bytes = super::drawing_pdf(&ctx, &e, "T", presentation, |_| None).unwrap();
+        assert!(bytes.len() > plain.len(), "{} {}", bytes.len(), plain.len());
+        if let Ok(out) = std::env::var("DRAW_OUT") {
+            std::fs::write(std::path::Path::new(&out).join("parts_table.pdf"), &bytes).unwrap();
+        }
     }
 
     #[test]
@@ -482,7 +534,7 @@ mod tests {
         assert!((hi - lo).max_element() > 40.0, "and it fills a good part of it: {lo} {hi}");
         if let Ok(out) = std::env::var("DRAW_OUT") {
             let presentation = e.document().drawing().presentations[0].id;
-            let bytes = super::drawing_pdf(&e, "Test.skraft", presentation, |_| None).unwrap();
+            let bytes = super::drawing_pdf(&crate::kit::paper::tests::context(), &e, "Test.skraft", presentation, |_| None).unwrap();
             std::fs::write(std::path::Path::new(&out).join("perspective.pdf"), bytes).unwrap();
         }
     }

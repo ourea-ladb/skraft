@@ -14,8 +14,8 @@ use skraft_kernel::Solid;
 
 use serde::{Deserialize, Serialize};
 
-use crate::document::{ComponentKind, Document, EntityPath, Fit, Id, MaterialSpec, Spec, Std, StdDim};
-use crate::{FastMap, Source, Units};
+use crate::document::{ComponentKind, Document, EntityPath, Fit, Id, Listed, MaterialSpec, Spec, Std, StdDim};
+use crate::{FastMap, Source, Subject, Units};
 
 /// The parts list's options, the document's (docs/ui/parts-list.md#sorting): how it sorts its
 /// groups and their rows — each an ordered list of keys, the first deciding, the next ones
@@ -220,9 +220,14 @@ fn letter(mut n: usize) -> String {
 /// symmetric —, in the order they are first placed; hidden occurrences left out.
 /// `bounds`: a shape's box in its part's axes.
 pub fn rows(doc: &Document, bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3)>) -> Vec<Row> {
+    rows_of(doc, doc.listed(), bounds)
+}
+
+/// The rows of the occurrences `listed`, as [`rows`].
+fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3)>) -> Vec<Row> {
     let mut out: Vec<Row> = Vec::new();
     let mut index: FastMap<RowKey, usize> = FastMap::default();
-    for listed in doc.listed() {
+    for listed in listed {
         let Ok(c) = doc.component(listed.component) else { continue };
         let mirrored = listed.mirrored && !c.symmetric;
         let i = *index.entry(RowKey { component: c.id, mirrored }).or_insert_with(|| {
@@ -430,12 +435,43 @@ pub fn arrange(groups: &mut [Group], s: &PartsOptions, step: f64) {
     }
 }
 
+/// `rows`, the whole model's, grouped, sorted and numbered as the options `s` say: what every
+/// number of the model's parts comes from (decision 0082).
+pub fn whole(doc: &Document, rows: Vec<Row>, s: &PartsOptions) -> Vec<Group> {
+    let tolerance = tolerance(&doc.settings().units);
+    let mut out = groups(doc, rows, tolerance);
+    arrange(&mut out, s, 2.0 * tolerance);
+    out
+}
+
+/// `rows`, some of the model's, grouped and sorted likewise, each with its number in `all`
+/// ([`whole`]).
+pub fn part_of(doc: &Document, rows: Vec<Row>, s: &PartsOptions, all: &[Group]) -> Vec<Group> {
+    let mut out = whole(doc, rows, s);
+    keep_numbers(&mut out, all);
+    out
+}
+
+/// The parts a view of `subject` shows, as the parts list groups them, their quantities those
+/// shown, their numbers those in `all` ([`whole`]) (docs/ui/drawing.md#parts-lists).
+pub fn shown(
+    doc: &Document,
+    subject: &Subject,
+    s: &PartsOptions,
+    all: &[Group],
+    bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3)>,
+) -> Vec<Group> {
+    part_of(doc, rows_of(doc, doc.listed_in(subject), bounds), s, all)
+}
+
 /// Gives the rows of `groups` (what a selection or a search leaves) their numbers in `whole`
 /// (the whole model's groups): a part keeps its number whatever is left (decision 0082).
 pub fn keep_numbers(groups: &mut [Group], whole: &[Group]) {
     let numbers: FastMap<RowKey, usize> = whole.iter().flat_map(|g| &g.rows).map(|r| (r.key(), r.number)).collect();
     for r in groups.iter_mut().flat_map(|g| &mut g.rows) {
-        r.number = numbers.get(&r.key()).copied().unwrap_or(r.number);
+        // A component seen by itself has no hand: the one the model places.
+        let other = RowKey { mirrored: !r.mirrored, ..r.key() };
+        r.number = numbers.get(&r.key()).or_else(|| numbers.get(&other)).copied().unwrap_or(r.number);
     }
 }
 

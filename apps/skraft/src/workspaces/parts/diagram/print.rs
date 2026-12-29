@@ -222,7 +222,7 @@ fn unplaced_table(summary: &Summary, ctx: &Ctx) -> Table {
 fn parts_table(bins: &dyn Bins, ctx: &Ctx, set: &[usize], copy: &[Vec<usize>]) -> Table {
     let (mut group, _) = bin_group(bins, ctx, set, copy);
     group.rows.sort_by_key(|r| r.number);
-    crate::workspaces::parts::table::print::rows_table(&group, ctx.units)
+    crate::workspaces::common::parts_table::rows_table(&group, ctx.units)
 }
 
 /// The bin `k`, at `scale`, centred across `room` from its top: drawn as on the screen, its size

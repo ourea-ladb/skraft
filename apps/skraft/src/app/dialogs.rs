@@ -286,7 +286,7 @@ impl SkraftApp {
         let units = doc.settings().units.clone();
         let settings = doc.cutting(material, dim).cloned().unwrap_or_else(|| self.prefs.presets.mine::<CuttingSettings>(&units));
         let name = doc.material(material).map(|m| m.name.clone()).unwrap_or_default();
-        let subject = match crate::workspaces::parts::table::dim_text(dim, &units) {
+        let subject = match crate::workspaces::common::parts_table::dim_text(dim, &units) {
             Some(dim) => format!("{name} / {dim}"),
             None => name,
         };

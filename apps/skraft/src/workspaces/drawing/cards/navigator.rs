@@ -231,6 +231,7 @@ fn icon_of(el: &Element) -> ImageSource<'static> {
             DimKind::Angle { .. } => icons::DIM_ANGLE,
             DimKind::Chamfer { .. } => icons::DIM_CHAMFER,
         },
+        ElementKind::PartsTable(_) => icons::PARTS_TABLE,
         ElementKind::Occurrence(_) => icons::COMPOSITION,
     }
 }
@@ -246,6 +247,7 @@ fn name_of(d: &Drawing, el: &Element) -> String {
         ElementKind::Circle { .. } => t!("panel.entity_info.type_circle"),
         ElementKind::Image { .. } => t!("panel.entity_info.type_image"),
         ElementKind::Dimension(dim) => super::info::dim_kind_name(&dim.kind),
+        ElementKind::PartsTable(_) => t!("panel.entity_info.type_parts_table"),
         ElementKind::Occurrence(i) => d.composition(i.composition).map_or_else(String::new, |b| b.name.clone()),
     }
 }

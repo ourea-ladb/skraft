@@ -1149,3 +1149,69 @@ fn a_cylinder_seen_from_its_side_is_dimensioned_on_its_silhouettes() {
     assert!(shape.value.is_some_and(|v| (v - 24.0).abs() < 1e-6), "{:?}", shape.value);
     assert!(shape.text.starts_with("Ø 24"), "{}", shape.text);
 }
+
+/// Two shelves of one part and a side, a view of them all on a sheet.
+fn shelves() -> (History, Id, Id, [Id; 3]) {
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    let place = |h: &mut History, size: DVec3| {
+        let primitive = Primitive::Box { origin: DVec3::ZERO, size };
+        h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0]
+    };
+    let shelf = place(&mut h, DVec3::new(800.0, 300.0, 18.0));
+    let side = place(&mut h, DVec3::new(18.0, 300.0, 900.0));
+    let up = DAffine3::from_translation(DVec3::Z * 400.0);
+    let copy = h.apply(Operation::Duplicate { context: root, entities: vec![shelf], transform: up }).unwrap().created[0];
+    let s = sheet(&mut h);
+    let view = add(&mut h, s, front()).unwrap();
+    (h, s, view, [shelf, copy, side])
+}
+
+#[test]
+fn a_views_parts_list_goes_with_its_view_and_stands_by_itself() {
+    let (mut h, s, view, _) = shelves();
+    let at = DVec2::new(20.0, 280.0);
+    let table = |view| ElementKind::PartsTable(PartsTable::new(view, at));
+    assert!(add(&mut h, s, table(Id(999))).is_err(), "of no view");
+    let other = sheet(&mut h);
+    assert!(add(&mut h, other, table(view)).is_err(), "a view of another sheet");
+    let id = add(&mut h, s, table(view)).unwrap();
+    // Copied with its view, it is of the copy.
+    let made = h.apply(Operation::MoveElements { elements: vec![id], to: other, offset: DVec2::X * 5.0, copy: true }).unwrap().elements;
+    let d = h.document().drawing();
+    assert_eq!(made.len(), 2, "its view with it");
+    let kinds: Vec<&ElementKind> = made.iter().map(|id| &d.element(*id).unwrap().kind).collect();
+    let copy = kinds.iter().find_map(|k| if let ElementKind::PartsTable(t) = k { Some(t) } else { None }).unwrap();
+    assert!(copy.view != view && made.contains(&copy.view), "{copy:?}");
+    assert!(near(copy.at, at + DVec2::X * 5.0));
+    assert_eq!(d.element(id).unwrap().kind.carried_by(), None, "dragging the view leaves it where it is");
+    // Deleted with its view; none in a template.
+    let plain = h.document().template_of(d.presentations[0].id).unwrap();
+    assert!(plain.drawing().presentations[0].sheets.iter().all(|s| s.elements.is_empty()));
+    let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
+    assert_eq!(back.drawing(), h.document().drawing(), "kept by the file");
+    h.apply(Operation::DeleteElements { elements: vec![view] }).unwrap();
+    assert!(h.document().drawing().element(id).is_none());
+}
+
+#[test]
+fn a_view_counts_its_parts_under_the_whole_models_numbers() {
+    let (h, _, _, [shelf, copy, side]) = shelves();
+    let doc = h.document();
+    let options = cutlist::PartsOptions::default();
+    let bounds = |s: &std::sync::Arc<kernel::Solid>| s.vertex_bounds();
+    let whole = cutlist::whole(doc, cutlist::rows(doc, bounds), &options);
+    let rows = |subject: &Subject| -> Vec<(String, usize, String)> {
+        let groups = cutlist::shown(doc, subject, &options, &whole, bounds);
+        groups.iter().flat_map(|g| &g.rows).map(|r| (r.name.clone(), r.quantity(), r.number_text())).collect()
+    };
+    let all = rows(&Subject::Model);
+    assert_eq!(all.iter().map(|r| r.1).collect::<Vec<_>>().iter().sum::<usize>(), 3);
+    let of = |id: Id| doc.resolve(&EntityPath::root(id)).unwrap().component;
+    let number = |id: Id| all.iter().find(|r| r.0 == doc.component(of(id)).unwrap().name).unwrap().2.clone();
+    // One shelf and one alone: one placed, the number it has in the model.
+    let one = rows(&Subject::Occurrences(vec![EntityPath::root(copy)]));
+    assert_eq!(one.iter().map(|r| (r.1, r.2.clone())).collect::<Vec<_>>(), [(1, number(shelf))]);
+    let own = rows(&Subject::Component(of(side)));
+    assert_eq!(own.iter().map(|r| (r.1, r.2.clone())).collect::<Vec<_>>(), [(1, number(side))]);
+}

@@ -10,6 +10,8 @@ pub(super) struct ViewsCache {
     /// By view and the direction it looks along: a composition's projected view looks its
     /// presentation's way (docs/ui/drawing.md#compositions).
     pub(super) views: HashMap<(Id, [u64; 19]), Arc<ViewData>>,
+    /// What the parts list says of them.
+    pub(super) parts: PartsCache,
 }
 
 /// What a view shows.

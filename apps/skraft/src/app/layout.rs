@@ -864,6 +864,8 @@ impl SkraftApp {
                         // A sheet of the drawing instead of the 3D view (docs/ui/drawing.md).
                         let ready = viewport.sheet_textures(d.id);
                         let title = d.name();
+                        let units = &d.editor.document().settings().units;
+                        d.sheet.parts_defaults = prefs.presets.mine::<skraft_model::cutlist::PartsOptions>(units).complete();
                         let wanted = crate::workspaces::drawing::sheet::ui(
                             ui,
                             view,

@@ -99,6 +99,7 @@ fn element_type(kind: &ElementKind) -> String {
         ElementKind::Rect { .. } => t!("panel.entity_info.type_rect"),
         ElementKind::Circle { .. } => t!("panel.entity_info.type_circle"),
         ElementKind::Dimension(dim) => dim_kind_name(&dim.kind),
+        ElementKind::PartsTable(_) => t!("panel.entity_info.type_parts_table"),
         ElementKind::Occurrence(_) => t!("panel.entity_info.type_occurrence"),
         _ => t!("panel.entity_info.type_image"),
     }
@@ -110,7 +111,7 @@ fn element_rows(
     cx: DrawingCx<'_>,
     el: &Element,
     sheet: &Sheet,
-    st: &crate::workspaces::drawing::sheet::SheetState,
+    st: &mut crate::workspaces::drawing::sheet::SheetState,
     actions: &mut Vec<Action>,
 ) {
     let DrawingCx { editor, d, .. } = cx;
@@ -138,6 +139,9 @@ fn element_rows(
             dim_layout_rows(ui, cx, id, dim, actions);
         }
     }
+    if let ElementKind::PartsTable(t) = &el.kind {
+        parts_table_rows(ui, cx, id, t, st, actions);
+    }
     if let ElementKind::Text { at, text, size } = &el.kind {
         text_rows(ui, cx, id, (at, text, size), actions);
     }
@@ -157,20 +161,109 @@ fn mm(v: f64) -> String {
 
 /// A dimension's text height: the drawing's, or one of its own.
 fn dim_text_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_model::Dimension, actions: &mut Vec<Action>) {
-    let DrawingCx { d, field, .. } = cx;
-    let default = t!("drawing.dim.text_default", size = mm(d.dim_text.unwrap_or(skraft_model::DIM_TEXT_MM)));
-    let set = |text: Option<f64>| {
-        Action::Apply(Operation::SetElement { element: id, kind: ElementKind::Dimension(skraft_model::Dimension { text, ..dim.clone() }) })
-    };
+    let default = t!("drawing.dim.text_default", size = mm(cx.d.dim_text.unwrap_or(skraft_model::DIM_TEXT_MM)));
+    if let Some(text) = text_height_row(ui, cx, id, dim.text, default) {
+        let kind = ElementKind::Dimension(skraft_model::Dimension { text, ..dim.clone() });
+        actions.push(Action::Apply(Operation::SetElement { element: id, kind }));
+    }
+}
+
+/// The row of element `id`'s text height, `now` (none: `default`): the one chosen.
+fn text_height_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, now: Option<f64>, default: String) -> Option<Option<f64>> {
     field_label(ui, t!("panel.entity_info.text_size"));
-    let shown = dim.text.map_or_else(|| default.clone(), mm);
-    crate::kit::widgets::ChoiceList::new(("drawing_dim_text", id.0), shown).width(field).show(ui, |list| {
-        if list.item(dim.text.is_none(), default.clone()) && dim.text.is_some() {
-            actions.push(set(None));
+    let shown = now.map_or_else(|| default.clone(), mm);
+    let mut chosen = None;
+    crate::kit::widgets::ChoiceList::new(("drawing_dim_text", id.0), shown).width(cx.field).show(ui, |list| {
+        if list.item(now.is_none(), default) && now.is_some() {
+            chosen = Some(None);
         }
         for v in DIM_TEXTS {
-            if list.item(dim.text == Some(v), mm(v)) && dim.text != Some(v) {
-                actions.push(set(Some(v)));
+            if list.item(now == Some(v), mm(v)) && now != Some(v) {
+                chosen = Some(Some(v));
+            }
+        }
+    });
+    ui.end_row();
+    chosen
+}
+
+/// The view a parts list or marks are of, by its name.
+fn hung_on_row(ui: &mut egui::Ui, d: &Drawing, view: Id) {
+    ui.label(t!("panel.entity_info.of_view"));
+    ui.label(d.view(view).map_or("—", |v| v.name.as_str()));
+    ui.end_row();
+}
+
+/// A view's parts list: its view, its text, how it is split, whose parts, its columns
+/// (docs/ui/drawing.md#parts-lists).
+fn parts_table_rows(
+    ui: &mut egui::Ui,
+    cx: DrawingCx<'_>,
+    id: Id,
+    t: &skraft_model::PartsTable,
+    st: &mut crate::workspaces::drawing::sheet::SheetState,
+    actions: &mut Vec<Action>,
+) {
+    use skraft_model::cutlist::GroupKind;
+    use skraft_model::{PartsTable, TableColumn};
+    let DrawingCx { editor, d, field, .. } = cx;
+    let set = |t: PartsTable| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::PartsTable(t) });
+    hung_on_row(ui, d, t.view);
+    let default = t!("drawing.parts_table.text_default", size = mm(skraft_model::TABLE_TEXT_MM));
+    if let Some(text) = text_height_row(ui, cx, id, t.text, default) {
+        actions.push(set(PartsTable { text, ..t.clone() }));
+    }
+    // The materials of what the view shows, one alone kept.
+    let mut materials: Vec<(Id, String)> = Vec::new();
+    for g in st.shown_parts(editor, t.view).iter() {
+        if let GroupKind::Material { material, name, .. } = &g.kind
+            && !materials.iter().any(|(m, _)| m == material)
+        {
+            materials.push((*material, name.clone()));
+        }
+    }
+    field_label(ui, t!("panel.entity_info.material"));
+    let name = |m: Id| materials.iter().find(|(x, _)| *x == m).map_or_else(|| "—".to_owned(), |(_, n)| n.clone());
+    let shown = t.material.map_or_else(|| t!("drawing.parts_table.all_materials"), name);
+    crate::kit::widgets::ChoiceList::new(("parts_table_material", id.0), shown).width(field).handle("parts_table_material").show(
+        ui,
+        |list| {
+            if list.item(t.material.is_none(), t!("drawing.parts_table.all_materials")) {
+                actions.push(set(PartsTable { material: None, ..t.clone() }));
+            }
+            for (m, name) in &materials {
+                if list.item(t.material == Some(*m), name.clone()) {
+                    actions.push(set(PartsTable { material: Some(*m), ..t.clone() }));
+                }
+            }
+        },
+    );
+    ui.end_row();
+    field_label(ui, t!("drawing.parts_table.by_material"));
+    let mut on = t.by_material;
+    let check = ui.checkbox(&mut on, "");
+    crate::kit::handles::publish(|| "parts_table_by_material".into(), check.rect);
+    if check.changed() {
+        actions.push(set(PartsTable { by_material: on, ..t.clone() }));
+    }
+    ui.end_row();
+    // Its columns, one at least.
+    field_label(ui, t!("drawing.parts_table.columns"));
+    ui.vertical(|ui| {
+        let last = t.columns().count() == 1;
+        for c in TableColumn::ALL {
+            let titled = t.by_material && c == TableColumn::Material;
+            let mut on = !t.without.contains(&c) && !titled;
+            let label = crate::workspaces::drawing::sheet::column_of(c).label();
+            let check = ui.add_enabled(!titled && !(on && last), egui::Checkbox::new(&mut on, label));
+            crate::kit::handles::publish(|| format!("parts_table_column:{c:?}"), check.rect);
+            if check.changed() {
+                let mut without = t.without.clone();
+                without.retain(|x| *x != c);
+                if !on {
+                    without.push(c);
+                }
+                actions.push(set(PartsTable { without, ..t.clone() }));
             }
         }
     });

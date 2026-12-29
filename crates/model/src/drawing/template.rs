@@ -13,9 +13,9 @@ use crate::{Document, Error, Id, Result};
 /// The composition of the template Skraft comes with, whatever the language it was made in.
 const DEFAULT_TITLE_BLOCK: &str = "skraft:title-block";
 
-/// What a template keeps of `elements`: no view shows a model there, nor a dimension.
+/// What a template keeps of `elements`: no view shows a model there, nor what hangs on one.
 fn without_views(elements: &[Element]) -> Vec<Element> {
-    elements.iter().filter(|e| !matches!(e.kind, ElementKind::View(_) | ElementKind::Dimension(_))).cloned().collect()
+    elements.iter().filter(|e| !matches!(e.kind, ElementKind::View(_)) && e.kind.hung_on().is_none()).cloned().collect()
 }
 
 /// The name a composition goes by as a template's: the hash of what a template keeps of it. The same

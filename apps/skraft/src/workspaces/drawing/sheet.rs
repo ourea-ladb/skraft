@@ -146,6 +146,8 @@ pub struct SheetState {
     pub info: InfoOn,
     /// What each view shows, for the document's revision and the meshes' generation.
     views: ViewsCache,
+    /// The user's parts list options, a document's taking them with its first numbers shown.
+    pub parts_defaults: skraft_model::cutlist::PartsOptions,
     /// Where the rectangle or line being drawn starts (sheet millimetres).
     sketch: Option<DVec2>,
     /// What a dimension's tool picked so far: the view, the anchors.
@@ -222,7 +224,7 @@ fn offset_into(lo: DVec2, hi: DVec2, paper: Paper) -> DVec2 {
 }
 
 /// The box of `el` in its container's axes; an occurrence has none of its own.
-fn element_box(e: &Editor, el: &skraft_model::Element, projection: Projection) -> Option<(DVec2, DVec2)> {
+fn element_box(ctx: &egui::Context, e: &Editor, el: &skraft_model::Element, projection: Projection) -> Option<(DVec2, DVec2)> {
     Some(match &el.kind {
         ElementKind::Rect { min, max } | ElementKind::Image { min, max, .. } => (*min, *max),
         ElementKind::Line { from, to } => (from.min(*to), from.max(*to)),
@@ -235,6 +237,7 @@ fn element_box(e: &Editor, el: &skraft_model::Element, projection: Projection) -
         }
         ElementKind::View(_) => view_frame(e, &e.document().drawing().resolve_as(el.id, projection)?),
         ElementKind::Dimension(dim) => dim_shape(e, dim, projection)?.bounds(),
+        ElementKind::PartsTable(t) => PartsCache::default().table(ctx, e, e.document().drawing(), t).bounds(t.at),
         ElementKind::Occurrence(_) => return None,
     })
 }
@@ -260,12 +263,12 @@ impl Sketch {
 }
 
 /// The outline of composition `id`, what is hidden left out; none when it shows nothing.
-pub fn sketch_of(e: &Editor, id: Id, projection: Projection) -> Option<Sketch> {
+pub fn sketch_of(ctx: &egui::Context, e: &Editor, id: Id, projection: Projection) -> Option<Sketch> {
     let d = e.document().drawing();
     let mut s = Sketch { segments: Vec::new(), lo: DVec2::INFINITY, hi: DVec2::NEG_INFINITY };
     for p in d.placed_in(id, projection).iter().filter(|p| !p.hidden) {
         let (el, to) = (p.element, p.transform);
-        let Some((lo, hi)) = element_box(e, el, projection) else { continue };
+        let Some((lo, hi)) = element_box(ctx, e, el, projection) else { continue };
         let corners = [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| to.transform_point2(q));
         for q in corners {
             (s.lo, s.hi) = (s.lo.min(q), s.hi.max(q));
@@ -306,10 +309,13 @@ fn make_active(st: &mut SheetState, board: &Board, id: Id) {
     st.follow = board.sheet(id).map(|s| (id, s.origin));
 }
 
-/// May the elements `picked` leave their sheet? Not a projected view or a dimension without what
-/// it hangs on (docs/ui/drawing.md#moving-between-sheets).
+/// May the elements `picked` leave their sheet? Not what hangs on a view (a projected view, a
+/// dimension, a parts list) without it (docs/ui/drawing.md#moving-between-sheets).
 fn can_leave_sheet(d: &Drawing, picked: &[Id]) -> bool {
-    !picked.is_empty() && picked.iter().all(|id| d.element(*id).is_some_and(|el| el.kind.hung_on().is_none() || carried(d, *id, picked)))
+    !picked.is_empty()
+        && picked
+            .iter()
+            .all(|id| d.element(*id).is_some_and(|el| el.kind.hung_on().is_none() || follows(d, *id, picked, ElementKind::hung_on)))
 }
 
 /// The selection, dragged by `offset` on sheet `from`, let go over sheet `to`: it moves there, where
@@ -326,7 +332,7 @@ fn drop_on_sheet(e: &mut Editor, st: &mut SheetState, board: &Board, from: Id, t
 
 /// The box on sheet `sheet` of the elements `ids` with their families, those anchored to the
 /// paper left out (they keep their corner on any paper).
-fn free_bounds(e: &Editor, sheet: Id, ids: &[Id]) -> Option<(DVec2, DVec2)> {
+fn free_bounds(ctx: &egui::Context, e: &Editor, sheet: Id, ids: &[Id]) -> Option<(DVec2, DVec2)> {
     let doc = e.document();
     let d = doc.drawing();
     let members = doc.families(Container::Sheet(sheet), ids).ok()?;
@@ -337,7 +343,7 @@ fn free_bounds(e: &Editor, sheet: Id, ids: &[Id]) -> Option<(DVec2, DVec2)> {
         if !members.contains(&top) || anchored(top) {
             continue;
         }
-        let Some((lo, hi)) = element_box(e, shown.element, shown.projection) else { continue };
+        let Some((lo, hi)) = element_box(ctx, e, shown.element, shown.projection) else { continue };
         for q in [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| shown.transform.transform_point2(q)) {
             out = Some(out.map_or((q, q), |(a, z)| (a.min(q), z.max(q))));
         }
@@ -346,7 +352,7 @@ fn free_bounds(e: &Editor, sheet: Id, ids: &[Id]) -> Option<(DVec2, DVec2)> {
 }
 
 /// Does what was asked of the stage; `centre`: the stage's on screen.
-fn run_ask(e: &mut Editor, st: &mut SheetState, ask: SheetAsk, centre: egui::Pos2) {
+fn run_ask(ctx: &egui::Context, e: &mut Editor, st: &mut SheetState, ask: SheetAsk, centre: egui::Pos2) {
     match ask {
         SheetAsk::NewSheet(presentation) => {
             st.show_presentation(e.document().drawing(), presentation);
@@ -401,7 +407,7 @@ fn run_ask(e: &mut Editor, st: &mut SheetState, ask: SheetAsk, centre: egui::Pos
             let offset = if from == to {
                 DVec2::new(5.0, -5.0)
             } else {
-                free_bounds(e, from, &elements).map_or(DVec2::ZERO, |(lo, hi)| offset_into(lo, hi, paper))
+                free_bounds(ctx, e, from, &elements).map_or(DVec2::ZERO, |(lo, hi)| offset_into(lo, hi, paper))
             };
             // A failure is the editor's toast already.
             if let Ok(Some(o)) = e.apply(Operation::MoveElements { elements, to, offset, copy }) {
@@ -426,8 +432,13 @@ pub fn selected_views<'a>(e: &'a Editor, st: &SheetState) -> Vec<(Id, &'a View)>
 /// Is element `id` carried by another of `moved` (a view projected from one, a dimension
 /// through one), so that it is not moved itself?
 fn carried(d: &Drawing, id: Id, moved: &[Id]) -> bool {
-    let Some(by) = d.element(id).and_then(|el| el.kind.hung_on()) else { return false };
-    moved.contains(&by) || carried(d, by, moved)
+    follows(d, id, moved, ElementKind::carried_by)
+}
+
+/// Does `id` hang, by what `on` names and at any depth, on one of `others`?
+fn follows(d: &Drawing, id: Id, others: &[Id], on: fn(&ElementKind) -> Option<Id>) -> bool {
+    let Some(by) = d.element(id).and_then(|el| on(&el.kind)) else { return false };
+    others.contains(&by) || follows(d, by, others, on)
 }
 
 /// The elements of `moved` that move themselves, and what they become moved by `offset`.
@@ -474,6 +485,10 @@ pub enum SheetTool {
     },
     /// A click places the new view chosen in the dialog (« Nouvelle vue »).
     Place,
+    /// A click places the parts list of `view` (« Nomenclature »).
+    PartsTable {
+        view: Id,
+    },
     /// A click puts a text there (« Texte »).
     Text,
     /// A drag draws a rectangle (« Rectangle »), a circle from its centre (« Cercle »), a line
@@ -708,6 +723,7 @@ impl SheetState {
             },
             SheetTool::Project { .. } => t!("drawing.hint.project"),
             SheetTool::Place => t!("drawing.hint.place_view"),
+            SheetTool::PartsTable { .. } => t!("drawing.hint.place_parts_table"),
             SheetTool::Text => t!("drawing.hint.text"),
             SheetTool::Rect if self.sketch.is_some() => t!("drawing.hint.rect_second"),
             SheetTool::Circle if self.sketch.is_some() => t!("drawing.hint.circle_second"),
@@ -1563,7 +1579,7 @@ mod tests {
         let o = e.apply(Operation::AddPresentation { name: None, paper: None }).unwrap().unwrap();
         let presentation = o.presentation.unwrap();
         let mut st = SheetState { current: Some(sheet), zoom: 1.0, ..Default::default() };
-        run_ask(&mut e, &mut st, SheetAsk::CopySheet { sheet, presentation, index: 0 }, egui::Pos2::ZERO);
+        run_ask(&egui::Context::default(), &mut e, &mut st, SheetAsk::CopySheet { sheet, presentation, index: 0 }, egui::Pos2::ZERO);
         let d = e.document().drawing();
         let copy = d.presentation(presentation).unwrap().sheets[0].id;
         assert_ne!(copy, sheet);
@@ -1606,7 +1622,13 @@ mod tests {
         // The pointer at the paper's (100, 100), the stage's centre at its origin.
         st.pan = Board::of(e.document().drawing()).sheet(sheet).unwrap().origin;
         st.pointer = Some(egui::pos2(100.0, -100.0));
-        run_ask(&mut e, &mut st, SheetAsk::Paste { fragment, bounds, in_place: false, linked: true }, egui::Pos2::ZERO);
+        run_ask(
+            &egui::Context::default(),
+            &mut e,
+            &mut st,
+            SheetAsk::Paste { fragment, bounds, in_place: false, linked: true },
+            egui::Pos2::ZERO,
+        );
         let d = e.document().drawing();
         assert_eq!(d.sheet(sheet).unwrap().elements.len(), 2);
         let copy = st.selected[0];
@@ -2143,6 +2165,7 @@ mod fields;
 mod grips;
 pub(crate) mod lines;
 mod paint;
+mod parts;
 mod pictures;
 mod snap;
 mod stage;
@@ -2154,6 +2177,7 @@ pub(crate) use dimensions::*;
 pub(crate) use fields::*;
 pub(crate) use grips::*;
 use paint::*;
+pub(crate) use parts::*;
 pub(crate) use pictures::*;
 use snap::*;
 pub(crate) use stage::*;

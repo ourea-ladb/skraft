@@ -90,6 +90,7 @@ fn source(cursor: Cursor) -> (Drawing, &'static str, [u32; 2]) {
         Cursor::DimChamfer => badge!("dim-chamfer", "dim_chamfer"),
         Cursor::PlaceView => badge!("place-view", "view_add"),
         Cursor::ProjectView => badge!("project-view", "view_project"),
+        Cursor::PartsTable => badge!("parts-table", "parts_table"),
         Cursor::Text => badge!("text", "sheet_text"),
         Cursor::PencilCuboid => pencil!("pencil-cuboid", "cuboid"),
         Cursor::PencilCylinder => pencil!("pencil-cylinder", "cylinder"),

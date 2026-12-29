@@ -6,7 +6,7 @@ use std::sync::Arc;
 use glam::DAffine3;
 use skraft_kernel::Solid;
 
-use crate::{FastMap, FastSet};
+use crate::{FastMap, FastSet, Subject};
 
 use super::{ComponentKind, ComponentOccurrence, Document, EntityPath, Family, Guide, Id, MAX_DEPTH, Source};
 
@@ -135,6 +135,36 @@ impl Document {
     /// nothing of an existing one. A hidden occurrence is left out, with all it holds, as
     /// OpenCutList leaves out what is hidden.
     pub fn listed(&self) -> Vec<Listed> {
+        self.listed_from(self.root)
+    }
+
+    /// What the parts list counts of what a view of `subject` shows, by its paths there.
+    pub fn listed_in(&self, subject: &Subject) -> Vec<Listed> {
+        match subject {
+            Subject::Model => self.listed(),
+            Subject::Component(c) => match self.component(*c) {
+                // Its axes are its own: neither hand.
+                Ok(k) if k.source == Source::Bought || (k.source == Source::Made && matches!(k.kind, ComponentKind::Part(_))) => {
+                    vec![Listed { path: EntityPath::root(*c), component: *c, mirrored: false }]
+                }
+                Ok(k) if k.source == Source::Made => self.listed_from(*c),
+                _ => Vec::new(),
+            },
+            Subject::Occurrences(paths) => {
+                let chains: Vec<Vec<Id>> = paths.iter().map(|p| p.chain().collect()).collect();
+                let mut all = self.listed();
+                // Under an occurrence shown, or the bought module one shown is in.
+                all.retain(|l| {
+                    let chain: Vec<Id> = l.path.chain().collect();
+                    chains.iter().any(|c| chain.starts_with(c) || c.starts_with(&chain))
+                });
+                all
+            }
+        }
+    }
+
+    /// [`Document::listed`] below `module`, by its paths there.
+    fn listed_from(&self, module: Id) -> Vec<Listed> {
         fn walk(doc: &Document, module: Id, path: &mut Vec<Id>, mirrored: bool, out: &mut Vec<Listed>) {
             let Ok(a) = doc.module(module) else { return };
             if path.len() > MAX_DEPTH {
@@ -157,7 +187,7 @@ impl Document {
             }
         }
         let mut out = Vec::new();
-        walk(self, self.root, &mut Vec::new(), false, &mut out);
+        walk(self, module, &mut Vec::new(), false, &mut out);
         out
     }
 

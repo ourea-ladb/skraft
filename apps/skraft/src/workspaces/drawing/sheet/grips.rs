@@ -20,7 +20,7 @@ pub(super) enum Handle {
     Round(i8, i8),
     /// A base view frame's corner: its scale.
     Scale(i8, i8),
-    /// A text's top right: its height.
+    /// A text's top right, a parts list's bottom right: its text's height.
     Size,
     /// A dimension's line (linear) or text (radius, diameter) or arc (angle).
     Dim,
@@ -93,6 +93,7 @@ pub(super) fn handles(
                 .collect()
         }),
         ElementKind::Text { .. } => frame.map_or_else(Vec::new, |(_, hi)| vec![(Handle::Size, hi)]),
+        ElementKind::PartsTable(_) => frame.map_or_else(Vec::new, |(lo, hi)| vec![(Handle::Size, DVec2::new(hi.x, lo.y))]),
         ElementKind::Dimension(dim) => view_map(e, d, views, dim.view, projection)
             .map_or_else(Vec::new, |(r, c)| vec![(Handle::Dim, skraft_model::drawing::dims::shape(e.document(), &r, c, dim).grip)]),
         _ => Vec::new(),
@@ -176,6 +177,13 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
             let k = (p.y - at.y) / (g.hi.y - at.y).max(1e-9);
             let size = ((size * k).clamp(0.5, 200.0) * 10.0).round() / 10.0;
             ElementKind::Text { at: *at, text: text.clone(), size }
+        }
+        // A parts list's text height: its right side where the pointer is.
+        (ElementKind::PartsTable(t), Handle::Size) => {
+            let k = (p.x - t.at.x) / (g.hi.x - t.at.x).max(1e-9);
+            let range = skraft_model::DIM_TEXT_RANGE;
+            let size = ((t.text_mm() * k).clamp(*range.start(), *range.end()) * 10.0).round() / 10.0;
+            ElementKind::PartsTable(skraft_model::PartsTable { text: Some(size), ..t.clone() })
         }
         // A linear dimension's line across itself, as far as the pointer went that way.
         (ElementKind::Dimension(dim @ Dimension { kind: DimKind::Linear { a, b, orient, across, diameter, .. }, .. }), Handle::Dim)
@@ -290,6 +298,7 @@ pub(super) fn measure_of(g: &Grip) -> Option<Measure> {
             Some(Measure::Scale(*scale))
         }
         (ElementKind::Text { size, .. }, Handle::Size) => lengths(t!("drawing.vcb.height"), vec![*size]),
+        (ElementKind::PartsTable(t), Handle::Size) => lengths(t!("drawing.vcb.text_height"), vec![t.text_mm()]),
         (ElementKind::Dimension(dim), Handle::Dim) => match &dim.kind {
             DimKind::Linear { offset, .. } => lengths(t!("drawing.vcb.distance"), vec![*offset]),
             DimKind::Radius { at, .. } | DimKind::Chamfer { at, .. } => lengths(t!("drawing.vcb.distance"), vec![at.length()]),
@@ -377,6 +386,13 @@ pub(super) fn typed_kind(g: &Grip, text: &str, units: &skraft_model::Units) -> R
                 return Err(refused());
             }
             Ok(ElementKind::Text { at: *at, text: words.clone(), size })
+        }
+        (ElementKind::PartsTable(t), Handle::Size, Some(vcb)) => {
+            let size = lengths(vcb)?[0].abs();
+            if !skraft_model::DIM_TEXT_RANGE.contains(&size) {
+                return Err(refused());
+            }
+            Ok(ElementKind::PartsTable(skraft_model::PartsTable { text: Some(size), ..t.clone() }))
         }
         (ElementKind::Dimension(dim), Handle::Dim, Some(vcb)) => {
             let d = lengths(vcb)?[0];

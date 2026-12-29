@@ -189,7 +189,7 @@ pub fn ui(
     let paper_room = rect;
     let centre = paper_room.center();
     if let Some(ask) = st.asked.take() {
-        run_ask(e, st, ask, centre);
+        run_ask(ui.ctx(), e, st, ask, centre);
     }
     // Framed in what the panels leave; if they leave next to nothing, in the whole stage.
     let fit_room = fit.filter(|r| r.width() >= MIN_FIT_ROOM && r.height() >= MIN_FIT_ROOM).unwrap_or(rect);
@@ -465,7 +465,12 @@ fn aim_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>) -> Option<Aim> 
         (Some(p), Some(g)) => {
             g.snaps().map(|from| aim_for(e, st, id, pv.zoom, g.target(lv.to_sheet(p)), Some(g.element), from, shift && line_end))
         }
-        (Some(p), None) if matches!(st.tool, SheetTool::Rect | SheetTool::Circle | SheetTool::Line | SheetTool::Text) => {
+        (Some(p), None)
+            if matches!(
+                st.tool,
+                SheetTool::Rect | SheetTool::Circle | SheetTool::Line | SheetTool::Text | SheetTool::PartsTable { .. }
+            ) =>
+        {
             let lock = shift && st.tool == SheetTool::Line && st.sketch.is_some();
             Some(aim_for(e, st, id, pv.zoom, lv.to_sheet(p), None, st.sketch, lock))
         }
@@ -654,7 +659,7 @@ fn escape_step(ui: &egui::Ui, st: &mut SheetState) {
         if st.sketch.take().is_some() || st.marquee.take().is_some() || st.moving.take().is_some() || st.grip.take().is_some() {
         } else if !st.picks.is_empty() {
             st.picks.clear();
-        } else if st.tool == SheetTool::Place {
+        } else if matches!(st.tool, SheetTool::Place | SheetTool::PartsTable { .. }) {
             st.set_tool(SheetTool::Select);
         } else if st.tool == SheetTool::Select {
             // The selection first, then one level up.
@@ -785,6 +790,7 @@ fn tool_frame(
             dimension_tool(ui, e, st, s, preview, tool, lines)
         }
         SheetTool::Place => place_tool(ui, e, st, s, preview),
+        SheetTool::PartsTable { view } => parts_table_tool(ui, e, st, s, aim, view),
         SheetTool::Project { base } => project_tool(ui, e, st, s, preview, base),
     }
 }
@@ -1007,6 +1013,26 @@ fn place_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
             }
         }
         _ => {}
+    }
+}
+
+/// The parts list of `view` where a click puts its top left corner.
+fn parts_table_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Option<Aim>, view: Id) {
+    let OnSheet { stage, to, lv, .. } = *s;
+    let Stage { painter, response, clicked, .. } = stage;
+    if e.document().drawing().container_of(view) != Some(to) {
+        st.set_tool(SheetTool::Select);
+    } else if let Some(p) = response.hover_pos() {
+        let table = skraft_model::PartsTable::new(view, aim.map_or_else(|| lv.to_sheet(p), |a| a.at));
+        let (lo, hi) = st.views.parts.table(ui.ctx(), e, e.document().drawing(), &table).bounds(table.at);
+        overlay::dashed_quad(painter, lv.quad(lo, hi), egui::Stroke::new(1.0, GHOST_INK), overlay::GHOST);
+        tool_cursor(ui, s, Cursor::PartsTable);
+        if clicked {
+            if let Ok(Some(o)) = e.apply(add_numbered(e, to, ElementKind::PartsTable(table), &st.parts_defaults)) {
+                st.selected = o.element.into_iter().collect();
+            }
+            st.set_tool(SheetTool::Select);
+        }
     }
 }
 

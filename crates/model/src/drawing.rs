@@ -6,6 +6,7 @@
 mod clipboard;
 pub mod dims;
 mod ops;
+mod parts;
 mod template;
 mod view;
 
@@ -15,6 +16,7 @@ use glam::{DAffine2, DVec2};
 use serde::{Deserialize, Serialize};
 
 pub use ops::FieldOn;
+pub use parts::{PartsTable, TABLE_TEXT_MM, TableColumn};
 pub use view::{Crop, Direction, Frame, Look, Perspective, Projection, Side, Subject, View, ViewKind, ViewStyle};
 
 use crate::{DimKind, Dimension, Id, Orient, Props};
@@ -207,6 +209,8 @@ pub enum ElementKind {
     },
     /// A dimension measured through a view (docs/ui/drawing.md#dimensions).
     Dimension(crate::Dimension),
+    /// The parts a view shows, as a table (docs/ui/drawing.md#parts-lists).
+    PartsTable(PartsTable),
     /// A composition placed.
     Occurrence(Occurrence),
 }
@@ -444,7 +448,8 @@ impl Drawing {
         self.lists_mut().flat_map(|l| l.iter_mut()).find(|e| e.id == id)
     }
 
-    fn view(&self, id: Id) -> Option<&View> {
+    /// View `id`.
+    pub fn view(&self, id: Id) -> Option<&View> {
         match &self.element(id)?.kind {
             ElementKind::View(v) => Some(v),
             _ => None,
@@ -507,7 +512,7 @@ impl Drawing {
     }
 
     /// What hangs on view `id`, at any depth: the views projected from it, the dimensions
-    /// measured through them. They are all in its container.
+    /// measured through them, their parts lists. They are all in its container.
     pub fn projections_of(&self, id: Id) -> Vec<Id> {
         let Some(list) = self.container_of(id).and_then(|c| self.elements_in(c)) else { return Vec::new() };
         let views: Vec<(Id, Id)> = list.iter().filter_map(|e| e.kind.hung_on().map(|base| (e.id, base))).collect();
@@ -710,11 +715,29 @@ struct Walk {
 }
 
 impl ElementKind {
-    /// The view it hangs on: a projected view's base, a dimension's view.
+    /// The view it hangs on, in its container and gone with it: a projected view's base, a
+    /// dimension's or a parts list's view.
     pub fn hung_on(&self) -> Option<Id> {
         match self {
             ElementKind::View(View { kind: ViewKind::Projected { base, .. }, .. }) => Some(*base),
             ElementKind::Dimension(d) => Some(d.view),
+            ElementKind::PartsTable(t) => Some(t.view),
+            _ => None,
+        }
+    }
+
+    /// The view whose place gives it its own: what it hangs on, but a parts list's, which
+    /// stands on the sheet by itself.
+    pub fn carried_by(&self) -> Option<Id> {
+        self.hung_on().filter(|_| !matches!(self, ElementKind::PartsTable(_)))
+    }
+
+    /// The view it hangs on, to change.
+    pub(crate) fn hung_on_mut(&mut self) -> Option<&mut Id> {
+        match self {
+            ElementKind::View(View { kind: ViewKind::Projected { base, .. }, .. }) => Some(base),
+            ElementKind::Dimension(d) => Some(&mut d.view),
+            ElementKind::PartsTable(t) => Some(&mut t.view),
             _ => None,
         }
     }
@@ -766,6 +789,7 @@ impl ElementKind {
                 };
                 ElementKind::Dimension(Dimension { kind, ..dim.clone() })
             }
+            ElementKind::PartsTable(t) => ElementKind::PartsTable(PartsTable { at: t.at + offset, ..t.clone() }),
             ElementKind::Occurrence(i) => {
                 let mut i = i.clone();
                 i.place.at += offset;
@@ -780,6 +804,7 @@ impl ElementKind {
         match &mut out {
             ElementKind::View(View { kind: ViewKind::Base { at, .. }, .. }) | ElementKind::Text { at, .. } => *at = t.transform_point2(*at),
             ElementKind::Circle { center, .. } => *center = t.transform_point2(*center),
+            ElementKind::PartsTable(table) => table.at = t.transform_point2(table.at),
             ElementKind::Line { from, to } => (*from, *to) = (t.transform_point2(*from), t.transform_point2(*to)),
             ElementKind::Rect { min, max } | ElementKind::Image { min, max, .. } => {
                 (*min, *max) = (t.transform_point2(*min), t.transform_point2(*max));

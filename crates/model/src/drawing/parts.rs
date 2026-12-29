@@ -1,0 +1,71 @@
+//! What a sheet says of the parts a view shows (docs/ui/drawing.md#parts-lists): the parts list
+//! tied to a view.
+
+use glam::DVec2;
+use serde::{Deserialize, Serialize};
+
+use crate::Id;
+
+/// The default text height of a view's parts list (paper millimetres).
+pub const TABLE_TEXT_MM: f64 = 3.0;
+
+/// A parts list on a sheet: the parts `view` shows, numbered as the parts list numbers them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PartsTable {
+    pub view: Id,
+    /// Its top left corner.
+    pub at: DVec2,
+    /// The columns left out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub without: Vec<TableColumn>,
+    /// A table per group of the parts list, titled with its material; else one table.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_material: bool,
+    /// The parts of this material alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<Id>,
+    /// Its text's height (paper millimetres); none: [`TABLE_TEXT_MM`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<f64>,
+}
+
+impl PartsTable {
+    pub fn new(view: Id, at: DVec2) -> Self {
+        PartsTable { view, at, without: Vec::new(), by_material: false, material: None, text: None }
+    }
+
+    /// The columns it shows, in their order: the material is its groups' titles' when it has
+    /// some.
+    pub fn columns(&self) -> impl Iterator<Item = TableColumn> + '_ {
+        TableColumn::ALL.into_iter().filter(|c| !self.without.contains(c) && !(self.by_material && *c == TableColumn::Material))
+    }
+
+    pub fn text_mm(&self) -> f64 {
+        self.text.unwrap_or(TABLE_TEXT_MM)
+    }
+}
+
+/// A column a view's parts list may show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TableColumn {
+    Number,
+    Name,
+    Quantity,
+    Material,
+    Length,
+    Width,
+    Thickness,
+}
+
+impl TableColumn {
+    pub const ALL: [TableColumn; 7] = [
+        TableColumn::Number,
+        TableColumn::Name,
+        TableColumn::Quantity,
+        TableColumn::Material,
+        TableColumn::Length,
+        TableColumn::Width,
+        TableColumn::Thickness,
+    ];
+}

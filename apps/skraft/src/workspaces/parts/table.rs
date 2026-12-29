@@ -16,10 +16,9 @@ use skraft_tools::Editor;
 
 use crate::commands::Action;
 use crate::kit::style::{Tip, bold};
+use crate::workspaces::common::parts_table::{Column, columns, title, title_text};
 
-use skraft_model::cutlist::{
-    Category, Group, GroupKind, PartsOptions, Row, RowKey, Total, arrange, dim_key, groups, keep_numbers, rows, tolerance,
-};
+use skraft_model::cutlist::{Category, Group, GroupKind, PartsOptions, Row, RowKey, Total, dim_key, part_of, rows, whole};
 
 pub(crate) mod print;
 
@@ -31,34 +30,6 @@ fn summary_key() -> egui::Id {
 /// A group's key among its document's groups: what it gathers.
 fn group_key(g: &Group) -> egui::Id {
     egui::Id::unique("parts_list_group").with(format!("{:?}", g.kind))
-}
-
-/// A group's columns, as OpenCutList's per type: a sheet's thickness and a profile's section are
-/// its title's; the cutting dimensions (with the allowances) before the part's, when it has
-/// allowances; a bought item counted alone.
-pub(super) fn columns(g: &Group) -> Vec<Column> {
-    let mut out = vec![Column::Number, Column::Name, Column::Quantity];
-    let cut = g.cut.is_some();
-    match g.category {
-        Category::Bought => {}
-        Category::Solid | Category::Sheet => {
-            if cut {
-                out.extend([Column::CutLength, Column::CutWidth]);
-            }
-            out.extend([Column::Length, Column::Width]);
-            if g.category == Category::Solid {
-                out.push(Column::Thickness);
-            }
-        }
-        Category::Profile => {
-            if cut {
-                out.push(Column::CutLength);
-            }
-            out.push(Column::Length);
-        }
-        Category::Generic => out.extend([Column::Length, Column::Width, Column::Thickness]),
-    }
-    out
 }
 
 /// A category's band, OpenCutList's colours of its material types.
@@ -91,83 +62,6 @@ fn total_kind(total: Total) -> usize {
         Total::Area(_) => 0,
         Total::Volume(_) => 1,
         Total::Length(_) => 2,
-    }
-}
-
-/// A standard dimension as shown: `18`, `45 x 70`.
-pub(crate) fn dim_text(dim: StdDim, units: &Units) -> Option<String> {
-    match dim {
-        StdDim::None => None,
-        StdDim::Thickness(t) => Some(units.format(t)),
-        StdDim::Section([w, t]) => Some(format!("{} x {}", units.format(w), units.format(t))),
-    }
-}
-
-/// The columns a block may have, in their order.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Column {
-    /// The row's letter on the diagrams (decision 0066).
-    Number,
-    #[default]
-    Name,
-    Quantity,
-    /// The dimensions to cut: the part's and its material's allowances.
-    CutLength,
-    CutWidth,
-    Length,
-    Width,
-    Thickness,
-}
-
-impl Column {
-    fn label(self) -> String {
-        match self {
-            Column::Number => t!("parts_list.column.number"),
-            Column::Name => t!("parts_list.column.name"),
-            Column::Quantity => t!("parts_list.column.quantity"),
-            Column::CutLength => t!("parts_list.column.cut_length"),
-            Column::CutWidth => t!("parts_list.column.cut_width"),
-            Column::Length => t!("parts_list.column.length"),
-            Column::Width => t!("parts_list.column.width"),
-            Column::Thickness => t!("parts_list.column.thickness"),
-        }
-    }
-
-    /// Its header: a length's says the unit when the document shows it.
-    pub(super) fn header(self, units: &Units) -> String {
-        match self {
-            Column::Number | Column::Name | Column::Quantity => self.label(),
-            _ if units.symbol => t!("parts_list.column.with_unit", name = self.label(), unit = units.length.symbol()),
-            _ => self.label(),
-        }
-    }
-
-    pub(super) fn numeric(self) -> bool {
-        self != Column::Name
-    }
-
-    /// Which of a part's dimensions it shows, and whether with the allowance.
-    fn dim(self) -> Option<(usize, bool)> {
-        match self {
-            Column::CutLength => Some((0, true)),
-            Column::CutWidth => Some((1, true)),
-            Column::Length => Some((0, false)),
-            Column::Width => Some((1, false)),
-            Column::Thickness => Some((2, false)),
-            Column::Number | Column::Name | Column::Quantity => None,
-        }
-    }
-
-    /// A row's cell, the group's allowances `cut` added for a cutting dimension.
-    pub(super) fn cell(self, row: &Row, cut: Option<[f64; 2]>, units: &Units) -> String {
-        match self.dim() {
-            Some((k, with)) => {
-                row.dims.map_or_else(|| "—".to_owned(), |d| units.number(d[k] + if with { cut.map_or(0.0, |c| c[k]) } else { 0.0 }))
-            }
-            None if self == Column::Quantity => row.quantity().to_string(),
-            None if self == Column::Number => row.number_text(),
-            None => row.name.clone(),
-        }
     }
 }
 
@@ -326,11 +220,9 @@ impl PartsListState {
         if !fresh {
             let scene = editor.scene();
             let doc = editor.document();
-            let tolerance = tolerance(&doc.settings().units);
             let all = rows(doc, |shape| scene.bounds_of(shape).or_else(|| shape.vertex_bounds()));
             // The whole model's groups, in the strategy's order, numbered (decision 0081).
-            let mut whole = groups(doc, all.clone(), tolerance);
-            arrange(&mut whole, &options, 2.0 * tolerance);
+            let whole = whole(doc, all.clone(), &options);
             // The selection's parts only, as OpenCutList's list of a selection: each row its
             // occurrences selected; a selection holding none, the whole model.
             let chosen: Vec<Row> = all
@@ -346,10 +238,7 @@ impl PartsListState {
                 // (decision 0082).
                 let kept = if self.filtered { chosen } else { all };
                 let kept: Vec<Row> = kept.into_iter().filter(|r| self.filter.keeps(r)).collect();
-                let mut groups = groups(doc, kept, tolerance);
-                arrange(&mut groups, &options, 2.0 * tolerance);
-                keep_numbers(&mut groups, &whole);
-                groups
+                part_of(doc, kept, &options, &whole)
             } else {
                 whole
             };
@@ -419,29 +308,6 @@ const CELL_PAD: f32 = 4.0;
 /// as high as asked, the borders on their edges ([`grid`]); on the table's outer edges too, the
 /// block's body having none, so that a row's hover and selection fills reach its frame.
 const CELL_MARGIN: egui::Margin = egui::Margin::symmetric(4, 0);
-
-/// A group's title's text in the catalog's order (« %{material} / %{dim} »), and where its
-/// dimension starts, after the slash: the part set in bold, on the screen and on paper. Without a
-/// dimension, its name alone, nothing bold.
-pub(super) fn title_text(name: &str, dim: Option<&str>) -> (String, usize) {
-    match dim {
-        Some(d) => {
-            let full = t!("parts_list.group.title", material = name, dim = d);
-            let at = full.rfind(d).unwrap_or(full.len());
-            (full, at)
-        }
-        None => (name.to_owned(), name.len()),
-    }
-}
-
-/// A group's title: its material and dimension (« CP Bouleau / 18 »), else what it gathers.
-fn title(g: &Group, units: &Units) -> (String, Option<String>) {
-    match &g.kind {
-        GroupKind::Material { name, dim, .. } => (name.clone(), dim_text(*dim, units)),
-        GroupKind::Bought => (t!("parts_list.group.bought"), None),
-        GroupKind::None => (t!("parts_list.group.no_material"), None),
-    }
-}
 
 /// A row's mini-tools' side and the room between them (points): close together, as
 /// OpenCutList's.
@@ -1565,13 +1431,13 @@ fn block_row(
                 // In the list, its letter alone; on a diagram's list, on its colour there,
                 // as a chip: the colours are the diagram's.
                 Column::Number if cx.block.is_some() => {
-                    let text = c.cell(r, g.cut, units);
+                    let text = c.cell(g, r, units);
                     ui.centered_and_justified(|ui| ui.add(egui::Label::new(text).selectable(false)));
                 }
-                Column::Number => number_chip(ui, r, c.cell(r, g.cut, units)),
+                Column::Number => number_chip(ui, r, c.cell(g, r, units)),
                 Column::Name => name_cell(ui, cx, r, on, many.as_deref(), checked.as_deref_mut(), actions),
                 _ => {
-                    let text = egui::RichText::new(c.cell(r, g.cut, units));
+                    let text = egui::RichText::new(c.cell(g, r, units));
                     let text = if c.dim().is_some_and(|(_, cut)| cut) { text.strong() } else { text };
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_space(CELL_PAD);
@@ -1792,7 +1658,7 @@ mod tests {
 
     #[test]
     fn the_strategy_orders_the_groups_and_letters_the_rows() {
-        use skraft_model::cutlist::{GroupKey, NumberStyle, Numbering, PartKey, PartsOptions, SortKey};
+        use skraft_model::cutlist::{GroupKey, NumberStyle, Numbering, PartKey, PartsOptions, SortKey, arrange};
         let row = |name: &str, dims: [f64; 3], n: usize| Row {
             component: Id(0),
             material: None,
@@ -1885,6 +1751,7 @@ mod tests {
             mass: None,
             cost: None,
         };
+        use skraft_model::cutlist::{arrange, keep_numbers};
         let s = PartsOptions::default();
         let mut whole = vec![group(vec![row(1, "Montant", 800.0), row(2, "Tablette", 600.0), row(3, "Pied", 400.0)])];
         arrange(&mut whole, &s, 0.1);
