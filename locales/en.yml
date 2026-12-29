@@ -215,6 +215,7 @@ ribbon:
     build: "Build"
     compose: "Compose"
     inspect: "Inspect"
+    export: "Export"
     list: "List"
     sheet: "Sheet"
   group:
@@ -231,7 +232,7 @@ ribbon:
     measure: "Measure"
     section: "Section"
     view: "View"
-    export: "Export"
+    flat: "2D Part"
   pin: "Pin to Ribbon"
   unpin: "Remove from Ribbon"
   menu_note: "Click the pin to add the command to the ribbon or remove it."

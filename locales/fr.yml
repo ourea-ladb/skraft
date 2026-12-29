@@ -252,6 +252,7 @@ ribbon:
     build: "Construire"
     compose: "Composer"
     inspect: "Inspecter"
+    export: "Exporter"
     list: "Liste"
     sheet: "Feuille"
   group:
@@ -268,7 +269,7 @@ ribbon:
     measure: "Mesurer"
     section: "Section"
     view: "Vue"
-    export: "Exporter"
+    flat: "Pièce 2D"
   pin: "Épingler au ruban"
   unpin: "Retirer du ruban"
   menu_note: "La punaise montre la commande dans le ruban, ou l'en retire."
