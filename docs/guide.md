@@ -61,6 +61,9 @@ whatever the user's preferences, which stay untouched. The community's news and 
 fixed data of the guide's (`apps/guide/community/`, read as `file://` through
 `SKRAFT_COMMUNITY_URL`, [Community](ui/community.md)), never the day's.
 
+The app's window must stay visible during the run: once another window covers it, a shot fails
+with "the window is hidden (minimized or covered)". Run that scenario again.
+
 The images are committed with the pages: whoever reads `guide/` on GitHub sees them. A change
 makes again, in French, the images of the scenarios it touches or whose look it changes
 (`scripts/guide-shots.sh <scenario>…`), never all of them; the other languages' at the
