@@ -1426,7 +1426,6 @@ parts_list:
 
 search:
   hint: "Rechercher"
-  clear: "Effacer la recherche"
   # Nothing matches the search.
   no_match: "Rien ne correspond"
 

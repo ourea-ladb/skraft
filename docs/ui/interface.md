@@ -562,7 +562,8 @@ Elsewhere:
   take no room), its tabs `marked` with the warning sign, or `lit` as a command chosen (the
   selection's fill and ink: the ribbon's tabs holding the running tool). The open tab's shape (`open_tab`) is
   the file tabs' too.
-- **`search::field`** and **`search::listed`**: a search line, and what it lets through as
+- **`search::field`** (`field_hinted` with another hint than « Rechercher », the palette's) and
+  **`search::listed`**: a search line, the magnifier then a `live_field`, and what it lets through as
   last listed; **`workspaces::common::cards::catalog`**: the cards listing definitions as
   tiles or rows ([Catalog cards](catalog.md)).
 - **`overlay.rs`**: what is drawn over the 3D view and the sheet, dashes, the selection

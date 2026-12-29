@@ -1311,7 +1311,6 @@ parts_list:
 
 search:
   hint: "Search"
-  clear: "Clear the search"
   # Nothing matches the search.
   no_match: "No match"
 
