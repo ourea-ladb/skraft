@@ -636,7 +636,7 @@ fn view_rows(
 }
 
 /// How far apart a base view's parts are (docs/ui/drawing.md#exploded-views): the sheet follows
-/// the slider, the document takes where it is let go.
+/// the slider, the document takes where it is let go, one step to undo.
 fn explode_row(
     ui: &mut egui::Ui,
     cx: DrawingCx<'_>,
@@ -646,8 +646,8 @@ fn explode_row(
     actions: &mut Vec<Action>,
 ) {
     field_label(ui, t!("panel.entity_info.view_explode"));
-    let mut explode = match &st.trying {
-        Some((of, ElementKind::View(v))) if *of == id => v.explode,
+    let mut explode = match st.trying.take() {
+        Some((of, ElementKind::View(v))) if of == id => v.explode,
         _ => view.explode,
     };
     let mut apart = st.explode_apart == Some(id);
@@ -656,17 +656,16 @@ fn explode_row(
     if apart || st.explode_apart == Some(id) {
         st.explode_apart = apart.then_some(id);
     }
-    // Its frame goes with its parts.
-    let kind = || {
+    if explode != view.explode {
+        // Its frame goes with its parts.
         let next = View { explode, ..view.clone() };
-        ElementKind::View(crate::workspaces::drawing::sheet::framer::following(cx.editor, id, view, next))
-    };
-    st.trying = None;
-    if slider.dragged() {
-        st.trying = Some((id, kind()));
-    } else if explode != view.explode {
-        let kind = kind();
-        actions.push(Action::Apply(Operation::SetElement { element: id, kind }));
+        let next = crate::workspaces::drawing::sheet::framer::following(cx.editor, id, view, next);
+        let kind = ElementKind::View(next);
+        if slider.dragged() {
+            st.trying = Some((id, kind));
+        } else {
+            actions.push(Action::Apply(Operation::Batch(vec![Operation::SetElement { element: id, kind }])));
+        }
     }
     ui.end_row();
 }
