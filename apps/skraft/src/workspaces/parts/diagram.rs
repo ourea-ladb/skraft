@@ -583,7 +583,7 @@ fn draw_bin(
     bins.paint(painter, look, frame, ctx, k, lit);
     for (j, (response, row)) in pieces.into_iter().enumerate() {
         let row = &ctx.group.rows[row];
-        let response = response.on_hover_text(format!("{} · {}", row.letter(), row.name));
+        let response = response.on_hover_text(format!("{} · {}", row.number_text(), row.name));
         // Hovered: its occurrence marked in the view, on each identical bin.
         if response.hovered() {
             *hovered = Some(set.iter().filter_map(|s| row.paths.get(copy[*s][j]).cloned()).collect());
@@ -890,7 +890,7 @@ impl Summary {
                             .iter()
                             .map(|(row, n, reason)| {
                                 let row = &ctx.group.rows[*row];
-                                let name = format!("{} · {}", row.letter(), row.name);
+                                let name = format!("{} · {}", row.number_text(), row.name);
                                 vec![
                                     Cell { text: name, weak: false },
                                     Cell { text: n.to_string(), weak: false },
@@ -1299,7 +1299,7 @@ impl Bins for Sheets {
             if lit.piece == Some(j) || ctx.lit == Some(row.key()) {
                 draw::lit(c, look, r);
             }
-            let at = draw::label(c, look, r, &row.letter());
+            let at = draw::label(c, look, r, &row.number_text());
             // Along the screen's x, its length, or its width when turned.
             let (x_cut, y_cut) = if p.turned { (cut[1] != 0.0, cut[0] != 0.0) } else { (cut[0] != 0.0, cut[1] != 0.0) };
             let (x_text, y_text) = (dim(units, l), dim(units, w));
@@ -1470,7 +1470,7 @@ impl Bins for Bars {
             if lit.piece == Some(j) || ctx.lit == Some(row.key()) {
                 draw::lit(c, look, r);
             }
-            draw::label(c, look, r, &row.letter());
+            draw::label(c, look, r, &row.number_text());
             under(c, r, dim(units, length), if cut[0] != 0.0 { look.error } else { look.ink });
         }
         paint_kerfs(c, look, frame, &self.kerfs(k), false, false, lit.cut);

@@ -102,7 +102,7 @@ pub fn sheets(
     let sheets = laid.collect::<Option<Vec<_>>>().ok_or_else(|| t!("parts_list.diagram.flat_bars"))?;
     let rows = group.rows.iter().map(|r| {
         let [l, w, _] = r.dims.unwrap_or_default();
-        PartLaid { component: r.component, letter: r.letter(), mirrored: r.mirrored, size: DVec2::new(l, w) }
+        PartLaid { component: r.component, letter: r.number_text(), mirrored: r.mirrored, size: DVec2::new(l, w) }
     });
     let title = super::title(&group, &editor.document().settings().units, checked);
     Ok(FlatSheets { title, side: settings.shapes, spacing: settings.spacing, sheets, rows: rows.collect() })

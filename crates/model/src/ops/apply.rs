@@ -159,6 +159,10 @@ impl Document {
                 self.set_cutting(*material, *dim, settings.clone());
                 Ok(Outcome::default())
             }
+            Operation::SetPartsOptions(options) => {
+                self.parts_options = Some(options.clone().complete());
+                Ok(Outcome::default())
+            }
             Operation::SetMaterialRates { material, rates } => {
                 if !rates.is_valid() {
                     return Err(Error::Invalid(Refusal::BadMaterialSpec));

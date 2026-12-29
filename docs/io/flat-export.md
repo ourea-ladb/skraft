@@ -60,7 +60,7 @@ colour possibly none.
 | Blind bore | `bore` | `PERCAGE_15.0_11.0` | light blue |
 | Pocket | `pocket` | `POCHE_11.0` | light blue |
 | Slopes, countersinks, rounds: no one depth, to look at, not to machine | `shaped` | `RELIEF` | grey |
-| The part's name (on a sheet its letter), centred on the outline; not written by default | `text` | `TEXTE` | green |
+| The part's name (on a sheet its number), centred on the outline; not written by default | `text` | `TEXTE` | green |
 | A sheet's edge | `sheet` | `PANNEAU` | blue |
 | A sheet's offcuts kept; not written by default | `offcut` | `CHUTE` | grey |
 | A sheet's cuts, a line in the middle of each kerf; not written by default | `cut` | `COUPE` | red |

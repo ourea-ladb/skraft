@@ -177,6 +177,7 @@ mod tests {
                 paths: (0..n).map(|k| EntityPath::root(Id(1000 + 10 * i as u64 + k as u64))).collect(),
                 suspect: false,
                 number: i,
+                numbered: Default::default(),
             })
             .collect();
         let kind = GroupKind::Material { material: Id(100), name: material.into(), dim: StdDim::Thickness(dim), fit: Fit::Standard };

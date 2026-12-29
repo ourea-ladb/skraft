@@ -76,6 +76,9 @@ pub struct Document {
     /// dimension (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) cutting: Vec<crate::cutting::GroupCutting>,
+    /// The parts list's options; none: the user's defaults (docs/ui/parts-list.md#sorting).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) parts_options: Option<crate::cutlist::PartsOptions>,
     /// The definitions of the properties (docs/model/properties.md), by key: optional, a key
     /// without one keeps its values as they are.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -144,6 +147,7 @@ impl Document {
             settings,
             materials: Catalog::default(),
             cutting: Vec::new(),
+            parts_options: None,
             prop_defs: BTreeMap::new(),
             assets: BTreeMap::new(),
             drawing: Arc::default(),
@@ -156,6 +160,11 @@ impl Document {
 
     pub fn settings(&self) -> &Settings {
         &self.settings
+    }
+
+    /// The parts list's options, once set; none: the user's defaults.
+    pub fn parts_options(&self) -> Option<&crate::cutlist::PartsOptions> {
+        self.parts_options.as_ref()
     }
 
     pub fn root(&self) -> Id {

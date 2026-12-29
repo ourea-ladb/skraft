@@ -87,18 +87,13 @@ pub struct FileView {
     /// The drawing's board; none: every sheet framed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub board: Option<SeenBoard>,
-    /// The parts list's sort; none: the user's defaults
-    /// (docs/decisions/0081-parts-list-sort-strategy.md). One that does not read is left out
-    /// alone, the rest of the view kept.
-    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
-    pub parts_sort: Option<crate::cutlist::PartsSort>,
 }
 
-/// `T` when the value reads as one, else none: a part of the view that does not read (a key a
-/// later version added) loses only itself.
-fn lenient<'de, D: serde::Deserializer<'de>, T: serde::de::DeserializeOwned>(d: D) -> std::result::Result<Option<T>, D::Error> {
-    let value = serde_json::Value::deserialize(d)?;
-    Ok(serde_json::from_value(value).ok())
+/// [`VIEW`] read as a `T`: none when there is none, one too large or not a `T`.
+fn view_entry<T: serde::de::DeserializeOwned>(zip: &mut zip::ZipArchive<Cursor<&[u8]>>) -> Option<T> {
+    let mut out = Vec::new();
+    let read = zip.by_name(VIEW).ok()?.take(MAX_VIEW + 1).read_to_end(&mut out).ok()?;
+    (read as u64 <= MAX_VIEW).then(|| serde_json::from_slice(&out).ok()).flatten()
 }
 
 /// The 3D camera as a file keeps it. The file is untrusted: the editor checks it when it takes it.
@@ -348,13 +343,7 @@ impl Document {
     /// How a `.skraft` file was last seen: the default when it says nothing, or nothing
     /// readable (a view state never fails an opening).
     pub fn file_view(bytes: &[u8]) -> FileView {
-        let Ok(mut zip) = zip::ZipArchive::new(Cursor::new(bytes)) else { return FileView::default() };
-        let Ok(entry) = zip.by_name(VIEW) else { return FileView::default() };
-        let mut out = Vec::new();
-        match entry.take(MAX_VIEW + 1).read_to_end(&mut out) {
-            Ok(read) if read as u64 <= MAX_VIEW => serde_json::from_slice(&out).unwrap_or_default(),
-            _ => FileView::default(),
-        }
+        zip::ZipArchive::new(Cursor::new(bytes)).ok().and_then(|mut zip| view_entry(&mut zip)).unwrap_or_default()
     }
 
     /// The picture of the model a `.skraft` file carries (a PNG), read from it alone: the
@@ -407,6 +396,9 @@ impl Document {
         let doc = if catch_up::behind(manifest.revision) {
             serde_json::from_slice::<serde_json::Value>(&document).map_err(|e| file_err(format!("{DOCUMENT}: {e}"))).and_then(
                 |mut value| {
+                    if let Some(view) = view_entry(&mut zip) {
+                        catch_up::with_view(manifest.revision, &mut value, view);
+                    }
                     catch_up::catch_up(manifest.revision, &mut value);
                     serde_json::from_value::<Document>(value).map_err(|e| file_err(format!("{DOCUMENT}: {e}")))
                 },
@@ -450,6 +442,7 @@ impl Document {
         self.check_props()?;
         self.settle_link_names();
         self.settle_names(None);
+        self.parts_options = self.parts_options.map(crate::cutlist::PartsOptions::complete);
         Ok(self)
     }
 

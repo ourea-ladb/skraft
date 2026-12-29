@@ -11,6 +11,7 @@
 //! Nothing is cached: egui draws every frame, so [`set_locale`] changes the app at once.
 
 mod fold;
+mod name_key;
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -19,6 +20,7 @@ use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 pub use fold::fold;
+pub use name_key::NameKey;
 
 // A text a locale lacks is taken in English, then in French.
 rust_i18n::i18n!("../../locales", fallback = ["en", "fr"]);

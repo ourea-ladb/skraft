@@ -204,7 +204,7 @@ fn unplaced_table(summary: &Summary, ctx: &Ctx) -> Table {
             .map(|(row, n, reason)| {
                 let row = &ctx.group.rows[*row];
                 vec![
-                    TableCell::strong(row.letter()),
+                    TableCell::strong(row.number_text()),
                     TableCell::new(row.name.clone()),
                     TableCell::new(n.to_string()),
                     TableCell::weak(super::reason_text(reason)),
@@ -278,6 +278,7 @@ mod tests {
                 paths: (0..n).map(|k| EntityPath::root(Id(1000 + 10 * i as u64 + k as u64))).collect(),
                 suspect: false,
                 number: i,
+                numbered: Default::default(),
             })
             .collect();
         let kind = GroupKind::Material { material: Id(100), name: "CP Bouleau".into(), dim: StdDim::Thickness(18.0), fit: Fit::Standard };

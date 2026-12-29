@@ -39,7 +39,7 @@ boîte](#modifier-une-pièce) ou dans les « Infos sur l'entité », change ce q
 Une pièce posée en miroir, par la « Symétrie » de [Copier en ligne](copy-line.md) ou par
 [Retourner](flip.md), est une autre pièce : le côté gauche d'un caisson n'est pas son côté
 droit dès qu'il est rainuré ou plaqué d'un seul chant. Ses exemplaires en miroir forment leur
-propre ligne, avec leur propre lettre, sous le même nom ; une icône bleue au bout du nom le
+propre ligne, avec leur propre repère, sous le même nom ; une icône bleue au bout du nom le
 signale. Une pièce dont l'image en miroir est la même, cochée « Symétrique » dans [sa
 boîte](#modifier-une-pièce), garde une seule ligne. Il en va de même d'un article acheté.
 
@@ -141,7 +141,7 @@ on voit d'un coup d'œil qu'une chute est plus petite qu'un panneau.
 En grand, le panneau a sa taille écrite à l'extérieur, le long des côtés de l'origine ; dessous,
 son format et son rendement, puis le tableau de ses « Pièces », avec leur quantité sur ce
 panneau. Une petite croix marque l'origine, un cadre en pointillé ce que laisse la marge. Chaque
-pièce a la couleur de sa lettre, la même qu'à côté de la lettre dans la colonne « N° » ; ses
+pièce a la couleur de son repère, la même que dans la colonne « N° » ; ses
 cotes de débit longent les bords du côté de l'origine, à leur bout opposé, en rouge quand une
 surcote les change. Les chutes gardées sont hachurées, avec leurs cotes. Survolée, une ligne du
 tableau éclaire ses pièces sur le panneau et dans la vue 3D.
@@ -189,7 +189,7 @@ de réglages :
 - « Papier » : A4, A3 ou Letter ;
 - « Orientation » : « Paysage », où les panneaux et les barres sont au plus grand, ou
   « Portrait », qui laisse plus de place à la liste des pièces ;
-- « Couleurs » : « Couleurs », chaque pièce dans la couleur de sa lettre comme à l'écran, ou
+- « Couleurs » : « Couleurs », chaque pièce dans la couleur de son repère comme à l'écran, ou
   « Noir et blanc », les pièces en simple contour, économe en encre.
 
 Par défaut, A4 paysage en couleurs (Letter quand le document est en pouces) ; la boîte reprend
@@ -244,7 +244,7 @@ Trois lignes s'ajoutent à celles des pièces :
 | « Chutes » | Les chutes gardées | `CHUTE` |
 | « Coupes » | Les traits de scie, une ligne en leur milieu | `COUPE` |
 
-« Chutes », « Coupes » et « Texte » sont décochés au départ. Le texte d'une pièce est ici sa lettre,
+« Chutes », « Coupes » et « Texte » sont décochés au départ. Le texte d'une pièce est ici son repère,
 celle du calepinage.
 
 - **La face écrite** est celle des [formes des pièces](#les-formes-des-pièces). Avec « Rectangle », les
@@ -276,14 +276,30 @@ pièces des plus épaisses, longues et larges aux plus fines. Les dimensions se 
 qu'elles s'affichent : une épaisseur de 18,0004 vaut 18 quand le document montre les millimètres
 entiers. Les pièces sans matériau, puis les articles à acheter, restent en dernier.
 
-Les lettres des pièces suivent cet ordre : A est la première pièce de son groupe, dans la liste,
-à l'impression et sur les calepinages. Les titres des colonnes ne trient pas.
+Les titres des colonnes ne trient pas.
 
-« Valider » applique le tri au document : il est enregistré avec lui, sans compter comme une
-modification qu'on annule. Les « Préréglages » gardent des tris pour les reprendre, et « Mes
-valeurs par défaut » est celui des nouveaux documents.
+« Valider » applique les options au document : elles sont enregistrées avec lui, et « Annuler »
+revient aux précédentes. Les « Préréglages » gardent des options pour les reprendre ; un document
+dont on n'a pas réglé les options suit « Mes valeurs par défaut ».
 
 ![Les options de la liste : le tri des groupes et celui des pièces](../images/fr/parts-03-sort.png)
+
+## Numéroter les pièces
+
+La colonne « N° » donne à chaque pièce un repère, le même dans la liste, à l'impression et sur les
+calepinages. Les repères suivent l'ordre du tri. L'onglet « Numérotation » des « Options » les
+règle :
+
+- « Repères » : « Lettres » (A, B, C… puis AA, AB) ou « Chiffres » (1, 2, 3…) ;
+- « Suite » : « Par groupe », chaque groupe recommence au début ; « Continue », une seule suite
+  pour toute la liste.
+
+![L'onglet « Numérotation » : des chiffres, en une seule suite](../images/fr/parts-18-numbering.png)
+
+Par groupe, deux pièces de matières différentes peuvent porter le même repère, A par exemple. En
+continu, chaque ligne a le sien, et sa propre couleur sur les calepinages.
+
+Ajouter une pièce ou changer ses dimensions peut décaler les repères des suivantes.
 
 ## La liste d'une sélection
 
@@ -304,10 +320,10 @@ les montants en chêne. Comme une sélection, la recherche vaut pour toute la li
 « Récapitulatif », les totaux, l'impression et les calepinages ne comptent que ces pièces. Une
 ligne le rappelle en tête de liste. Échap ou la croix au bout du champ l'effacent.
 
-Avec une sélection ou une recherche, chaque pièce garde sa lettre, celle qu'elle a dans la liste
-de tout le modèle : ses calepinages portent les mêmes lettres que la liste complète.
+Avec une sélection ou une recherche, chaque pièce garde son repère, celui qu'elle a dans la liste
+de tout le modèle : ses calepinages portent les mêmes repères que la liste complète.
 
-!["Pièce#2" cherchée : la liste ne garde qu'elle, avec sa lettre B](../images/fr/parts-11-search.png)
+!["Pièce#2" cherchée : la liste ne garde qu'elle, avec son repère B](../images/fr/parts-11-search.png)
 
 ## Cocher des pièces
 

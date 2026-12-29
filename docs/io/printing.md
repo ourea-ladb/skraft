@@ -141,7 +141,7 @@ The pages (`diagram/print.rs`), on [the page](#the-page):
 - **The figures first**, in a row of cells: the efficiency large, each stock used (how many, of
   how many when counted: « 3 / 6 »), the offcuts kept, the cuts, the cost, the parts (« 38 | 1
   non placée »); then, when there are some, **« Pièces non placées »**, a table in the error's
-  colour: each part's letter, name, count and why.
+  colour: each part's number, name, count and why.
 - **Then each layout in its frame**, identical sheets or bars once: its title row its numbers
   among all the bins (« 1 / 4 », « 1 … 3 / 6 » for three alike) and its name, its count in the
   corner from two on (« × 3 »); its drawing in a cell and its parts in the next, their grid
@@ -152,7 +152,7 @@ The pages (`diagram/print.rs`), on [the page](#the-page):
   room for (a portrait page keeping at most 40 % of its height for the parts): their sizes
   compare, as on the screen.
 - **The drawing is the screen's** (`Bins::paint`: offcuts hatched, parts in their colours with
-  their letter and dimensions, placed by the origin, the saw's cuts, the first cuts lit if the
+  their number and dimensions, placed by the origin, the saw's cuts, the first cuts lit if the
   group's settings say so, the origin's cross, the stock's size outside it), finer on paper
   (`Look::paper`): lines 0.5 pt, a cut 0.6 pt whatever its kerf, the dimensions at 80 % of the
   screen's.
@@ -172,7 +172,7 @@ The list's title bar has the same two icons (`parts_list:print`, « Imprimer la 
 pièces »; `parts_list:pdf`, « Exporter la liste des pièces en PDF », `print::buttons` for both
 bars). Its box is the diagram's, its choice apart (`ListChoice`, dictionary `print_list`): A4 —
 Letter in inches — **portrait** by default, and « Un groupe par page » (`print:per_group`); no
-« Couleurs »: the list's letters have none on the screen, nor on paper.
+« Couleurs »: the list's numbers have none on the screen, nor on paper.
 
 **What the screen shows** (`PartsListState::list_pdf`): the selection's parts when it holds some,
 the groups not hidden by their eye, their rows sorted as shown (`table/print.rs`), on [the
@@ -184,7 +184,7 @@ page](#the-page):
   costs;
 - then **each group**, its title row its material's chip and its title (« CP Bouleau / **18** »,
   the material and the slash regular, the dimension bold, as the screen's), its count and total
-  at the right (« 38 pièces | 7,84 m² »); its table the screen's columns, the letters bare and
+  at the right (« 38 pièces | 7,84 m² »); its table the screen's columns, the numbers bare and
   bold, a mirrored part's mark at its name's end, as the screen's (`rows_table`, a cutting
   diagram's layout printing its parts with it).
 

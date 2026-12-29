@@ -4,8 +4,8 @@ use super::*;
 use crate::kit::list_select;
 use crate::kit::widgets::{Band, link_ink, mark_count, source_ink, source_rail};
 use crate::workspaces::common::object_menu::{self, Place, RenameRequest, scope_in};
+use skraft_i18n::NameKey;
 use skraft_tools::MenuTarget;
-use skraft_tools::search::NameKey;
 
 fn occurrence_icon(doc: &Document, o: &ComponentOccurrence) -> egui::ImageSource<'static> {
     if doc.part(o.component).is_ok() { icons::PART } else { icons::COMPONENT }
@@ -1925,7 +1925,7 @@ mod tests {
 
     #[test]
     fn ordered_puts_what_goes_ahead_first_each_kind_in_its_order_or_by_name() {
-        use skraft_tools::search::NameKey;
+        use skraft_i18n::NameKey;
         let items = ["b4", "a1", "b2", "a3", "b10"];
         let a = |x: &&str| x.starts_with('a');
         let name = |x: &&str| NameKey::new(x);

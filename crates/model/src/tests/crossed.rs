@@ -54,6 +54,7 @@ const APART: &[&str] = &[
     "SetMaterialSpec",
     "SetMaterialRates",
     "SetCutting",
+    "SetPartsOptions",
     "EditMaterial",
     "SetMaterialNotes",
     "SetCoat",

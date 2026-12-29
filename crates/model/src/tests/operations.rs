@@ -279,6 +279,12 @@ fn samples() -> Vec<Sample> {
             dim: StdDim::Thickness(18.0),
             settings: Some(crate::cutting::CuttingSettings { spacing: 4.0, ..Default::default() }),
         },
+        |_| {
+            Operation::SetPartsOptions(crate::cutlist::PartsOptions {
+                numbering: crate::cutlist::Numbering { style: crate::cutlist::NumberStyle::Digits, continuous: true },
+                ..Default::default()
+            })
+        },
         |h| Operation::SetMaterialRates {
             material: oak(h),
             rates: Rates {
