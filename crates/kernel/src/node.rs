@@ -634,8 +634,8 @@ impl<'a> EdgeNames<'a> {
         let (a, b) = self.before.faces_of(self.record_of[x]?)?;
         let common = |s: &FaceTag, t: &FaceTag| s.path.iter().zip(&t.path).take_while(|(p, q)| p == q).count();
         // The first of the best pairs (`max_by_key` keeps the last of equals: reversed).
-        let pairs = a.iter().flat_map(|s| b.iter().map(move |t| (s, t))).collect::<Vec<_>>();
-        let (s, t) = pairs.into_iter().rev().max_by_key(|(s, t)| common(s, t))?;
+        let pairs = a.iter().flat_map(|s| b.iter().map(move |t| (s, t)));
+        let (s, t) = pairs.rev().max_by_key(|(s, t)| common(s, t))?;
         Some(EdgeName::new(relative(self.path, s), relative(self.path, t)))
     }
 
