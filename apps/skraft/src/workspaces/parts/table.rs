@@ -43,7 +43,7 @@ fn group_key(g: &Group) -> egui::Id {
 /// 18.0004 are one thickness.
 pub fn arrange(groups: &mut [Group], s: &PartsSort, step: f64) {
     let shown = |x: f64| if step > 0.0 && x.is_finite() { (x / step).round() } else { x };
-    let text = skraft_tools::search::NameKey::new;
+    let text = skraft_i18n::NameKey::new;
     let rank = |g: &Group| match &g.kind {
         GroupKind::Material { .. } => 0,
         GroupKind::None => 1,
