@@ -580,6 +580,7 @@ fn bench_step_loading() {
 /// the GPU: its meshes and instances as the app gives them to the renderer, then frames drawn
 /// while the view orbits, each waited for (`BENCH_FRAMES`, default 60), at the size of a
 /// high-density laptop screen; and the meshes' GPU memory:
+/// `BENCH_SHADOWS` lights it from the sun, `BENCH_MOVE` moves a part instead of the view.
 /// `BENCH_STEP=… cargo test --workspace bench_render_step -- --ignored --nocapture`.
 #[test]
 #[ignore]
@@ -649,7 +650,7 @@ fn bench_render_step() {
     let bounds = e.scene().bounds().unwrap();
     e.camera.set_standard_view(StandardView::Iso, glam::DMat3::IDENTITY, Some(bounds), crate::camera::ViewArea::full(e.viewport_size()));
     let view = e.view();
-    let batches: Vec<skraft_render::Batch> = view
+    let mut batches: Vec<skraft_render::Batch> = view
         .batches
         .iter()
         .map(|(def, places)| {
@@ -701,13 +702,26 @@ fn bench_render_step() {
         let (_, bytes) = r.mesh_memory();
         eprintln!("with the tiers: {:.1} MB on the GPU", bytes as f64 / 1e6);
     }
+    let moving = std::env::var("BENCH_MOVE").is_ok();
     let mut times = Vec::with_capacity(frames);
     let mut stats = None;
     for k in 0..frames + 3 {
-        e.camera.orbit(DVec2::new(6.0, 0.0), pivot, false);
+        // BENCH_MOVE: one part moved under a still camera, instead of the view turned.
+        if moving {
+            if let Some(p) = batches.iter_mut().find_map(|b| b.placements.first_mut()) {
+                p.transform = DMat4::from_translation(DVec3::X) * p.transform;
+            }
+        } else {
+            e.camera.orbit(DVec2::new(6.0, 0.0), pivot, false);
+        }
         let aspect = size[0] as f64 / size[1] as f64;
         // BENCH_NO_SILHOUETTES: without the outlines of curved surfaces.
-        let style = skraft_render::Style { silhouettes: std::env::var("BENCH_NO_SILHOUETTES").is_err(), ..Default::default() };
+        // BENCH_SHADOWS: lit from the sun, with its shadows.
+        let style = skraft_render::Style {
+            silhouettes: std::env::var("BENCH_NO_SILHOUETTES").is_err(),
+            shadows: std::env::var("BENCH_SHADOWS").is_ok(),
+            ..Default::default()
+        };
         let frame = skraft_render::Frame::new(e.camera.view(), e.camera.proj(aspect, Some(bounds)), [1.0, 1.0, 1.0], style, &batches, ppp);
         let t = Instant::now();
         let mut enc = device.create_command_encoder(&Default::default());
