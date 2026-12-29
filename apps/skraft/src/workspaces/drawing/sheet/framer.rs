@@ -3,7 +3,7 @@
 //! sheet around it following; each gesture is one undoable change.
 
 use skraft_model::{Crop, Document, Frame, Perspective};
-use skraft_tools::camera::{Camera, ORBIT_SPEED, Projection as CameraProjection};
+use skraft_tools::camera::{Camera, DEFAULT_FOV, ORBIT_SPEED, Projection as CameraProjection};
 use skraft_tools::navigation::Button;
 
 use glam::DQuat;
@@ -18,11 +18,6 @@ use crate::workspaces::drawing::dialogs::view_picker::first_path;
 const KEPT: f64 = 0.25;
 /// The least side of a perspective view's frame fitted to its subject (paper millimetres).
 const MIN_FITTED: f64 = 5.0;
-/// The film a focal length is read on (millimetres high), the focal a perspective starts at,
-/// and the range offered.
-const FILM_HEIGHT: f64 = 24.0;
-const DEFAULT_FOCAL: f64 = 50.0;
-const FOCAL: (f64, f64) = (14.0, 200.0);
 /// How far below its view the bar stands (points).
 const BAR_GAP: f32 = 14.0;
 /// The directions, in the 3D view's order, with its icons.
@@ -173,15 +168,6 @@ fn eye_fitting(corners: &[DVec3], frame: &Frame, fov_y: f64, aspect: f64) -> DVe
     let depth =
         seen.iter().map(|q| q.z - ((q.x - middle.x).abs() / (t * aspect)).max((q.y - middle.y).abs() / t)).fold(f64::INFINITY, f64::min);
     frame.right * middle.x + frame.up * middle.y + frame.forward * depth
-}
-
-/// The opening of a focal length (millimetres, on a 24 mm high frame), and back.
-fn fov_of(focal: f64) -> f64 {
-    2.0 * (FILM_HEIGHT / 2.0 / focal).atan()
-}
-
-fn focal_of(fov_y: f64) -> f64 {
-    FILM_HEIGHT / 2.0 / (fov_y / 2.0).tan()
 }
 
 /// The distance along `dir` from `o` to triangle `a`, `b`, `c`, if it is hit.
@@ -533,7 +519,7 @@ impl ViewFramer {
         self.refit();
     }
 
-    /// To perspective, the subject as large as the frame the view has now.
+    /// To perspective, as open as the 3D view's, the subject as large as the frame the view has now.
     fn switch_to_perspective(&mut self) {
         let (frame, lens) = self.look.frame();
         if lens.is_some() {
@@ -541,7 +527,7 @@ impl ViewFramer {
         }
         self.parallel = Some((self.crop, self.auto));
         let size = self.crop.size().max(DVec2::splat(10.0));
-        let fov_y = fov_of(DEFAULT_FOCAL);
+        let fov_y = DEFAULT_FOV;
         let eye = eye_fitting(&self.corners, &frame, fov_y, size.x / size.y);
         self.look = Look::Camera { forward: frame.forward, up: frame.up, perspective: Some(Perspective { eye, fov_y, size }) };
         self.crop = self.full();
@@ -579,16 +565,6 @@ impl ViewFramer {
             }
         }
         self.refit();
-    }
-
-    /// Another focal length, the eye moved so that the subject keeps its size in the frame.
-    fn set_focal(&mut self, focal: f64) {
-        if let Some(p) = self.look.frame().1 {
-            let fov_y = fov_of(focal);
-            let k = (p.fov_y / 2.0).tan() / (fov_y / 2.0).tan();
-            self.set_lens(Perspective { eye: self.centre + (p.eye - self.centre) * k, fov_y, ..p });
-            self.refit();
-        }
     }
 
     /// The view as it is now.
@@ -760,7 +736,7 @@ fn gestures(ui: &egui::Ui, response: &egui::Response, e: &Editor, f: &mut ViewFr
 }
 
 /// The active view's bar, its top at `at` as far as `room` lets it: the directions, the lens, show
-/// all, fit, the focal length or the scale; whether a button was pressed.
+/// all, fit; whether a button was pressed.
 fn bar(ui: &mut egui::Ui, room: egui::Rect, at: egui::Pos2, f: &mut ViewFramer) -> bool {
     let mut pressed = false;
     egui::Area::new(egui::Id::unique("view_framer_bar"))
@@ -817,23 +793,6 @@ fn bar(ui: &mut egui::Ui, room: egui::Rect, at: egui::Pos2, f: &mut ViewFramer) 
                         f.fit_frame();
                     }
                     pressed |= all.clicked() || fit.clicked();
-                    ui.separator();
-                    if let Some(p) = lens {
-                        let mut focal = focal_of(p.fov_y);
-                        ui.spacing_mut().slider_width = 90.0;
-                        // Shown rounded, never rounded itself.
-                        let slider = egui::Slider::new(&mut focal, FOCAL.0..=FOCAL.1)
-                            .logarithmic(true)
-                            .suffix(" mm")
-                            .custom_formatter(|v, _| format!("{v:.0}"));
-                        let changed = ui.add(slider);
-                        crate::kit::handles::publish(|| "view_framer.focal".into(), changed.rect);
-                        if changed.changed() {
-                            f.set_focal(focal);
-                        }
-                    } else {
-                        ui.label(scale_label(f.scale));
-                    }
                 });
             });
         });
@@ -923,7 +882,7 @@ mod tests {
     fn the_eye_found_sees_every_corner_within_the_frame() {
         let f = cube_framer(Look::Standard(Direction::Iso));
         let frame = Frame::of(Direction::Iso);
-        let (fov_y, aspect) = (fov_of(50.0), 1.5);
+        let (fov_y, aspect) = (DEFAULT_FOV, 1.5);
         let eye = eye_fitting(&f.corners, &frame, fov_y, aspect);
         let t = (fov_y / 2.0).tan();
         let mut tight = 0.0f64;
@@ -935,11 +894,6 @@ mod tests {
             tight = tight.max(reach);
         }
         assert!(tight > 0.8, "and not far off: {tight}");
-    }
-
-    #[test]
-    fn a_focal_length_reads_back() {
-        assert!((focal_of(fov_of(35.0)) - 35.0).abs() < 1e-9);
     }
 
     #[test]
