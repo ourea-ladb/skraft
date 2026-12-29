@@ -148,6 +148,8 @@ icon!(PRINT, "print");
 icon!(IMPORT, "import");
 icon!(OPEN, "open");
 // A link opened in the browser: a box, an arrow leaving it.
+icon!(LINK, "link");
+icon!(UNLINK, "unlink");
 icon!(LINK_OUT, "link_out");
 // Supporting Skraft (docs/ui/community.md).
 icon!(HEART, "heart");

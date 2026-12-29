@@ -32,7 +32,7 @@ fn base(look: Look) -> ElementKind {
         crop: None,
         transparent: false,
         tangent_edges: Default::default(),
-        explode: 0.0,
+        explode: DVec3::ZERO,
     })
 }
 
@@ -48,7 +48,7 @@ fn projected(base: Id, side: Side) -> ElementKind {
         crop: None,
         transparent: false,
         tangent_edges: Default::default(),
-        explode: 0.0,
+        explode: DVec3::ZERO,
     })
 }
 
@@ -203,7 +203,7 @@ fn views_refuse_loops_perspective_bases_and_bad_values() {
         crop: None,
         transparent: false,
         tangent_edges: Default::default(),
-        explode: 0.0,
+        explode: DVec3::ZERO,
     });
     assert!(matches!(add(&mut h, s, gone).unwrap_err(), Error::Invalid(Refusal::BadElement)));
 }
@@ -708,7 +708,7 @@ fn a_drawing_goes_through_the_file() {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
-            explode: 0.0,
+            explode: DVec3::ZERO,
         }),
     )
     .unwrap();
@@ -1264,7 +1264,7 @@ fn each_part_a_view_shows_has_its_mark() {
 #[test]
 fn an_exploded_view_moves_its_parts_from_the_middle() {
     let (mut h, s, view, [shelf, copy, side]) = shelves();
-    let explode = |h: &mut History, by: f64| {
+    let explode = |h: &mut History, by: DVec3| {
         let ElementKind::View(v) = h.document().drawing().element(view).unwrap().kind.clone() else { panic!() };
         h.apply(Operation::SetElement { element: view, kind: ElementKind::View(View { explode: by, ..v }) })
     };
@@ -1273,7 +1273,7 @@ fn an_exploded_view_moves_its_parts_from_the_middle() {
         doc.subject_parts(&doc.drawing().resolve(view).unwrap())
     };
     let before = places(&h);
-    explode(&mut h, 1.0).unwrap();
+    explode(&mut h, DVec3::ONE).unwrap();
     let after = places(&h);
     let centre = |p: &PlacedPart| {
         let (lo, hi) = p.shape.bounds().unwrap();
@@ -1288,7 +1288,7 @@ fn an_exploded_view_moves_its_parts_from_the_middle() {
     }
     // A projected view takes it; a dimension between two parts is not drawn, on one part it is.
     let right = add(&mut h, s, projected(view, Side::Right)).unwrap();
-    assert_eq!(h.document().drawing().resolve(right).unwrap().explode, 1.0);
+    assert_eq!(h.document().drawing().resolve(right).unwrap().explode, DVec3::ONE);
     let doc = h.document();
     let anchor = |id: Id, v: u32| {
         let p = before.iter().find(|p| p.path == EntityPath::root(id)).unwrap();
@@ -1300,8 +1300,14 @@ fn an_exploded_view_moves_its_parts_from_the_middle() {
     assert!(!doc.moved_apart(r.subject, &anchor(shelf, 0), &anchor(side, 0)), "as in the model");
     // Kept by the file, refused out of bounds.
     let back = Document::from_json(&doc.to_json().unwrap()).unwrap();
-    assert_eq!(back.drawing().resolve(view).unwrap().explode, 1.0);
-    assert!(explode(&mut h, 3.5).is_err() && explode(&mut h, f64::NAN).is_err());
+    assert_eq!(back.drawing().resolve(view).unwrap().explode, DVec3::ONE);
+    assert!(explode(&mut h, DVec3::splat(3.5)).is_err() && explode(&mut h, DVec3::new(0.0, f64::NAN, 0.0)).is_err());
+    // Along one axis alone.
+    explode(&mut h, DVec3::Z * 2.0).unwrap();
+    for (a, b) in before.iter().zip(&places(&h)) {
+        let by = b.transform.translation - a.transform.translation;
+        assert!(by.truncate().length() < 1e-9 && (by.z - (centre(a) - (lo + hi) / 2.0).z).abs() < 1e-6, "{by}");
+    }
 }
 
 /// A sheet made at once, and a view of a material's group: the parts the list puts there now.

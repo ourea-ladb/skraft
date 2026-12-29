@@ -72,6 +72,8 @@ impl StrokeLook {
 pub struct SheetState {
     /// An element as a setting being dragged in its info shows it, not in the document yet.
     pub trying: Option<(Id, ElementKind)>,
+    /// The view whose exploding is set axis by axis in its info.
+    pub explode_apart: Option<Id>,
     /// The sheet shown: none, the first of the presentation shown.
     pub current: Option<Id>,
     /// Two fingers pan and pinch the board (docs/ui/touch.md).
@@ -883,7 +885,7 @@ pub fn picked(e: &mut Editor, st: &mut SheetState, purpose: Purpose, subject: Su
     match purpose {
         Purpose::New => {
             let (frame, perspective) = Look::Standard(Direction::Front).frame();
-            let probe = Resolved { subject: &subject, frame, perspective, scale: 1.0, at: DVec2::ZERO, crop: None, explode: 0.0 };
+            let probe = Resolved { subject: &subject, frame, perspective, scale: 1.0, at: DVec2::ZERO, crop: None, explode: DVec3::ZERO };
             let size = subject_box(e, &probe).map(|(lo, hi)| hi - lo);
             st.set_tool(SheetTool::Place);
             st.placing = Some(Placing { subject, size });
@@ -1098,7 +1100,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
-            explode: 0.0,
+            explode: DVec3::ZERO,
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());
@@ -1509,7 +1511,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
-            explode: 0.0,
+            explode: DVec3::ZERO,
         };
         let projected = view(ViewKind::Projected { base: Id(4), side: Side::Left, distance: 10.0 });
         assert_ne!(slot_of(id, &projected, Projection::FirstAngle), slot_of(id, &projected, Projection::ThirdAngle));
@@ -1572,7 +1574,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
-            explode: 0.0,
+            explode: DVec3::ZERO,
         };
         let base = e.apply(Operation::AddElement { to, element: ElementKind::View(base) }).unwrap().unwrap().element.unwrap();
         let side = View {
@@ -1582,7 +1584,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
-            explode: 0.0,
+            explode: DVec3::ZERO,
         };
         let side = e.apply(Operation::AddElement { to, element: ElementKind::View(side) }).unwrap().unwrap().element.unwrap();
         let d = e.document().drawing();
@@ -1697,7 +1699,7 @@ mod tests {
                 crop: None,
                 transparent: false,
                 tangent_edges: Default::default(),
-                explode: 0.0,
+                explode: DVec3::ZERO,
             });
             views.push(e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap());
         }
@@ -1763,7 +1765,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
-            explode: 0.0,
+            explode: DVec3::ZERO,
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
 
@@ -1852,7 +1854,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
-            explode: 0.0,
+            explode: DVec3::ZERO,
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
 

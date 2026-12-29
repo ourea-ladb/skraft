@@ -26,10 +26,10 @@ pub struct View {
     /// only as the other edges (docs/ui/drawing.md#tangent-edges).
     #[serde(default, skip_serializing_if = "is_default")]
     pub tangent_edges: TangentEdges,
-    /// How far apart a base view moves its parts, those projected from it taking it
+    /// How far apart a base view moves its parts along its subject's axes, those projected from it taking it
     /// ([`super::Shown`], docs/ui/drawing.md#exploded-views).
     #[serde(default, skip_serializing_if = "is_default")]
-    pub explode: f64,
+    pub explode: DVec3,
 }
 
 /// A view's frame on the paper, in millimetres from the point of the sheet its subject hangs on

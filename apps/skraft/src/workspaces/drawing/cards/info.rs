@@ -639,9 +639,11 @@ fn explode_row(
         Some((of, ElementKind::View(v))) if *of == id => v.explode,
         _ => view.explode,
     };
-    let slider =
-        crate::kit::widgets::slider(ui, &mut explode, 0.0..=skraft_model::EXPLODE_MAX, field).tip(t!("panel.entity_info.view_explode_tip"));
-    crate::kit::handles::publish(|| "drawing_view_explode".into(), slider.rect);
+    let mut apart = st.explode_apart == Some(id);
+    let slider = crate::kit::widgets::axes_slider(ui, &mut explode, &mut apart, skraft_model::EXPLODE_MAX, field, "drawing_view_explode");
+    if apart || st.explode_apart == Some(id) {
+        st.explode_apart = apart.then_some(id);
+    }
     let kind = ElementKind::View(View { explode, ..view.clone() });
     st.trying = None;
     if slider.dragged() {

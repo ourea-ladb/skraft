@@ -17,13 +17,13 @@ pub const EXPLODE_MAX: f64 = 3.0;
 #[derive(Clone, Copy, Debug)]
 pub struct Shown<'a> {
     pub subject: &'a Subject,
-    /// 0: as in the model; 1: what stands in the model itself half as far again from its middle.
-    pub explode: f64,
+    /// Along each of the subject's axes. 0: as in the model; 1: what stands in the model itself half as far again from its middle.
+    pub explode: DVec3,
 }
 
 impl<'a> From<&'a Subject> for Shown<'a> {
     fn from(subject: &'a Subject) -> Self {
-        Shown { subject, explode: 0.0 }
+        Shown { subject, explode: DVec3::ZERO }
     }
 }
 
@@ -40,9 +40,9 @@ struct Piece {
     shift: DVec3,
 }
 
-/// Moves `parts` apart, `explode` times.
-pub(super) fn move_apart(doc: &Document, parts: &mut [PlacedPart], explode: f64) {
-    if explode <= 0.0 {
+/// Moves `parts` apart, `explode` times along each axis.
+pub(super) fn move_apart(doc: &Document, parts: &mut [PlacedPart], explode: DVec3) {
+    if explode == DVec3::ZERO {
         return;
     }
     let mut pieces: Vec<Piece> = parts
@@ -66,7 +66,7 @@ fn middle(pieces: &[Piece], of: &[usize]) -> DVec3 {
 }
 
 /// Moves pieces `of`, all in one module at `level` of their chains, from its middle.
-fn spread(doc: &Document, pieces: &mut [Piece], of: &[usize], level: usize, explode: f64, divider: f64) {
+fn spread(doc: &Document, pieces: &mut [Piece], of: &[usize], level: usize, explode: DVec3, divider: f64) {
     let mut children: BTreeMap<Id, Vec<usize>> = BTreeMap::new();
     for &i in of {
         if let Some(id) = pieces[i].chain.get(level) {
@@ -76,7 +76,7 @@ fn spread(doc: &Document, pieces: &mut [Piece], of: &[usize], level: usize, expl
     let from = middle(pieces, of);
     let divider = divider + f64::from(u8::from(children.len() > 1));
     for list in children.into_values() {
-        let shift = (middle(pieces, &list) - from) * (explode / divider);
+        let shift = (middle(pieces, &list) - from) * explode / divider;
         for &i in &list {
             pieces[i].shift += shift;
         }

@@ -1417,7 +1417,6 @@ panel:
     dim_text: "Dimension text"
     view_transparent: "Transparent background"
     view_explode: "Explode"
-    view_explode_tip: "Move the parts away from one another"
     view_tangent_edges: "$t(prefs.model.tangent_edges)"
     value: "Value"
     type_text: "Text"
@@ -3080,6 +3079,12 @@ error:
     unreadable: "unreadable preferences: %{error}"
     no_config_dir: "no configuration folder"
     no_browser_storage: "browser storage unavailable"
+
+# The kit's widgets (docs/ui/interface.md#widgets).
+kit:
+  axes:
+    link_tip: "Link the three axes"
+    unlink_tip: "Set each axis separately"
 
 # Laying out the parts of the list on a sheet (docs/ui/parts-list.md#laying-out).
 lay_out:

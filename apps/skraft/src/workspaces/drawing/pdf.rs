@@ -376,7 +376,7 @@ mod tests {
                 crop: None,
                 transparent: false,
                 tangent_edges: Default::default(),
-                explode: 0.0,
+                explode: glam::DVec3::ZERO,
             })
         };
         let base =
@@ -534,7 +534,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
-            explode: 0.0,
+            explode: glam::DVec3::ZERO,
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());

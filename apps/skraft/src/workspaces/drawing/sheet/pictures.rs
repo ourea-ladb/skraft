@@ -353,14 +353,14 @@ pub fn printed(
 }
 
 /// [`e_key`]'s.
-pub(super) type LookKey = [u64; 20];
+pub(super) type LookKey = [u64; 22];
 
 /// What of a view's look changes its picture and lines: how far apart its parts are, its direction, and a perspective's eye,
 /// opening and frame.
 pub(super) fn e_key(r: &Resolved<'_>) -> LookKey {
     let f = &r.frame;
     let mut k = LookKey::default();
-    k[19] = r.explode.to_bits();
+    k[19..22].copy_from_slice(&r.explode.to_array().map(f64::to_bits));
     for (i, v) in [f.right, f.up, f.forward].iter().enumerate() {
         k[3 * i..3 * i + 3].copy_from_slice(&v.to_array().map(f64::to_bits));
     }

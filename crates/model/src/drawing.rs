@@ -14,7 +14,7 @@ mod view;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use glam::{DAffine2, DVec2};
+use glam::{DAffine2, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 
 pub use explode::{EXPLODE_MAX, Shown};
@@ -371,7 +371,7 @@ pub struct Resolved<'a> {
     /// Its frame around `at`, when it is not the whole subject (a base view's alone).
     pub crop: Option<Crop>,
     /// How far apart its base view moves its parts ([`Shown`]).
-    pub explode: f64,
+    pub explode: DVec3,
 }
 
 /// The most nested projections (a projected view of a projected view…).

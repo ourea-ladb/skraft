@@ -1,11 +1,12 @@
 //! « Mettre en plan… » (docs/ui/parts-list.md#laying-out): the list's parts on a new sheet, a
 //! view of them, their marks and their parts list. An action box (decision 0067).
 
+use glam::DVec3;
 use skraft_i18n::t;
 use skraft_model::{EXPLODE_MAX, Subject};
 
 use crate::docs::DocId;
-use crate::kit::widgets::{ActionBox, BoxAnswer, FormValue, form, slider};
+use crate::kit::widgets::{ActionBox, BoxAnswer, FormValue, axes_slider, form};
 use crate::workspaces::common::lay_out::{LayOut, MarksAsked, TableAsked};
 
 /// The box open on a document's parts list.
@@ -14,7 +15,9 @@ pub struct Dialog {
     /// What may be laid out: its label, what the view shows.
     scopes: Vec<(String, Subject)>,
     scope: usize,
-    explode: f64,
+    explode: DVec3,
+    /// Its axes set one by one.
+    explode_apart: bool,
     marks: MarksAsked,
     table: TableAsked,
 }
@@ -29,7 +32,7 @@ pub enum Answer {
 impl Dialog {
     /// On `scopes`, the one numbered `scope` chosen.
     pub fn new(doc: DocId, scopes: Vec<(String, Subject)>, scope: usize) -> Dialog {
-        Dialog { doc, scopes, scope, explode: 0.0, marks: MarksAsked::Occurrences, table: TableAsked::One }
+        Dialog { doc, scopes, scope, explode: DVec3::ZERO, explode_apart: false, marks: MarksAsked::Occurrences, table: TableAsked::One }
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Answer {
@@ -43,8 +46,7 @@ impl Dialog {
                 }
                 f.row(&t!("lay_out.explode"), false, |ui| {
                     let width = ui.available_width();
-                    let r = slider(ui, &mut self.explode, 0.0..=EXPLODE_MAX, width);
-                    crate::kit::handles::publish(|| "lay_out:explode".into(), r.rect);
+                    axes_slider(ui, &mut self.explode, &mut self.explode_apart, EXPLODE_MAX, width, "lay_out:explode");
                 });
                 let marks = [
                     (MarksAsked::Occurrences, v(t!("lay_out.marks_occurrences"), t!("lay_out.marks_occurrences_tip"))),

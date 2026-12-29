@@ -1535,7 +1535,6 @@ panel:
     dim_text: "Texte des cotes"
     view_transparent: "Fond transparent"
     view_explode: "Éclaté"
-    view_explode_tip: "Écarter les pièces les unes des autres"
     view_tangent_edges: "$t(prefs.model.tangent_edges)"
     value: "Valeur"
     type_text: "Texte"
@@ -3357,6 +3356,12 @@ error:
     unreadable: "préférences illisibles : %{error}"
     no_config_dir: "pas de dossier de configuration"
     no_browser_storage: "stockage du navigateur indisponible"
+
+# The kit's widgets (docs/ui/interface.md#widgets).
+kit:
+  axes:
+    link_tip: "Lier les trois axes"
+    unlink_tip: "Régler chaque axe à part"
 
 # Laying out the parts of the list on a sheet (docs/ui/parts-list.md#laying-out).
 lay_out:

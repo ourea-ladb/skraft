@@ -1029,7 +1029,7 @@ fn place_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
                     crop: None,
                     transparent: false,
                     tangent_edges: Default::default(),
-                    explode: 0.0,
+                    explode: DVec3::ZERO,
                 };
                 if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::View(view) }) {
                     st.selected = o.element.into_iter().collect();
@@ -1091,7 +1091,7 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
                 crop: None,
                 transparent,
                 tangent_edges,
-                explode: 0.0,
+                explode: DVec3::ZERO,
             };
             if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::View(view) }) {
                 st.selected = o.element.into_iter().collect();

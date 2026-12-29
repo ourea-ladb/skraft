@@ -1,8 +1,11 @@
 //! The text fields of the interface (docs/ui/interface.md#widgets).
 
+use skraft_i18n::t;
+
 use super::badges::{self, Badge};
 use super::input::{Shown, TextInput, Tool, ToolKind};
 use super::menu::MenuEntry;
+use crate::kit::icons;
 use crate::kit::style::Tip;
 
 /// A value of the entity info cut short (…) at `width` rather than widening the panel; whole
@@ -411,6 +414,12 @@ pub(crate) fn badge_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, ba
     shown.inner
 }
 
+/// How high a [`slider`] is: its figures' box.
+fn slider_height(ui: &egui::Ui) -> f32 {
+    let figures = ui.text_style_height(&egui::TextStyle::Button) + 2.0 * ui.spacing().button_padding.y;
+    figures.max(ui.spacing().interact_size.y)
+}
+
 /// A value slid between two bounds by tenths, its figures beside, `width` wide in all.
 pub(crate) fn slider(ui: &mut egui::Ui, value: &mut f64, range: std::ops::RangeInclusive<f64>, width: f32) -> egui::Response {
     /// Its figures' room.
@@ -419,11 +428,79 @@ pub(crate) fn slider(ui: &mut egui::Ui, value: &mut f64, range: std::ops::RangeI
         let gap = ui.spacing().item_spacing.x;
         ui.spacing_mut().slider_width = (width - FIGURES - gap).max(40.0);
         // Its figures' box as wide whatever the buttons' margins are there.
-        ui.spacing_mut().interact_size.x = FIGURES;
         ui.spacing_mut().button_padding.x = 4.0;
+        // The bar as high as them, on their middle.
+        ui.spacing_mut().interact_size = egui::vec2(FIGURES, slider_height(ui));
         ui.add(
             egui::Slider::new(value, range).step_by(0.1).fixed_decimals(1).custom_formatter(|v, _| skraft_i18n::number(&format!("{v:.1}"))),
         )
+    })
+    .inner
+}
+
+/// [`slider`] from 0 to `max` for a value along each axis, `width` wide in all: one for the three,
+/// or, `apart` (or as they differ), one an axis. The link at its right end sets which; linked
+/// again, the three take the largest. Published as `handle` (`:y` and `:z` for the other axes,
+/// `:link` for the link). The sliders' response, the link's left out.
+pub(crate) fn axes_slider(
+    ui: &mut egui::Ui,
+    value: &mut glam::DVec3,
+    apart: &mut bool,
+    max: f64,
+    width: f32,
+    handle: &str,
+) -> egui::Response {
+    /// The link's side and its icon's, the axes' letters' room.
+    const LINK: f32 = 20.0;
+    const LINK_ICON: f32 = 16.0;
+    const LETTER: f32 = 10.0;
+    let split = *apart || value.x != value.y || value.y != value.z;
+    let published = |suffix: &str, r: &egui::Response| crate::kit::handles::publish(|| format!("{handle}{suffix}"), r.rect);
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let row = |ui: &mut egui::Ui, value: &mut f64, letter: Option<&str>, link: bool| {
+            ui.horizontal(|ui| {
+                let mut room = width - LINK - 4.0;
+                if let Some(letter) = letter {
+                    room -= LETTER + 4.0;
+                    ui.add_sized([LETTER, slider_height(ui)], egui::Label::new(letter).selectable(false));
+                }
+                let r = slider(ui, value, 0.0..=max, room);
+                let link = link.then(|| {
+                    let (icon, tip) =
+                        if split { (icons::UNLINK, t!("kit.axes.link_tip")) } else { (icons::LINK, t!("kit.axes.unlink_tip")) };
+                    super::IconButton::new(icon, LINK, LINK_ICON).look(super::Look::Veil).show(ui).tip(tip)
+                });
+                (r, link)
+            })
+            .inner
+        };
+        let (mut all, link) = if split {
+            let (x, link) = row(ui, &mut value.x, Some("X"), true);
+            let (y, _) = row(ui, &mut value.y, Some("Y"), false);
+            let (z, _) = row(ui, &mut value.z, Some("Z"), false);
+            published("", &x);
+            published(":y", &y);
+            published(":z", &z);
+            (x | y | z, link)
+        } else {
+            let mut one = value.x;
+            let (r, link) = row(ui, &mut one, None, true);
+            *value = glam::DVec3::splat(one);
+            published("", &r);
+            (r, link)
+        };
+        if let Some(link) = link {
+            published(":link", &link);
+            if link.clicked() {
+                *apart = !split;
+                if split {
+                    *value = glam::DVec3::splat(value.max_element());
+                }
+                all.mark_changed();
+            }
+        }
+        all
     })
     .inner
 }

@@ -273,7 +273,7 @@ impl Document {
                         Subject::Occurrences(paths) => !paths.is_empty(),
                     };
                     let crop_ok = v.crop.is_none_or(|c| finite(c.lo) && finite(c.hi) && c.hi.cmpgt(c.lo).all());
-                    let explode_ok = (0.0..=EXPLODE_MAX).contains(&v.explode);
+                    let explode_ok = v.explode.to_array().iter().all(|x| (0.0..=EXPLODE_MAX).contains(x));
                     look_ok && subject_ok && crop_ok && explode_ok && scale.is_finite() && *scale > 0.0 && finite(*at)
                 }
                 ViewKind::Projected { base, distance, .. } => {

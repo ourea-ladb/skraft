@@ -6,7 +6,7 @@ use skraft_model::Subject;
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayOut {
     pub subject: Subject,
-    pub explode: f64,
+    pub explode: glam::DVec3,
     pub marks: MarksAsked,
     pub table: TableAsked,
 }

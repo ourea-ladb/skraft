@@ -298,7 +298,7 @@ impl Document {
     /// is then not the model's.
     pub fn moved_apart<'a>(&self, shown: impl Into<Shown<'a>>, a: &Anchor, b: &Anchor) -> bool {
         let shown = shown.into();
-        if shown.explode <= 0.0 || (a.part == b.part && a.path == b.path) {
+        if shown.explode == DVec3::ZERO || (a.part == b.part && a.path == b.path) {
             return false;
         }
         let (now, model) = (self.subject_parts(shown), self.subject_parts(shown.subject));

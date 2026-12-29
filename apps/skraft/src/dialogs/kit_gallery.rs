@@ -386,6 +386,16 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
             });
         });
     });
+    entry(ui, "axes_slider", |ui| {
+        row(ui, |ui| {
+            for (value, call) in [(glam::DVec3::ONE, "linked"), (glam::DVec3::new(0.0, 1.0, 2.0), "apart")] {
+                specimen(ui, 1, call, |ui| {
+                    let (mut value, mut apart) = (value, false);
+                    crate::kit::widgets::axes_slider(ui, &mut value, &mut apart, 3.0, 180.0, "gallery_axes")
+                });
+            }
+        });
+    });
     entry(ui, "warning_flag", |ui| {
         row(ui, |ui| {
             let label = t!("gallery.sample.label");
