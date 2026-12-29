@@ -1870,8 +1870,8 @@ impl Renderer {
             indices.extend(tri_indices);
             let segments = mesh_segments(p.mesh, p.face_paint);
             let shifted = |mut s: Segment| {
-                s.a = [s.a[0] + shift.x, s.a[1] + shift.y, s.a[2] + shift.z, 0.0];
-                s.b = [s.b[0] + shift.x, s.b[1] + shift.y, s.b[2] + shift.z, 0.0];
+                s.a = [s.a[0] + shift.x, s.a[1] + shift.y, s.a[2] + shift.z, s.a[3]];
+                s.b = [s.b[0] + shift.x, s.b[1] + shift.y, s.b[2] + shift.z, s.b[3]];
                 s
             };
             edges.extend(segments.edges.into_iter().map(shifted));
