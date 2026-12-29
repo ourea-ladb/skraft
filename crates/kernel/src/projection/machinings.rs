@@ -38,11 +38,10 @@ pub(super) struct Depth {
 }
 
 /// The machinings of the tiles `tiling`, each at its depth; none when a border does not close.
-/// `filled` is what they all cover, `blank` the blanks' outline when it is asked for, `bodies` gives the machining bodies, asked for only if a machining is no lone bore.
+/// `filled` is what they all cover, `bodies` gives the machining bodies, asked for only if a machining is no lone bore.
 pub(super) fn machinings(
     tiling: &Tiling,
-    filled: &[Region2],
-    blank: &[Region2],
+    filled: &Filled,
     depths: &[Depth],
     thickness: f64,
     top: f64,
@@ -52,9 +51,6 @@ pub(super) fn machinings(
     let mut each: Vec<f64> = depths.iter().filter(|d| d.floor && d.from > LEVEL).map(|d| d.from).collect();
     each.sort_by(f64::total_cmp);
     each.dedup_by(|b, a| *b - *a <= LEVEL);
-    let paths = polygons(filled);
-    let blank = clip::union(Fill::NonZero, &paths.iter().cloned().chain(polygons(blank)).collect());
-    let filled = Filled { regions: filled, paths, blank };
     let mut tools: Option<Vec<Tool>> = None;
     let mut out = Vec::new();
     for depth in each {
@@ -87,13 +83,13 @@ pub(super) fn machinings(
         let tools = tools.as_deref().unwrap_or(&[]);
         for of in cleared_together(&told, tools, |tool| place(&[]).owns(tool)) {
             if of.len() > 1
-                && let Some(cuts) = place(&of).bodies(&filled, tools, overflow)
+                && let Some(cuts) = place(&of).bodies(filled, tools, overflow)
             {
                 out.push(machining(&of, cuts));
                 continue;
             }
             for one in of {
-                let cuts = place(&[one]).cuts(one, &filled, if one.known { &[] } else { tools }, overflow);
+                let cuts = place(&[one]).cuts(one, filled, if one.known { &[] } else { tools }, overflow);
                 out.push(machining(&[one], cuts));
             }
         }
@@ -336,12 +332,21 @@ fn over(tool: &Tool, seen: &Paths) -> bool {
 const EDGE: f64 = 0.05;
 
 /// The part with what is cut in it: its contour's inside.
-struct Filled<'a> {
+pub(super) struct Filled<'a> {
     regions: &'a [Region2],
     paths: Paths,
     /// With what of its blanks its length leaves out: a body flush with them is not drawn past
     /// their edge, though it is past the contour.
     blank: Paths,
+}
+
+impl<'a> Filled<'a> {
+    /// What all the tiles cover, and the blanks' outline when it is asked for.
+    pub fn new(regions: &'a [Region2], blank: &[Region2]) -> Self {
+        let paths = polygons(regions);
+        let blank = clip::union(Fill::NonZero, &paths.iter().cloned().chain(polygons(blank)).collect());
+        Filled { regions, paths, blank }
+    }
 }
 
 /// What is cleared to one depth in one go, in one piece or several.

@@ -11,7 +11,7 @@ use solidcore_record::{Plane, Region2, Seg2, Vec3};
 
 use super::curved::{curved, straight_cone};
 use super::flat::{at, side, v};
-use super::machinings::{Depth, Tool, machinings, stop};
+use super::machinings::{Depth, Filled, Tool, machinings, stop};
 use super::slanted::{Height, LEAN, Laying, slanted};
 use super::tiling::{Cover, Tiling, area, bounds, facets, inside, polygons, slack};
 use super::{Cone, CrossBore, Level, Missed, Projection, ProjectionTask, Round, Slope};
@@ -318,8 +318,8 @@ impl Solid {
             let filled: Vec<Region2> = filled.into_iter().map(|c| c.region).collect();
 
             let prisms = || Ok(bodies()?.0.iter().filter(|t| t.prism).cloned().collect());
-            let machinings =
-                machinings(&tiling, &filled, &blank_outline, &depths, thickness, s.top, task.overflow, prisms)?.ok_or_else(unclosed)?;
+            let machinings = machinings(&tiling, &Filled::new(&filled, &blank_outline), &depths, thickness, s.top, task.overflow, prisms)?
+                .ok_or_else(unclosed)?;
 
             let mut levels: Vec<Level> = Vec::new();
             let (mut slopes, mut cones, mut rounds) = (Vec::new(), Vec::new(), Vec::new());

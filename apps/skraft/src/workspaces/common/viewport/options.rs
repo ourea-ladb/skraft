@@ -363,7 +363,7 @@ fn group_menu(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<A
         Group::Toggles(toggles) | Group::Options(toggles) => {
             let boxed = matches!(g, Group::Options(_));
             if boxed {
-                ui.label(crate::kit::style::caption(&t!("option_bar.options")));
+                ui.label(crate::kit::style::caption(t!("option_bar.options")));
             }
             for o in toggles {
                 let OptionValue::Toggle(on) = o.value else { continue };
@@ -376,9 +376,8 @@ fn group_menu(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<A
                     actions.push(Action::ToolOption(o.key, OptionValue::Toggle(!on)));
                 }
             }
-            let all = MenuEntry::new(&skraft_i18n::ellipsis(t!("option_bar.all")))
-                .tip(&t!("flat_layers.open_tip"))
-                .handle(MORE_OPTIONS.to_owned());
+            let all =
+                MenuEntry::new(skraft_i18n::ellipsis(t!("option_bar.all"))).tip(t!("flat_layers.open_tip")).handle(MORE_OPTIONS.to_owned());
             if boxed && all.show(ui) {
                 ui.close();
                 actions.push(Action::FlatLayers);
