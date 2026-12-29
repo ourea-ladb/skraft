@@ -1655,7 +1655,7 @@ fn brep_edges_lie_on_their_triangles() {
     let solids =
         [block.clone(), Solid::new_cylinder(DVec3::ZERO, 17.0, 14.0).unwrap(), block.boolean(&hole, BooleanOp::Difference).unwrap()];
     for (k, solid) in solids.iter().enumerate() {
-        let s = mesh_segments(&solid.mesh().unwrap());
+        let s = mesh_segments(&solid.mesh().unwrap(), &[]);
         assert!(!s.edges.is_empty(), "solid {k}: no edges");
         assert_eq!(s.unmatched, 0, "solid {k}: {} of {} edge segments without their triangles", s.unmatched, s.edges.len());
         let both = s.edges.iter().filter(|e| e.n1[3] != 0.0 && e.n2[3] != 0.0).count();
@@ -1821,4 +1821,70 @@ fn the_fingerprint_follows_textures_and_grown_boxes() {
     let outline = BoxOutline::new(DMat4::IDENTITY, [0.0, 0.0, 0.0, 1.0], 1.0);
     let grown = BoxOutline { grow: 4.0, ..outline };
     assert_ne!(print(&plain, &[outline]), print(&plain, &[grown]), "a box grown");
+}
+
+/// With the shadows on, an edge takes its visible face's own paint, darker, over its
+/// placement's colour; off, the edges' ink.
+#[test]
+fn edges_take_their_face_s_paint_with_the_shadows() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let mut r = Renderer::new(&device);
+    let cube = Solid::new_box(DVec3::splat(-5.0), DVec3::splat(10.0)).unwrap().mesh().unwrap();
+    let palette = [[0.8, 0.05, 0.05, 1.0], [0.05, 0.05, 0.8, 1.0]];
+    r.set_mesh(&device, 1, 1, &[Part { id: 1, mesh: &cube, face_paint: &[1; 6] }]);
+    let p = Placement { material: 0, ..Placement::new(DMat4::IDENTITY) };
+    let mut inks = |shadows: bool| {
+        let style = Style { palette: &palette, shadows, ..Style::default() };
+        let (with, _) = shot(&mut r, &device, &queue, front_view(), p, style);
+        let (without, _) = shot(&mut r, &device, &queue, front_view(), p, Style { edges: false, ..style });
+        // The pixels an edge covers whole: far darker than the blue under them.
+        let edges = with.chunks(4).zip(without.chunks(4)).filter(|(a, b)| b[2] > a[2].saturating_add(60) && a[0] < 60);
+        edges.map(|(a, _)| (a[0], a[2])).collect::<Vec<_>>()
+    };
+    let lit = inks(true);
+    assert!(lit.len() > 50, "{} edge pixels", lit.len());
+    let blue = lit.iter().filter(|(red, blue)| *blue > red + 30).count();
+    assert!(blue * 10 > lit.len() * 9, "{blue} blue pixels of {}", lit.len());
+    let plain = inks(false);
+    assert!(plain.iter().any(|(red, blue)| *blue < red + 30), "the ink stays without the shadows");
+}
+
+/// A block over a slab casts its shadow on it, away from the sun; none without the option, and
+/// none from what the section cuts away.
+#[test]
+fn a_block_casts_its_shadow() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let mut r = Renderer::new(&device);
+    let slab = Solid::new_box(DVec3::new(-50.0, -50.0, -5.0), DVec3::new(100.0, 100.0, 5.0)).unwrap().mesh().unwrap();
+    let block = Solid::new_box(DVec3::new(-5.0, -5.0, 20.0), DVec3::splat(10.0)).unwrap().mesh().unwrap();
+    r.set_mesh(&device, 1, 1, &[Part { id: 1, mesh: &slab, face_paint: &[] }]);
+    r.set_mesh(&device, 2, 1, &[Part { id: 2, mesh: &block, face_paint: &[] }]);
+    let batches = [1, 2].map(|k| Batch::new(k, vec![Placement::new(DMat4::IDENTITY)]));
+    // Straight from above.
+    let view = DMat4::from_translation(DVec3::new(0.0, 0.0, -100.0));
+    let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, SIZE[0] as f32 / SIZE[1] as f32, 1.0);
+    // The shadow of the block's middle on the slab, and the point as far on the sun's side.
+    let sun = crate::shadow::SUN;
+    let at = -sun * (25.0 / sun.z);
+    let mut seen = |shadows: bool, section: Option<Section>| {
+        let style = Style { shadows, section, ..Style::default() };
+        let px = draw(&mut r, &device, &queue, SIZE, &Frame::new(view, proj, [1.0; 3], style, &batches, 1.0));
+        [at, -at].map(|p| {
+            let c = proj * view.transform_point3(DVec3::new(p.x, p.y, 0.0)).as_vec3().extend(1.0);
+            let q = [(0.5 + 0.5 * c.x / c.w) * SIZE[0] as f32, (0.5 - 0.5 * c.y / c.w) * SIZE[1] as f32];
+            pixel(&px, SIZE[0], q[0] as u32, q[1] as u32)[1]
+        })
+    };
+    let [shade, light] = seen(true, None);
+    assert!(light > shade + 60, "in the shadow {shade}, in the light {light}");
+    let [a, b] = seen(false, None);
+    assert!(a.abs_diff(b) < 10, "no shadow without the option: {a}, {b}");
+    let [a, b] = seen(true, Some(Section { origin: DVec3::new(0.0, 0.0, 10.0), normal: DVec3::Z }));
+    assert!(a.abs_diff(b) < 10, "no shadow from what is cut away: {a}, {b}");
 }
