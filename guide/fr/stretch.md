@@ -17,8 +17,9 @@ Ici, une traverse de 600 percée d'un trou près de chaque bout.
    ![« Étirer » dans le groupe « Remodeler » du ruban](../images/fr/stretch-02-tool.png)
 
 2. Cliquer la pièce. Si des pièces sont déjà sélectionnées, l'outil les prend. Une poignée
-   apparaît sur chaque face de sa boîte, de la couleur de l'axe, et un plan de coupe la
-   traverse en son milieu : c'est là que la matière s'allonge.
+   apparaît sur chaque face de sa boîte. S'arrêter un instant sur l'une d'elles choisit son
+   axe : il prend sa couleur, et un plan de coupe traverse la pièce en son milieu. C'est là que
+   la matière s'allonge.
 
    ![La poignée rouge du bout droit, sous le pointeur, et le plan de coupe](../images/fr/stretch-03-grips.png)
 
@@ -47,7 +48,7 @@ La poignée amène la face du bout sur le point visé. Pour y amener un autre po
 épaulement ou un trou, tirer le tronçon du bout. Ici, l'épaulement de l'entaille doit s'aligner
 sur le bout de la pièce de derrière.
 
-1. Survoler la poignée rouge du bout, puis survoler le tronçon, entre elle et le plan de
+1. S'arrêter sur la poignée rouge du bout, puis survoler le tronçon, entre elle et le plan de
    coupe.
 2. Maintenir Maj et cliquer le point de départ : l'angle de l'épaulement.
 
@@ -105,6 +106,7 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 |---|---|---|
 | Choix de la pièce | Maj + clic | Ajouter ou retirer une pièce ; relâcher Maj pour la suite |
 | Choix de la pièce | glisser | Rectangle : vers la droite, ce qu'il contient ; vers la gauche, ce qu'il touche |
+| Poignées | s'arrêter sur une poignée | Choisir son axe |
 | Poignées | → ← ↑ | Bloquer l'axe rouge, vert ou bleu |
 | Poignées | Option maintenue | Cliquer pour ajouter un plan de coupe |
 | Poignées | Cmd maintenue | Cliquer un plan de coupe pour le supprimer |

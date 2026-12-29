@@ -110,7 +110,7 @@ not of its kind or among its choices), `shift` (`true`: Shift held for the input
 `false`, whatever the window's keyboard says — a gesture's variant: a profile's corner keeping
 its sides, a side offsetting the whole outline) — each pointer at a world point (`at`) or a pixel (`px`, the viewport's
 points, origin top left), moved by `offset_px` if given (a grip drawn a set distance on screen
-from a point: a sharp corner's fillet grip); a click is a hover then the click, as the viewport gives them; the
+from a point: a sharp corner's fillet grip); a `hover` counts as the cursor resting there (`Editor::rest`: Stretch takes the axis of a grip rested on), since a pilot has no clock; a click is a hover then the click, as the viewport gives them; the
 first input refused stops the rest. `view.camera` in the window adds `pixels_per_point`, a
 screenshot's scale.
 

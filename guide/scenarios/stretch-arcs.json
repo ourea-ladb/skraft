@@ -33,6 +33,7 @@
     { "call": "ui.key", "params": { "key": "Escape" }, "window": true },
     { "note": "The cylinder taken instead; its red grip hovered: a cutter across its disc, its profile lost — said before.", "call": "tool.input", "params": { "inputs": [{ "tool": "select" }, { "click": { "at": [600, 90, 100] } }, { "tool": "stretch" }] } },
     { "call": "ui.move", "params": { "where": { "at": [650, 90, 50] } }, "window": true },
+    { "note": "Rested on: its cutter shown.", "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [650, 90, 50] } }] } },
     { "shot": "stretch-08-warning", "around": "view" }
   ]
 }

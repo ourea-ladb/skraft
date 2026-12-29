@@ -14,9 +14,9 @@
 //!   session. With none selected, the open part whole, as before.
 //! - **Grips and cutters** (OCL's `STATE_STRETCH_START`): a grip at the centre of each face of
 //!   the part's box, a point drawn over everything and taken near it on screen, seen or not
-//!   (30 px for the active axis's, 10 for the others'). Hovering a grip makes its axis the
-//!   active one (the arrow keys lock it); the active axis is drawn dashed between its grips, in
-//!   its colour, the others in grey. The active axis's cutters are translucent planes across the
+//!   (30 px for the active axis's, 10 for the others'). Resting on a grip
+//!   ([`REST`]), or pulling it, makes its axis the active one (the arrow keys lock it); the
+//!   active axis is drawn dashed between its grips, in its colour, the others in grey. The active axis's cutters are translucent planes across the
 //!   box, 50 px wider than it, drawn in the scene (hidden behind faces): pressed and dragged
 //!   along the axis, out of the box to remove one; with the copy modifier held a click adds one
 //!   where the cursor is, with the other modifier held a click removes the one under it. A click on a grip starts the stretch (or press, drag
@@ -97,6 +97,9 @@ const START_PX: f64 = 15.0;
 const KEEP: f64 = 1.0;
 /// Shorter than this (mm), nothing.
 const MIN: f64 = 1e-3;
+/// How long the cursor rests on a grip before its axis becomes the active one (s): one only
+/// crossed on the way to a section or a cutter changes nothing.
+const REST: f64 = 0.3;
 /// An exact move (typed, snapped) shorter than this (mm) is none: the end is already there.
 const EXACT_MIN: f64 = 1e-9;
 /// Closer than this, two cutters are one; at or past it from an end, a cutter is removed (ratio).
@@ -650,8 +653,11 @@ pub struct StretchTool {
     /// Picking what to stretch, when nothing is taken (docs/tools/selection.md): occurrences of
     /// the context, or bodies of the open part, not guides.
     picker: Picker,
-    /// The active axis (0 red, 1 green, 2 blue): the last grip hovered's.
+    /// The active axis (0 red, 1 green, 2 blue): the last grip's rested on or pulled.
     axis: Option<usize>,
+    /// The axis of the grip the cursor is on, not active yet, and since when (s): active after
+    /// [`REST`].
+    resting: Option<(usize, f64)>,
     /// The target's cutters, per axis of the stretch, as increasing ratios of its box in
     /// ]0, 1[; none: the axis locked.
     cutters: [Vec<f64>; 3],
@@ -714,6 +720,7 @@ impl Default for StretchTool {
             state: State::Grips,
             picker: Picker::keeping(StretchTool::solids),
             axis: None,
+            resting: None,
             cutters: [vec![0.5], vec![0.5], vec![0.5]],
             fixed: [false; 3],
             synced: None,
@@ -848,7 +855,7 @@ impl StretchTool {
         self.cutters[k].is_empty()
     }
 
-    /// The active axis: the arrow keys', else the last grip hovered's, if stretchable.
+    /// The active axis: the arrow keys', else the last grip's rested on or pulled, if stretchable.
     fn active(&self, cx: &Cx<'_>, target: &Target) -> Option<usize> {
         cx.axis_lock.or(self.axis).filter(|k| target.length(*k) > MIN && !self.locked(*k))
     }
@@ -924,9 +931,9 @@ impl StretchTool {
         ends.windows(2).enumerate().map(|(i, w)| (i, point(w[0]), point(w[1]))).collect()
     }
 
-    /// The handle of axis `k` under the cursor (the nearest: two meet at a cutter), grabbed where an inferred point that
-    /// tells a place along the axis is (projected on its segment), else at the segment's point
-    /// nearest the cursor's ray (OCL's `_get_segment_grab_point`).
+    /// The handle of axis `k` under the cursor (the nearest: two meet at a cutter), grabbed where
+    /// an inferred point that tells a place along the axis is (projected on its segment), else at
+    /// the segment's point nearest the cursor's ray (OCL's `_get_segment_grab_point`).
     fn handle_at(&self, cx: &Cx<'_>, target: &Target, k: usize, px: DVec2) -> Option<Handle> {
         let screen = |p: DVec3| cx.camera.project(target.world(p), cx.size);
         let away = |a: DVec3, b: DVec3| Some(crate::segment::nearest(px, screen(a)?, screen(b)?).1);
@@ -1004,6 +1011,7 @@ impl StretchTool {
     fn hover_grips_at(&mut self, cx: &Cx<'_>, target: &Target, px: DVec2) {
         self.adding = None;
         self.snap = None;
+        let resting = self.resting.take();
         if let (true, Mode::Normal, Over::Handle(h), Some(k)) = (cx.shift_down, self.mode, self.over, self.active(cx, target)) {
             self.hold_handle(cx, target, k, h, px);
             return;
@@ -1018,8 +1026,13 @@ impl StretchTool {
         if self.mode != Mode::Remove
             && let Some((k, side)) = self.grip_at(cx, target, px)
         {
-            if cx.axis_lock.is_none() {
-                self.axis = Some(k);
+            if self.active(cx, target) != Some(k) {
+                let since = resting.filter(|(on, _)| *on == k).map_or(cx.now, |(_, since)| since);
+                if cx.now >= since + REST {
+                    self.axis = Some(k);
+                } else {
+                    self.resting = Some((k, since));
+                }
             }
             if self.mode == Mode::Normal {
                 self.over = Over::Grip { k, side };
@@ -1063,6 +1076,7 @@ impl StretchTool {
         let probe = self.operation(cx, &target, k, side, handle, 1.0);
         let skraft_model::ProfileRange { range, lost } = cx.doc.profile_range(&probe, move_range(&spans, &shares));
         self.held = 0;
+        (self.axis, self.resting) = (Some(k), None);
         self.over = Over::Nothing;
         self.snap = None;
         self.shift_ignored = cx.shift_down;
@@ -1107,8 +1121,8 @@ impl StretchTool {
         }
     }
 
-    /// Is the measure the overall dimension? Not for a section's handle: the offset
-    /// then, whatever the option (an interior one keeps the length, an end one is taken from
+    /// Is the measure the overall dimension? Not for a section's handle: the offset then,
+    /// whatever the option (an interior one keeps the length, an end one is taken from
     /// anywhere).
     fn overall(&self) -> bool {
         self.overall && !matches!(self.state, State::Stretch { handle: Some(_), .. })
@@ -1200,7 +1214,8 @@ impl StretchTool {
         let (k, side) = (*k, *side);
         let start = handle.map_or_else(|| target.grip(k, side), |h| h.at);
         let (o, dir) = (target.world(start), target.dir(k));
-        // The opposite face, where the end would flatten the part; a section's handle has none (its start may be anywhere).
+        // The opposite face, where the end would flatten the part; a section's handle has none
+        // (its start may be anywhere).
         let opposite = handle.is_none().then(|| target.world(target.grip(k, -side)));
         self.snap = None;
         let near_start = cx.camera.project(o, cx.size).is_some_and(|at| at.distance(px) <= START_PX);
@@ -1304,7 +1319,8 @@ impl StretchTool {
                     d.grip(b, PADLOCK_RADIUS, Some(fill), Some(WHITE), PointShape::Padlock);
                     continue;
                 }
-                let color = if active == Some(k) { axis_ink(k) } else { GREY };
+                let hovered = matches!(self.over, Over::Grip { k: on, .. } if on == k);
+                let color = if active == Some(k) || hovered { axis_ink(k) } else { GREY };
                 d.pen(Pen::dimension(if active == Some(k) { color } else { AXIS_GREY })).line(a, b);
                 for (side, at) in [(-1.0, a), (1.0, b)] {
                     let fill = if self.over == (Over::Grip { k, side }) { color } else { WHITE };
@@ -1631,6 +1647,7 @@ impl Tool for StretchTool {
             (State::Grips, true, Mode::Normal) if matches!(self.over, Over::Handle(_)) => {
                 t!("tool.stretch.hint.interior", copy_key = copy_key(), alt_key = alt_key())
             }
+            (State::Grips, true, Mode::Normal) if self.axis.or(cx.axis_lock).is_none() => t!("tool.stretch.hint.axis"),
             (State::Grips, true, Mode::Normal) => t!("tool.stretch.hint.grip", copy_key = copy_key(), alt_key = alt_key()),
             (State::Cutter { .. }, _, _) => t!("tool.stretch.hint.cutter"),
             (State::Stretch { handle: Some(h), .. }, _, _) if !h.end => t!("tool.stretch.hint.stretch_interior", alt_key = alt_key()),
@@ -1729,8 +1746,13 @@ impl Tool for StretchTool {
         }
     }
 
+    fn rests_until(&self) -> Option<f64> {
+        self.resting.map(|(_, since)| since + REST)
+    }
+
     fn leave(&mut self) {
         self.over = Over::Nothing;
+        self.resting = None;
         self.adding = None;
         self.picker.leave();
         self.snap = None;

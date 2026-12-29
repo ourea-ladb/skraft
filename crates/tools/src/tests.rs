@@ -3893,6 +3893,7 @@ fn stretch_tool_cutters_are_dragged_added_and_removed() {
     e.input(ToolInput::Hover { px: at(&e, 150.0) });
     assert_eq!(cutters(&e), Vec::<i64>::new());
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(600.0, 150.0, 18.0)) });
+    e.rest();
     e.input(ToolInput::Hover { px: at(&e, 150.0) });
     assert_eq!(cutters(&e), vec![300]);
     // Dragged from 300 to 450.
@@ -3972,6 +3973,7 @@ fn stretch_tool_refuses_an_interior_handle_with_nothing_to_move() {
     let (mut e, a) = drilled_board_editor(&[100.0, 500.0]);
     let on_axis = |x: f64| DVec3::new(x, 150.0, 18.0);
     e.input(ToolInput::Hover { px: px(&e, on_axis(600.0)) });
+    e.rest();
     e.set_copy(true);
     click(&mut e, DVec3::new(200.0, 100.0, 18.0));
     e.set_copy(false);
@@ -3992,6 +3994,7 @@ fn stretch_tool_moves_an_interior_section() {
     // The red axis active, a second cutter at 200: the section 200–300 (the hole at 250) gets a
     // handle, drawn when hovered (bold, with its arrows).
     e.input(ToolInput::Hover { px: px(&e, on_axis(600.0)) });
+    e.rest();
     e.set_copy(true);
     click(&mut e, DVec3::new(200.0, 100.0, 18.0));
     e.set_copy(false);
@@ -4056,6 +4059,45 @@ fn stretch_tool_moves_an_interior_section() {
     assert_eq!(stretched(&e, a), ((0.0, 600.0), vec![100.0, 290.0, 500.0]), "{}", e.status());
 }
 
+/// The active axis changes by resting on another's grip, not by crossing it; Esc lets the part go.
+#[test]
+fn stretch_tool_changes_axis_by_resting_on_a_grip() {
+    let (mut e, _) = drilled_board_editor(&[]);
+    // By where the cutters cross: along X their planes are at one x, along Y at one y.
+    let axis = |e: &Editor| {
+        let v = e.view();
+        v.drawing.fills.first().map(|f| if (f.corners[0].x - f.corners[2].x).abs() < 1e-6 { 0 } else { 1 })
+    };
+    let (red, green, away) = (DVec3::new(600.0, 150.0, 18.0), DVec3::new(300.0, 300.0, 18.0), DVec3::new(150.0, 50.0, 18.0));
+    let cross = |e: &mut Editor, p: DVec3| {
+        let px = px(e, p);
+        e.input(ToolInput::Hover { px });
+    };
+    // Crossed, none active yet: nothing, however long the cursor then stays elsewhere.
+    cross(&mut e, red);
+    assert_eq!(axis(&e), None);
+    cross(&mut e, away);
+    e.rest();
+    assert_eq!(axis(&e), None);
+    cross(&mut e, red);
+    e.rest();
+    assert_eq!(axis(&e), Some(0));
+    // Another's crossed: the axis stays; rested on: it changes, by the app's clock alone.
+    cross(&mut e, green);
+    assert_eq!(axis(&e), Some(0));
+    cross(&mut e, away);
+    e.rest();
+    assert_eq!(axis(&e), Some(0));
+    e.tick(10.0);
+    cross(&mut e, green);
+    assert!(e.tick(10.2), "asked to be called again");
+    assert_eq!(axis(&e), Some(0));
+    e.tick(10.4);
+    assert_eq!(axis(&e), Some(1));
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(e.selection().is_empty());
+}
+
 /// The end sections' handles (issue #76): an end pulled as by its grip, from a start point taken
 /// anywhere, so that a point of the part, not its end face, lands on a guide.
 #[test]
@@ -4069,6 +4111,7 @@ fn stretch_tool_pulls_an_end_section_from_a_point_of_its_own() {
 
     // One cutter, in the middle: the end section's handle held by Shift, its start on the hole.
     e.input(ToolInput::Hover { px: px(&e, on_axis(600.0)) });
+    e.rest();
     e.input(ToolInput::Hover { px: px(&e, on_axis(400.0)) });
     e.set_shift(true);
     click(&mut e, on_axis(500.0));

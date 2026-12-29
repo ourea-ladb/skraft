@@ -996,6 +996,9 @@ fn tool_input_one(e: &mut Editor, input: &Input) -> Result<Value, Error> {
             for t in inputs {
                 e.input(t);
             }
+            if matches!(input, Input::Hover(_)) {
+                e.rest();
+            }
             Ok(match px {
                 Some(px) => json!({ "px": px, "status": e.status() }),
                 None => json!({ "status": e.status() }),

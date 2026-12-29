@@ -276,9 +276,14 @@ OCL's `STATE_STRETCH_START`:
 
 - A grip at the centre of each face of the box (not drawn), a round point drawn over
   everything and taken near it on screen, seen or not — 30 px for the active axis's
-  (`GRIP_PX`), 10 for the others' (the nearer the eye first when two coincide). Hovering a grip
-  makes its axis the active one (the arrow keys lock one); the active axis is dashed between
-  its grips in its colour, the others in grey.
+  (`GRIP_PX`), 10 for the others' (the nearer the eye first when two coincide). Resting on
+  a grip for 0.3 s (`REST`), or pulling it, makes its axis the active one (the arrow keys lock
+  one); the active axis is dashed between its grips in its colour, the others in grey, a grip
+  hovered in its own. **Why** a rest and not the hover alone, as OCL: the handles run from one
+  end of the axis to the other, and the other axes' grips, crossed on the way to them or to a
+  cutter, changed the axis each time. A state of its own, left by Esc, was tried: the rest alone
+  does as well, without one more Esc to let the part go. The editor gives the tool its hover
+  again once the time has come (`Tool::rests_until`, `Editor::tick`).
 - The active axis's cutters are translucent planes across the box, 50 px wider than it, drawn
   in the scene (hidden behind faces, as OCL's `view.draw`; **why:** over everything they were
   unreadable), taken inside on screen or near their outline (`CUTTER_PX`): pressed and dragged

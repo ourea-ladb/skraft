@@ -1516,12 +1516,27 @@ impl Editor {
     }
 
     /// The time now (seconds, the app's clock): a point hovered long enough becomes tracked.
-    /// Returns whether a point is being hovered towards that, or the tool's preview moves while
-    /// the kernel computes it (« Panneauter »'s dots turning): the app should call again soon,
-    /// even without input.
+    /// Returns whether a point is being hovered towards that, the cursor rests on something the
+    /// tool waits on ([`Tool::rests_until`](tools::Tool::rests_until)), or the tool's preview
+    /// moves while the kernel computes it (« Panneauter »'s dots turning): the app should call
+    /// again soon, even without input.
     pub fn tick(&mut self, now: f64) -> bool {
         let tracking = self.track(now);
-        tracking || self.panel_job.is_some() || self.projection_job.is_some() || self.redoing_at().is_some()
+        if self.tool.rests_until().is_some_and(|until| now >= until) {
+            self.rehover();
+        }
+        let resting = self.tool.rests_until().is_some();
+        tracking || resting || self.panel_job.is_some() || self.projection_job.is_some() || self.redoing_at().is_some()
+    }
+
+    /// The cursor taken as rested where it is, whatever the time: a pilot's hover, given at one
+    /// point with no clock behind it (docs/control-protocol.md).
+    pub fn rest(&mut self) {
+        if let Some(until) = self.tool.rests_until() {
+            let now = std::mem::replace(&mut self.now, until);
+            self.rehover();
+            self.now = now;
+        }
     }
 
     /// [`Editor::tick`]'s point hovered towards being tracked.

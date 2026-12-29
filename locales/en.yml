@@ -2289,6 +2289,7 @@ tool:
       gather: "Multiple selection: click an instance to add or remove it · release Shift to stretch the selection"
       gather_body: "Multiple selection: click a body to add or remove it · release Shift to stretch the selection"
       one_module: "The parts to stretch must be in the same module. Choose other parts (Esc: clear the selection)"
+      axis: "Click a handle to stretch, or pause on it to choose its axis · arrows: lock an axis"
       grip: "Click a handle to stretch · drag a cutting plane to move it · arrows: lock an axis · hold %{copy_key}: add a cutting plane · hold %{alt_key}: delete a cutting plane · %{alt_key}: make unique"
       add: "Click to add the cutting plane"
       remove: "Click a cutting plane to delete it (deleting the last one locks the axis)"

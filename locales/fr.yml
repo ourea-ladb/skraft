@@ -2494,6 +2494,7 @@ tool:
       gather_body: "Sélection multiple : cliquer un corps pour l'ajouter ou le retirer · relâcher Maj pour étirer la sélection"
       # Parts picked at any depth (« Pièces ») in more than one module.
       one_module: "Les pièces à étirer doivent être dans un même module : en choisir d'autres (Échap pour relâcher)"
+      axis: "Cliquer une poignée pour étirer, ou s'y arrêter pour choisir son axe · flèches : bloquer un axe"
       grip: "Cliquer une poignée pour étirer · glisser un plan de coupe pour le déplacer · flèches : bloquer un axe · %{copy_key} maintenu : ajouter un plan de coupe · %{alt_key} maintenu : supprimer un plan de coupe · %{alt_key} : rendre unique"
       add: "Cliquer pour ajouter le plan de coupe"
       remove: "Cliquer un plan de coupe pour le supprimer (le dernier : bloquer l'axe)"
