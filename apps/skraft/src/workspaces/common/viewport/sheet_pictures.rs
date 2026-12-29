@@ -17,6 +17,8 @@ pub(super) struct SheetPicture {
     pub(super) texture: egui::TextureId,
     /// The margin past its frame it was drawn with.
     margin: f64,
+    /// Its frame's size.
+    size: glam::DVec2,
     stamp: u64,
     images: usize,
     seen: u64,
@@ -31,7 +33,9 @@ impl Viewport {
         self.sheet
             .iter()
             .filter(|((d, _), _)| *d == doc)
-            .map(|((_, v), p)| (*v, crate::workspaces::drawing::sheet::ReadyPicture { texture: p.texture, margin: p.margin }))
+            .map(|((_, v), p)| {
+                (*v, crate::workspaces::drawing::sheet::ReadyPicture { texture: p.texture, margin: p.margin, frame: p.size })
+            })
             .collect()
     }
 
@@ -55,6 +59,10 @@ impl Viewport {
         for w in wanted {
             if let Some(p) = self.sheet.get_mut(&(doc, w.slot)) {
                 p.seen = now;
+                // The same picture for a frame of another size: stretched over it.
+                if p.stamp == w.stamp {
+                    p.size = w.frame;
+                }
             }
         }
         let sizes = self.sheet.iter().map(|(k, p)| (*k, p.picture.bytes(), p.seen));
@@ -124,13 +132,15 @@ impl Viewport {
                     p.stamp = w.stamp;
                     p.images = images;
                     p.margin = w.margin;
+                    p.size = w.frame;
                 }
                 _ => {
                     let picture = renderer.new_picture(device, size);
                     draw_sheet_picture(renderer, state, scene, &look, w, &picture);
                     let texture = state.renderer.write().register_native_texture(device, picture.display_view(), wgpu::FilterMode::Linear);
-                    if let Some(old) =
-                        self.sheet.insert(key, SheetPicture { picture, texture, margin: w.margin, stamp: w.stamp, images, seen: now })
+                    if let Some(old) = self
+                        .sheet
+                        .insert(key, SheetPicture { picture, texture, margin: w.margin, size: w.frame, stamp: w.stamp, images, seen: now })
                     {
                         self.sheet_freed.push(old.texture);
                     }
@@ -233,9 +243,16 @@ fn draw_sheet_picture(
             }
         }
     }
+    // White whatever the light: each colour far over it.
+    let bleached = vec![BLEACHED; if w.white { palette.len() } else { 0 }];
+    let (palette, textures, overlays) = if w.white { (&bleached[..], &[][..], &[][..]) } else { (palette, textures, overlays) };
     let mut frame = super::stills::still_frame(theme, (palette, textures, overlays), w.camera.0, w.camera.1, &batches, ppp);
     // The paper's ground; its lines over the picture.
     frame.background = [1.0, 1.0, 1.0];
+    if w.white {
+        let [r, g, b, _] = BLEACHED;
+        (frame.style.face_front, frame.style.face_back) = ([r, g, b], [r, g, b]);
+    }
     frame.style.edges = w.edges;
     (frame.style.edge_soft, frame.style.hide_tangent) = super::tangent_ink(theme, w.tangent_edges);
     frame.overlay = &overlay;
@@ -261,6 +278,10 @@ fn unpremultiply(px: &mut [u8]) {
         }
     }
 }
+
+/// The colour of what is drawn white ([`crate::workspaces::drawing::sheet::Wanted::white`]): the
+/// darkest face's share of light still white.
+const BLEACHED: [f32; 4] = [100.0, 100.0, 100.0, 1.0];
 
 /// The time the views' pictures of a sheet may take per frame (milliseconds): the others wait
 /// for the next.

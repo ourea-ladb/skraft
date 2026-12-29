@@ -31,7 +31,25 @@ pub struct LinesJob {
     stamp: u64,
 }
 
+/// The longest a view's lines may take to be computed at each frame of a gesture (milliseconds),
+/// and the most triangles tried without knowing.
+const LIVE_MS: f64 = 10.0;
+const LIVE_TRIANGLES: usize = 20_000;
+
+/// The lines computed within the frames of a gesture, for `stamp`.
+struct Live {
+    stamp: u64,
+    lines: Option<Arc<ViewLines>>,
+    /// How long they take (milliseconds), of late.
+    took: f64,
+}
+
 impl LinesJob {
+    /// What they stand for: what is seen, from where.
+    pub fn stamp(&self) -> u64 {
+        self.stamp
+    }
+
     /// The job of the view `r` showing `placed`; none while a part's mesh is not there yet.
     pub fn of(e: &Editor, r: &Resolved<'_>, placed: &[skraft_model::PlacedPart]) -> Option<LinesJob> {
         let mut meshes = Vec::new();
@@ -109,6 +127,8 @@ struct Asked {
 pub struct LinesCache {
     done: HashMap<ViewSlot, (u64, Arc<ViewLines>)>,
     asked: Vec<Asked>,
+    /// Those of the gesture under way.
+    gesture: HashMap<ViewSlot, Live>,
     #[cfg(not(target_arch = "wasm32"))]
     running: HashMap<ViewSlot, (u64, std::sync::mpsc::Receiver<ViewLines>)>,
     /// The threads alive, those whose result is no longer wanted included.
@@ -132,19 +152,47 @@ impl std::fmt::Debug for LinesCache {
 }
 
 impl LinesCache {
-    /// The lines of `slot` as last computed (perhaps for an older stamp, while new ones are on
-    /// their way); `job` asked for when its stamp is new, `first` before the others. Are its
-    /// lines still to come?
+    /// The lines of `slot`, never those of another look: none while they are on their way (its
+    /// picture stands in for them, [`super::wanted_picture`]); `job` asked for when its stamp is
+    /// new, `first` before the others. Are its lines still to come?
     pub fn get(&mut self, slot: ViewSlot, job: Option<&Arc<LinesJob>>, first: bool) -> (Option<Arc<ViewLines>>, bool) {
         let last = self.done.get(&slot).map(|d| d.1.clone());
         let Some(job) = job else { return (last, false) };
         if self.done.get(&slot).is_some_and(|d| d.0 == job.stamp) {
+            self.gesture.remove(&slot);
             return (last, false);
         }
         if !self.is_running(slot, job.stamp) {
             self.asked.push(Asked { slot, job: job.clone(), first });
         }
-        (last, true)
+        // A gesture's last ones meanwhile.
+        (self.gesture.get(&slot).filter(|l| l.stamp == job.stamp).and_then(|l| l.lines.clone()), true)
+    }
+
+    /// The lines of `slot` during a gesture, computed at once from the meshes; none when they take
+    /// too long to follow it.
+    pub fn now(&mut self, slot: ViewSlot, job: Option<&Arc<LinesJob>>) -> Option<Arc<ViewLines>> {
+        let job = job?;
+        if let Some((_, lines)) = self.done.get(&slot).filter(|d| d.0 == job.stamp) {
+            return Some(lines.clone());
+        }
+        let last = self.gesture.get(&slot);
+        if let Some(l) = last.filter(|l| l.stamp == job.stamp) {
+            return l.lines.clone();
+        }
+        let before = last.map(|l| l.took);
+        let quick = before
+            .map_or_else(|| job.meshes.iter().map(|(m, _)| m.indices.len() / 3).sum::<usize>() <= LIVE_TRIANGLES, |took| took <= LIVE_MS);
+        if !quick {
+            return None;
+        }
+        let start = web_time::Instant::now();
+        let lines = Some(Arc::new(skraft_tools::hidden_lines::hidden_lines(&job.meshes, &job.look)));
+        let took = start.elapsed().as_secs_f64() * 1e3;
+        // One frame held up says nothing.
+        let took = before.map_or(took, |b| (3.0 * b + took) / 4.0);
+        self.gesture.insert(slot, Live { stamp: job.stamp, lines: lines.clone(), took });
+        lines
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -246,6 +294,7 @@ impl LinesCache {
     /// Forgets the views not in `kept`.
     pub fn retain(&mut self, kept: &HashSet<Id>) {
         self.done.retain(|(v, _), _| kept.contains(v));
+        self.gesture.retain(|(v, _), _| kept.contains(v));
         #[cfg(not(target_arch = "wasm32"))]
         self.running.retain(|(v, _), _| kept.contains(v));
     }
@@ -306,6 +355,18 @@ mod tests {
         wait_for(&mut c, b);
         assert!(!c.get(a, Some(&job(1)), true).1, "still done");
         assert!(!c.get(b, Some(&job(2)), true).1, "still done");
+    }
+
+    #[test]
+    fn a_gestures_lines_come_at_once_and_an_older_look_s_never() {
+        let mut c = LinesCache::default();
+        let slot = (Id(4), None);
+        assert!(c.now(slot, Some(&job(1))).is_some(), "at once");
+        let (lines, busy) = c.get(slot, Some(&job(1)), true);
+        assert!(lines.is_some() && busy, "kept until the exact ones");
+        assert!(c.get(slot, Some(&job(2)), true).0.is_none(), "not those of another look");
+        c.gesture.get_mut(&slot).unwrap().took = 2.0 * LIVE_MS;
+        assert!(c.now(slot, Some(&job(3))).is_none(), "too slow to follow");
     }
 
     #[test]

@@ -701,11 +701,13 @@ fn framed_picture(
         camera,
         parts: f.parts.clone(),
         lines: None,
+        white: false,
         images: f.images.clone(),
         clear: false,
         edges: true,
         tangent_edges,
         margin: 0.0,
+        frame: DVec2::ZERO,
         stamp,
     };
     if f.stamp != Some(stamp) || !ready.contains_key(&SLOT) {

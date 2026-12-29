@@ -1201,6 +1201,13 @@ mod tests {
         assert!(visible.parts.is_empty() && all.parts.is_empty());
         assert!(!visible.lines.unwrap().hidden && all.lines.unwrap().hidden);
         assert_ne!(visible.stamp, all.stamp);
+        // Until its lines come, its parts white stand in for them, in the styles of lines alone.
+        let without = |style| {
+            wanted_picture((id, None), style, false, Default::default(), &r, &data, None, false, egui::vec2(400.0, 300.0), 2.0).unwrap()
+        };
+        let stand_in = without(ViewStyle::VisibleLines);
+        assert!(stand_in.white && stand_in.edges && !stand_in.parts.is_empty() && stand_in.stamp != visible.stamp);
+        assert!(!visible.white && !without(ViewStyle::Hybrid).white);
         let visible_lines = picture_stamp(&e, id, ViewStyle::VisibleLines);
 
         // A material it does not use: nothing to draw again.

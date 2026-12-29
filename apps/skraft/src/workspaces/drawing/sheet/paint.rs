@@ -459,14 +459,16 @@ fn draw_view(
     // last drawn, under its frame.
     let slot = slot_of(el.id, v, shown.projection);
     if let Some(got) = ready.get(&slot) {
-        // Past its frame by the margin it was drawn with.
-        let m = DVec2::splat(got.margin);
-        draw_picture(painter, got.texture, pv.quad(lo - m, hi + m));
+        // As large as the frame it was drawn for, past it by its margin.
+        let (middle, half) = ((lo + hi) / 2.0, got.frame / 2.0 + DVec2::splat(got.margin));
+        draw_picture(painter, got.texture, pv.quad(middle - half, middle + half));
     }
     let seen = painter.clip_rect().intersects(rect);
-    // Its lines as last computed (new ones on their way when it changed).
+    // Its lines: none while they are on their way. Under a gesture, computed with it.
     let got = if !seen || !v.style.lines() {
         None
+    } else if !std::ptr::eq(d, e.document().drawing()) {
+        lines.now(slot, data.lines.as_ref())
     } else {
         let (got, busy) = lines.get(slot, data.lines.as_ref(), !level.printed);
         if busy {

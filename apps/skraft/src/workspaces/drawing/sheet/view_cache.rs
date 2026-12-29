@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// How many looks of a view are kept: two projections, and a gesture's last frames.
+const LOOKS_KEPT: usize = 8;
+
 /// What each view shows (its parts, its box, what its lines are computed from), kept while
 /// the document and its meshes stay as they are: a sheet drawn again computes none of it.
 #[derive(Clone, Debug, Default)]
@@ -168,8 +171,13 @@ impl ViewsCache {
             self.key = key;
             self.views.clear();
         }
+        // Turned by a gesture, a look a frame: the last few kept.
+        let look = (id, e_key(r));
+        if !self.views.contains_key(&look) && self.views.keys().filter(|k| k.0 == id).count() >= LOOKS_KEPT {
+            self.views.retain(|k, _| k.0 != id);
+        }
         self.views
-            .entry((id, e_key(r)))
+            .entry(look)
             .or_insert_with(|| {
                 let placed = e.document().subject_parts(r);
                 let mut by_part: HashMap<Id, Vec<Placed>> = HashMap::new();
