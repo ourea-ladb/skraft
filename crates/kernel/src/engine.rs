@@ -1598,6 +1598,12 @@ mod tests {
         assert!((solid.volume().unwrap() - 6000.0).abs() < 1e-6);
         assert_eq!(solid.measured.volume.get(), Some(&solid.volume().unwrap()), "kept");
         assert!(copy.measured.volume.get().is_none() && solid.bounds().is_ok());
+        // Its box from elsewhere: its vertices' until it comes.
+        let cylinder = Solid::new_cylinder(DVec3::ZERO, 4.0, 30.0).unwrap();
+        assert_eq!(cylinder.known_bounds(), cylinder.vertex_bounds());
+        let exact = (DVec3::new(-4.0, -4.0, 0.0), DVec3::new(4.0, 4.0, 30.0));
+        cylinder.keep_bounds(exact);
+        assert_eq!(cylinder.known_bounds(), Some(exact));
         assert_eq!(solid, copy, "the same record: equal");
         assert_eq!(serde_json::to_string(&solid).unwrap(), serde_json::to_string(&copy).unwrap(), "never saved");
     }

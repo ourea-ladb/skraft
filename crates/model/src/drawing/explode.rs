@@ -49,7 +49,7 @@ pub(super) fn move_apart(doc: &Document, parts: &mut [PlacedPart], explode: DVec
     let mut pieces: Vec<Piece> = parts
         .iter()
         .map(|p| {
-            let (lo, hi) = p.shape.bounds().ok().or_else(|| p.shape.vertex_bounds()).unwrap_or_default();
+            let (lo, hi) = p.shape.known_bounds().unwrap_or_default();
             Piece { chain: p.path.chain().collect(), bounds: crate::kernel::placed_bounds(&p.transform, lo, hi), shift: DVec3::ZERO }
         })
         .collect();

@@ -478,7 +478,7 @@ pub fn shown(
 /// The occurrences of what group `of` gathers, as the model is now.
 pub fn paths_in_group(doc: &Document, of: &PartsGroup) -> Vec<EntityPath> {
     let tolerance = tolerance(&doc.settings().units);
-    let mut rows = rows(doc, |s| s.bounds().ok().or_else(|| s.vertex_bounds()));
+    let mut rows = rows(doc, |s| s.known_bounds());
     if let PartsGroup::Material { material, .. } = of {
         rows.retain(|r| r.material == Some(*material));
     }
