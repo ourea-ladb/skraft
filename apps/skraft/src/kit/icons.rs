@@ -9,6 +9,7 @@ macro_rules! icon {
 }
 
 icon!(SELECT, "select");
+icon!(SELECT_ALL, "select_all");
 icon!(CUBOID, "cuboid");
 icon!(CYLINDER, "cylinder");
 icon!(REGULAR_PRISM, "regular_prism");
@@ -88,6 +89,7 @@ icon!(REMOTE, "remote");
 icon!(MATERIALS, "materials");
 icon!(EYE, "eye");
 icon!(EYE_OFF, "eye_off");
+icon!(SHOW_ALL, "show_all");
 icon!(EDIT, "edit");
 // A parts list row's check box, a mini-tool (docs/ui/parts-list.md#checked-parts): empty,
 // checked, some of a group checked.
@@ -210,6 +212,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.difference" => SUBTRACT,
         "tool.intersection" => INTERSECT,
         "edit.erase" => ERASE,
+        "edit.select_all" => SELECT_ALL,
         "edit.group" => MAKE_GROUP,
         "edit.ungroup" => UNGROUP,
         "edit.make_unique" => UNIQUE,
@@ -231,6 +234,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "view.hide_rest_of_part" => HIDE_REST_PART,
         "view.show_result" => SHOW_RESULT,
         "view.show_hidden" => EYE,
+        "view.show_all" => SHOW_ALL,
         "view.materials" => MATERIALS,
         "view.section" => SECTION,
         "view.zoom_extents" => EXTENTS,

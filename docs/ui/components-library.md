@@ -178,9 +178,9 @@ Decision [0038](../decisions/0038-components-library-card.md).
   in `tools` (`skraft_tools::search`: `Matcher`, `fold`; no UI, tested), the search field in
   the app (`search::field`), at the top of both cards' contents, under their header (in the
   card, under its tabs); the list under them takes the height left.
-- **The field**: a magnifier, the hint « Rechercher », a ✕ inside its right end to clear it
-  (drawn on the field's centre line, the buttons' pointer over it, not the text cursor), Esc in
-  it clears it too. The line is the field's height (`search::line_height`), its items
+- **The field**: a magnifier, then the kit's text field (`live_field`) with the hint
+  « Rechercher »; its « × » clears it, shown once something is typed, and Esc in it clears it
+  too. The line is the field's height (`OPTION_HEIGHT`), its items
   `search::GAP` apart (6 pt), the field as far from what is above it (the navigator's title
   bar line, the card's tabs) and from the list under it. In the navigator, over the whole
   width; in the

@@ -47,8 +47,55 @@ impl SkraftApp {
         }
     }
 
+    /// Why `id`, disabled, cannot run now, if known: said on its row of the palette
+    /// (docs/ui/commands.md#shortcuts-and-command-palette).
+    pub(super) fn why_off(&self, id: &str) -> Option<String> {
+        if commands::recent_slot(id).is_some() {
+            return Some(t!("command_off.file_missing"));
+        }
+        let Some(d) = self.docs.active() else { return Some(t!("command_off.document")) };
+        if let Some(why) = crate::workspaces::drawing::commands::why_off(d, id) {
+            return Some(why);
+        }
+        if let Some(why) = self.refusal(id) {
+            return Some(crate::kit::style::upper_first(&why));
+        }
+        let e = &d.editor;
+        let on_sheet = d.workspace.stage == crate::workspaces::Stage::Sheet;
+        // What it needs is there: something under way holds it.
+        let held = match id {
+            "file.export" => true,
+            "edit.undo" | "edit.redo" | "components.purge" => e.busy(),
+            "edit.cut" | "edit.copy" => !on_sheet && e.anything_selected(),
+            "edit.paste" | "edit.paste_in_place" => {
+                !on_sheet && self.clipboard.as_ref().is_some_and(|c| matches!(c.content, Copied::Model(_)))
+            }
+            "edit.imprint" => e.open_part().is_none(),
+            _ => false,
+        };
+        if held {
+            return Some(t!("command_off.under_way"));
+        }
+        if id == "edit.imprint" || crate::app::tool_of(id).is_some_and(|k| k.whole_parts()) {
+            return Some(t!("command_off.whole_parts"));
+        }
+        commands::needs(id)
+    }
+
+    /// Can `id` never run in this build (a workspace unfinished, listed in debug builds only; what
+    /// the web has not): not a command for the palette to show greyed?
+    pub(super) fn never_runs(&self, id: &str) -> bool {
+        match id {
+            "app.quit" | "app.remote_control" | "app.updates" => cfg!(target_arch = "wasm32"),
+            id => commands::workspace_of(id).is_some_and(|w| !crate::workspaces::listed().any(|l| l.id == w)),
+        }
+    }
+
     /// Can `id` run now?
     pub(super) fn enabled(&self, id: &str) -> bool {
+        if self.never_runs(id) {
+            return false;
+        }
         // Without a document (the start page): only what opens one, and the app's own.
         let Some(d) = self.docs.active() else {
             return match id {
@@ -64,7 +111,7 @@ impl SkraftApp {
                 | "app.journal" => true,
                 "debug.kit_gallery" | "debug.crash_app" => self.debug_menu,
                 "view.next_tab" | "view.previous_tab" => self.docs.len() > 0,
-                "app.quit" | "app.remote_control" | "app.updates" => !cfg!(target_arch = "wasm32"),
+                "app.quit" | "app.remote_control" | "app.updates" => true,
                 _ if let Some(k) = commands::recent_slot(id) => self.recent_openable(k),
                 _ => PanelId::from_command(id).is_some(),
             };
@@ -105,9 +152,6 @@ impl SkraftApp {
             // A tool taking whole parts: none in a part open, whose bodies tools take there
             // (docs/model/opening-a-part.md#tools-taking-whole-parts).
             id if crate::app::tool_of(id).is_some_and(|k| k.whole_parts()) => e.open_part().is_none(),
-            // Listed by this build (an unfinished one in debug builds only).
-            id if let Some(w) = commands::workspace_of(id) => crate::workspaces::listed().any(|l| l.id == w),
-            "app.quit" | "app.remote_control" | "app.updates" => !cfg!(target_arch = "wasm32"),
             _ if let Some(k) = commands::recent_slot(id) => self.recent_openable(k),
             _ => commands::find(id).is_some(),
         }

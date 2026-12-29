@@ -100,7 +100,13 @@ pub const WORKSPACES: &[Workspace] = &[
         // The library's.
         commands: &["components.purge", "edit.move_out"],
         panels: None,
-        fixed: group("selection", || t!("ribbon.group.selection"), &["tool.select", "tool.erase"], &["tool.select", "tool.erase"]),
+        fixed: group(
+            "selection",
+            || t!("ribbon.group.selection"),
+            &["tool.select", "tool.erase", "edit.select_all"],
+            &["tool.select", "tool.erase"],
+        )
+        .breaks(&["edit.select_all"]),
         tabs: &[
             Tab {
                 id: "build",
@@ -188,7 +194,8 @@ pub const WORKSPACES: &[Workspace] = &[
         commands: &[],
         // The table and the view alone.
         panels: Some(&[]),
-        fixed: group("selection", || t!("ribbon.group.selection"), &["tool.select"], &["tool.select"]),
+        fixed: group("selection", || t!("ribbon.group.selection"), &["tool.select", "edit.select_all"], &["tool.select"])
+            .breaks(&["edit.select_all"]),
         tabs: &[Tab {
             id: "list",
             label: || t!("ribbon.tab.list"),
@@ -214,7 +221,13 @@ pub const WORKSPACES: &[Workspace] = &[
             crate::window::dock::PanelId::Navigator,
             crate::window::dock::PanelId::Library,
         ]),
-        fixed: group("selection", || t!("ribbon.group.selection"), &["tool.select", "edit.erase"], &["tool.select", "edit.erase"]),
+        fixed: group(
+            "selection",
+            || t!("ribbon.group.selection"),
+            &["tool.select", "edit.erase", "edit.select_all"],
+            &["tool.select", "edit.erase"],
+        )
+        .breaks(&["edit.select_all"]),
         tabs: &[Tab {
             id: "sheet",
             label: || t!("ribbon.tab.sheet"),

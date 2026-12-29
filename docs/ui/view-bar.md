@@ -23,7 +23,8 @@ pointer, as the quick tools' card
 ## The commands
 
 The standard views (one button opening their menu), zoom extents, perspective / parallel (lit in
-perspective), X-ray, shadows, section, grid, axes, guides, silhouettes, show hidden; then the level's
+perspective), X-ray, shadows, section, grid, axes, guides, silhouettes, show hidden, show all
+(« Tout afficher »); then the level's
 group: hide the rest of the model, hide the rest of the part, the combined result. Pinned by
 default: views, zoom extents, perspective, X-ray, section and the level's group. The Materials panel is not in it: a panel, not a view setting (`view.materials`, from
 the command palette or a shortcut, shows it).
@@ -53,7 +54,8 @@ a level, the group says what that level offers.
 - **The bar stays still**: it is centred as if the whole group were shown (`view_bar::bar`
   adds the buttons left out to the height it keeps), the group filling its foot as it comes.
 - **The ▾ menu** lists them last, after a line; disabled where they do not act, its note
-  saying where they do when hovered ([Widgets](interface.md#widgets), `pin_menu`).
+  saying where they do when hovered ([Widgets](interface.md#widgets), `pin_menu`), as it says
+  what any other disabled row needs (`commands::needs`).
 
 ## Left or right
 
