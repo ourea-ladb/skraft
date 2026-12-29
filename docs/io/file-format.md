@@ -33,14 +33,14 @@ model.skraft
   ([Tape measure and guides](../tools/tape-measure.md)), the drawing's presentations, sheets and compositions
   ([Drawing](../ui/drawing.md)), the catalog (`catalog`: its three tables, `materials`,
   `coverings`, `finishes`; an item's optional `description` and `url` written only when given), the settings
-  (`settings`: display, units, the prices' `currency`; missing: default values), the cutting diagrams' settings per group (`cutting`: material, standard dimension, settings; [Parts list](../ui/parts-list.md)). Its solids are the **names** of their entries. Indented,
+  (`settings`: display, units, the prices' `currency`; missing: default values), the cutting diagrams' settings per group (`cutting`: material, standard dimension, settings; [Parts list](../ui/parts-list.md)),
+  the parts list's sort and numbering (`parts_options`, only once set; [Parts list](../ui/parts-list.md#sorting)). Its solids are the **names** of their entries. Indented,
   arrays of plain values on one line (`"transform": [1.0, 0.0, …]`): read with `unzip -p
   model.skraft document.json`.
 - **`view.json`** (`FileView`): how the file was last seen, not part of the document — the
   workspace it was shown in ([Workspaces](../ui/workspaces.md#the-documents-workspace)), the 3D
   camera (its `roll` only when a free orbit left one, [Interaction](../tools/interaction.md#navigation);
-  without it, none), the drawing's active sheet and board camera ([Drawing](../ui/drawing.md)), and the
-  parts list's sort strategy ([Parts list](../ui/parts-list.md#sorting)). Written
+  without it, none), the drawing's active sheet and board camera ([Drawing](../ui/drawing.md)). Written
   at each save, beside the document, never in its history: changing it neither modifies the
   document nor is undone, so a view changed and closed without saving is not kept. Absent when
   it holds nothing (`Document::to_file` writes none); missing or unreadable, it never fails an
@@ -226,6 +226,7 @@ The steps so far:
 | 8 | 2026-12-14 | A generator keeps its frames, its parts' axes read from them ([decision 0085](../decisions/0085-generators-keep-their-frames.md)): an output's `placement` → `frame`, its value the same |
 | 9 | 2026-12-20 | The code's names follow the control protocol's ([Bodies](../model/bodies.md#the-model)): a part's `defs` → `bodies` and its `bodies` → `children` (a component's part, a generator's `source`), an occurrence's and a generator's output's `def` → `body`, a property definition's `applies_to` values `body` → `body_occurrence` and `body_def` → `body` |
 | 10 | 2026-12-20 | A module holds its `children`, as a part does ([Data model](../model/data-model.md)): a module's `occurrences` → `children`, a property definition's `applies_to` value `occurrence` → `component_occurrence` |
+| 11 | 2026-12-29 | The parts list's sort is the document's ([decision 0097](../decisions/0097-parts-list-options-in-the-document.md)): `view.json`'s `parts_sort` → the document's `parts_options` (put in its JSON before the steps, `catch_up::with_view`), one that does not read dropped |
  **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 

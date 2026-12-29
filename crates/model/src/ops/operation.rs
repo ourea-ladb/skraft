@@ -523,6 +523,9 @@ pub enum Operation {
     /// (`None`: the defaults again); changes in a row to one group undo in one go
     /// (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     SetCutting { material: Id, dim: StdDim, settings: Option<crate::cutting::CuttingSettings> },
+    /// Sets the parts list's options: its sort strategies and its rows' numbering
+    /// (docs/ui/parts-list.md#sorting).
+    SetPartsOptions(crate::cutlist::PartsOptions),
     /// Renames or recolours a material.
     EditMaterial { material: Id, name: String, color: [u8; 3] },
     /// Sets an item's description and URL, each optional (empty: none); changes in a row to one
@@ -784,6 +787,7 @@ impl Operation {
             Operation::SetMaterialKind { .. } => t!("operation.set_material_kind"),
             Operation::SetMaterialSpec { .. } | Operation::SetMaterialRates { .. } => t!("operation.edit_material"),
             Operation::SetCutting { .. } => t!("operation.set_cutting"),
+            Operation::SetPartsOptions(_) => t!("operation.set_parts_options"),
             Operation::SetCoat { .. } | Operation::SetCoats { .. } => t!("operation.edit_material"),
             Operation::DeleteMaterial { .. } => t!("operation.delete_material"),
             Operation::PurgeMaterials => t!("operation.purge_materials"),

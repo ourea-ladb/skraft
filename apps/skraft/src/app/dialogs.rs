@@ -238,34 +238,38 @@ impl SkraftApp {
         }
     }
 
-    /// Opens the parts list's options' box on the shown document's sort strategy (decision 0081).
+    /// Opens the parts list's options' box on the shown document's (docs/ui/parts-list.md#sorting).
     pub(super) fn open_parts_options(&mut self) {
         let Some(d) = self.docs.active() else { return };
-        self.parts_options = Some(crate::workspaces::parts::dialogs::options::Dialog::new(d.id, d.parts_list.strategy()));
+        self.parts_options = Some(crate::workspaces::parts::dialogs::options::Dialog::new(d.id, d.parts_list.options(d.editor.document())));
     }
 
-    /// The parts list's options' box: what it validates is the document's strategy, kept beside
-    /// it — not modified nor undone (decision 0081).
+    /// The parts list's options' box: what it validates is the document's, undone as any
+    /// change.
     pub(super) fn parts_options_dialog(&mut self, ctx: &egui::Context) {
         use crate::workspaces::parts::dialogs::options::Answer;
-        use skraft_model::cutlist::PartsSort;
+        use skraft_model::cutlist::PartsOptions;
         let Some(dialog) = &mut self.parts_options else { return };
         let Some(d) = self.docs.by_id_mut(dialog.doc) else {
             self.parts_options = None;
             return;
         };
-        let names = self.prefs.presets.names::<PartsSort>();
+        let names = self.prefs.presets.names::<PartsOptions>();
         match dialog.show(ctx, &names) {
             Answer::Open => {}
             Answer::Cancel => self.parts_options = None,
-            Answer::Run(sort) => {
-                d.parts_list.strategy = Some(sort);
+            Answer::Run(options) => {
+                if d.editor.document().parts_options() != Some(&options)
+                    && let Err(e) = d.editor.apply(skraft_model::Operation::SetPartsOptions(options))
+                {
+                    self.toasts.push(Note::error(t!("notice.op_failed", op = t!("operation.set_parts_options")), e));
+                }
                 self.parts_options = None;
             }
-            Answer::Preset(event, sort) => {
+            Answer::Preset(event, options) => {
                 let units = d.editor.document().settings().units.clone();
-                if let Some(sort) = self.prefs.presets.handle(event, &sort, &units).filled(&mut self.toasts) {
-                    dialog.sort = sort.complete();
+                if let Some(options) = self.prefs.presets.handle(event, &options, &units).filled(&mut self.toasts) {
+                    dialog.options = options.complete();
                 }
             }
         }

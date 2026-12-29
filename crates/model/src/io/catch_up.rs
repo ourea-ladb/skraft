@@ -21,6 +21,7 @@ const STEPS: &[Step] = &[
     generator_frames,
     body_occurrences,
     module_children,
+    parts_options,
 ];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
@@ -299,6 +300,26 @@ fn module_children(document: &mut Value) {
         for kind in kinds.iter_mut().filter(|k| k.as_str() == Some("occurrence")) {
             *kind = Value::String("component_occurrence".to_owned());
         }
+    }
+}
+
+/// Before the steps run on `document`, written at `revision`: what a step takes from the file's
+/// `view.json` put where it looks for it.
+pub(crate) fn with_view(revision: u32, document: &mut Value, mut view: Value) {
+    if revision <= 10
+        && let (Some(sort), Some(document)) = (view.get_mut("parts_sort"), document.as_object_mut())
+    {
+        document.insert("parts_sort".to_owned(), sort.take());
+    }
+}
+
+/// 10 → 11 (2026-12-29): the parts list's sort is the document's (docs/ui/parts-list.md#sorting):
+/// `view.json`'s `parts_sort`, put in the document by [`with_view`], becomes its
+/// `parts_options`. One that does not read is dropped, as it was: the user's defaults.
+fn parts_options(document: &mut Value) {
+    let Some(sort) = document.as_object_mut().and_then(|d| d.remove("parts_sort")) else { return };
+    if sort.is_object() && serde_json::from_value::<crate::cutlist::PartsOptions>(sort.clone()).is_ok() {
+        document["parts_options"] = sort;
     }
 }
 

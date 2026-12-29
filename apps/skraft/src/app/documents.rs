@@ -77,8 +77,6 @@ impl SkraftApp {
                     if let Some(board) = &view.board {
                         d.sheet.restore(d.editor.document().drawing(), board);
                     }
-                    // Its parts list's sort strategy; none: the user's defaults (decision 0081).
-                    d.parts_list.strategy = view.parts_sort.clone().map(skraft_model::cutlist::PartsSort::complete);
                 }
             }
             Err(_) => self.toasts.push(Note::info(t!("toast.too_many_documents", max = crate::docs::MAX_OPEN))),
@@ -428,12 +426,7 @@ impl SkraftApp {
 
     /// How document `d` is seen, which its file keeps (docs/io/file-format.md).
     pub(super) fn file_view_of(d: &crate::docs::Doc) -> FileView {
-        FileView {
-            workspace: Some(d.workspace.id.to_owned()),
-            camera: Some(d.editor.camera.seen()),
-            board: d.sheet.seen(),
-            parts_sort: d.parts_list.strategy.clone(),
-        }
+        FileView { workspace: Some(d.workspace.id.to_owned()), camera: Some(d.editor.camera.seen()), board: d.sheet.seen() }
     }
 
     /// Draws document `id`'s picture of its model for its file (docs/io/file-format.md), in the

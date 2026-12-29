@@ -163,6 +163,7 @@ impl Document {
             prop_defs: self.prop_defs.clone(),
             // A fragment's groups are the target's: no cutting settings.
             cutting: Vec::new(),
+            parts_options: None,
             assets: self.assets.clone(),
             drawing: Arc::default(),
             // The parts made pasted keep their shape, not their generator.

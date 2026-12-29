@@ -87,7 +87,7 @@ state and link the records behind it.
 | 0078 | [Generators: parts made from a source, kept with their parameters](0078-generators-parts-made-from-a-source.md) | accepted (2026-12-09; built) |
 | 0079 | [A panel's edges along a circular arc are exact](0079-paneling-exact-curved-edges.md) | accepted (2026-12-10) |
 | 0080 | [Printing goes through a PDF, drawn on one canvas with the screen](0080-printing-through-pdf-one-canvas.md) | accepted (2026-12-11; built) |
-| 0081 | [The parts list is sorted by a strategy kept with the file](0081-parts-list-sort-strategy.md) | accepted (2026-12-13; built) |
+| 0081 | [The parts list is sorted by a strategy kept with the file](0081-parts-list-sort-strategy.md) | accepted (2026-12-13; built; amended 2026-12-29 by 0097) |
 | 0082 | [The parts list is filtered by a search, its letters the whole model's](0082-parts-list-filter.md) | accepted (2026-12-13; built) |
 | 0083 | [Parts are checked in the parts list, apart from the 3D selection](0083-parts-list-checked-parts.md) | accepted (2026-12-14; built) |
 | 0084 | [Stretch keeps a profile's arcs circular, and never loses a profile in silence](0084-stretch-keeps-profile-arcs-circular.md) | accepted (2026-12-14; built) |
@@ -103,3 +103,4 @@ state and link the records behind it.
 | 0094 | [A part is projected exactly, its machinings read on its final shape](0094-a-part-projected-its-machinings-read-on-the-final-shape.md) | accepted (2026-12-23; projection built; amended 2026-12-29 by 0096) |
 | 0095 | [Flat files are laid out line by line: a layer's name, its stroke, its fill](0095-flat-files-laid-out-line-by-line.md) | accepted (2026-12-23; built; amended 2026-12-29 by 0096) |
 | 0096 | [Machinings that cut the outline are written apart from it, by the tree of bodies](0096-machinings-apart-from-the-outline.md) | accepted (2026-12-29; built) |
+| 0097 | [The parts list's sort and numbering are the document's](0097-parts-list-options-in-the-document.md) | accepted (2026-12-29; built) |

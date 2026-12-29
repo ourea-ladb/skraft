@@ -5,9 +5,11 @@
 //! dimension, each group its stock's measure at the cutting dimensions, its mass and its cost.
 //! The parts list shows it, the cutting diagrams are built from it.
 
+use std::cmp::Ordering;
 use std::sync::Arc;
 
 use glam::DVec3;
+use skraft_i18n::NameKey;
 use skraft_kernel::Solid;
 
 use serde::{Deserialize, Serialize};
@@ -15,22 +17,54 @@ use serde::{Deserialize, Serialize};
 use crate::document::{ComponentKind, Document, EntityPath, Fit, Id, MaterialSpec, Spec, Std, StdDim};
 use crate::{FastMap, Source, Units};
 
-/// How the parts list sorts its groups and their rows, kept beside the document
-/// (docs/decisions/0081-parts-list-sort-strategy.md): each an ordered list of keys, the first
-/// deciding, the next ones between equals; equal on all, the model's order.
+/// The parts list's options, the document's (docs/ui/parts-list.md#sorting): how it sorts its
+/// groups and their rows — each an ordered list of keys, the first deciding, the next ones
+/// between equals; equal on all, the model's order — and how it numbers its rows in that order.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct PartsSort {
+pub struct PartsOptions {
     pub groups: Vec<SortKey<GroupKey>>,
     pub parts: Vec<SortKey<PartKey>>,
+    pub numbering: Numbering,
 }
 
-impl Default for PartsSort {
+/// How the rows are numbered, OpenCutList's: letters starting again at each group, unless told
+/// otherwise (docs/ui/parts-list.md#numbering).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Numbering {
+    pub style: NumberStyle,
+    /// One sequence through every group, no two rows alike; else each group starts again.
+    pub continuous: bool,
+}
+
+/// What a row's number is written with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NumberStyle {
+    /// A, B… Z, AA…
+    #[default]
+    Letters,
+    /// 1, 2, 3…
+    Digits,
+}
+
+impl NumberStyle {
+    /// The `n`-th number (0 the first).
+    pub fn text(self, n: usize) -> String {
+        match self {
+            NumberStyle::Letters => letter(n),
+            NumberStyle::Digits => (n + 1).to_string(),
+        }
+    }
+}
+
+impl Default for PartsOptions {
     /// OpenCutList's: the groups by type and name, the widest and thickest first; the parts the
     /// thickest, longest, widest and most numerous first, then by name.
     fn default() -> Self {
         let (up, down) = (true, false);
-        PartsSort {
+        PartsOptions {
             groups: vec![
                 SortKey::new(GroupKey::Type, up),
                 SortKey::new(GroupKey::Name, up),
@@ -44,11 +78,12 @@ impl Default for PartsSort {
                 SortKey::new(PartKey::Quantity, down),
                 SortKey::new(PartKey::Name, up),
             ],
+            numbering: Numbering::default(),
         }
     }
 }
 
-impl PartsSort {
+impl PartsOptions {
     /// Each list with every key once, in its order: a key it lacks (an older file's, or one a
     /// later version adds) appended ascending, a key repeated dropped.
     pub fn complete(mut self) -> Self {
@@ -136,9 +171,11 @@ pub struct Row {
     pub paths: Vec<EntityPath>,
     /// Its thickness larger than its width: its axes to check (« Réorienter »).
     pub suspect: bool,
-    /// Its place in its group (0 first), in the order the rows come: its letter on the diagrams,
-    /// whatever the list's sort (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
+    /// Its place (0 first) in its group, or in the whole list when its numbering is continuous:
+    /// its number wherever it is told apart, and its colour on the diagrams ([`arrange`]).
     pub number: usize,
+    /// What [`Row::number`] is written with.
+    pub numbered: NumberStyle,
 }
 
 impl Row {
@@ -151,9 +188,9 @@ impl Row {
         self.paths.len()
     }
 
-    /// Its letter on the diagrams: A, B… Z, AA, AB…
-    pub fn letter(&self) -> String {
-        letter(self.number)
+    /// Its number as written: on the list, its print and the diagrams.
+    pub fn number_text(&self) -> String {
+        self.numbered.text(self.number)
     }
 }
 
@@ -165,7 +202,7 @@ pub struct RowKey {
 }
 
 /// The `n`-th letter (0: A): A… Z, AA… AZ, BA…
-pub fn letter(mut n: usize) -> String {
+fn letter(mut n: usize) -> String {
     let mut out = Vec::new();
     loop {
         out.push(b'A' + (n % 26) as u8);
@@ -209,6 +246,7 @@ pub fn rows(doc: &Document, bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3
                 paths: Vec::new(),
                 suspect,
                 number: 0,
+                numbered: NumberStyle::default(),
             });
             out.len() - 1
         });
@@ -319,6 +357,88 @@ pub fn groups(doc: &Document, rows: Vec<Row>, tolerance: f64) -> Vec<Group> {
     out
 }
 
+/// Sorts the groups and their rows by the strategy `s`, then numbers the rows in that order
+/// as `s.numbering` says (docs/decisions/0081-parts-list-sort-strategy.md): the materials' groups by its keys, then
+/// the parts without material, then the components bought, last; equal on every key, as they
+/// came.
+/// Lengths compared as shown, rounded to `step` (mm, the document's last decimal): 18 and
+/// 18.0004 are one thickness.
+pub fn arrange(groups: &mut [Group], s: &PartsOptions, step: f64) {
+    let shown = |x: f64| if step > 0.0 && x.is_finite() { (x / step).round() } else { x };
+    let text = NameKey::new;
+    let rank = |g: &Group| match &g.kind {
+        GroupKind::Material { .. } => 0,
+        GroupKind::None => 1,
+        GroupKind::Bought => 2,
+    };
+    // A material's type in OpenCutList's order; a standard's width and thickness (a profile's
+    // section both, a sheet's or solid wood's a thickness only).
+    let kind = |g: &Group| match g.category {
+        Category::Solid => 0,
+        Category::Sheet => 1,
+        Category::Profile => 2,
+        Category::Generic => 3,
+        Category::Bought => 4,
+    };
+    let std = |g: &Group| match &g.kind {
+        GroupKind::Material { dim: StdDim::Section([w, t]), .. } => (*w, *t),
+        GroupKind::Material { dim, .. } => (0.0, dim_key(*dim)[0]),
+        _ => (0.0, 0.0),
+    };
+    let by_group = |a: &Group, b: &Group, k: GroupKey| match k {
+        GroupKey::Type => kind(a).cmp(&kind(b)),
+        GroupKey::Name => match (&a.kind, &b.kind) {
+            (GroupKind::Material { name: x, .. }, GroupKind::Material { name: y, .. }) => text(x).cmp(&text(y)),
+            _ => Ordering::Equal,
+        },
+        GroupKey::Width => shown(std(a).0).total_cmp(&shown(std(b).0)),
+        GroupKey::Thickness => shown(std(a).1).total_cmp(&shown(std(b).1)),
+    };
+    groups.sort_by(|a, b| {
+        s.groups.iter().fold(rank(a).cmp(&rank(b)), |o, k| {
+            o.then_with(|| {
+                let o = by_group(a, b, k.key);
+                if k.ascending { o } else { o.reverse() }
+            })
+        })
+    });
+    let dim = |r: &Row, i: usize| r.dims.map_or(f64::NEG_INFINITY, |d| shown(d[i]));
+    let by_part = |a: &Row, b: &Row, k: PartKey| match k {
+        PartKey::Thickness => dim(a, 2).total_cmp(&dim(b, 2)),
+        PartKey::Length => dim(a, 0).total_cmp(&dim(b, 0)),
+        PartKey::Width => dim(a, 1).total_cmp(&dim(b, 1)),
+        PartKey::Quantity => a.quantity().cmp(&b.quantity()),
+        PartKey::Name => text(&a.name).cmp(&text(&b.name)),
+    };
+    let mut next = 0;
+    for g in groups {
+        g.rows.sort_by(|a, b| {
+            s.parts.iter().fold(Ordering::Equal, |o, k| {
+                o.then_with(|| {
+                    let o = by_part(a, b, k.key);
+                    if k.ascending { o } else { o.reverse() }
+                })
+            })
+        });
+        if !s.numbering.continuous {
+            next = 0;
+        }
+        for r in &mut g.rows {
+            (r.number, r.numbered) = (next, s.numbering.style);
+            next += 1;
+        }
+    }
+}
+
+/// Gives the rows of `groups` (what a selection or a search leaves) their numbers in `whole`
+/// (the whole model's groups): a part keeps its number whatever is left (decision 0082).
+pub fn keep_numbers(groups: &mut [Group], whole: &[Group]) {
+    let numbers: FastMap<RowKey, usize> = whole.iter().flat_map(|g| &g.rows).map(|r| (r.key(), r.number)).collect();
+    for r in groups.iter_mut().flat_map(|g| &mut g.rows) {
+        r.number = numbers.get(&r.key()).copied().unwrap_or(r.number);
+    }
+}
+
 /// A group's category and allowances (length, width), from its material's type.
 fn category_of(spec: Option<&Spec>, article: bool) -> (Category, Option<[f64; 2]>) {
     let given = |l: f64, w: f64| (l != 0.0 || w != 0.0).then_some([l, w]);
@@ -426,9 +546,10 @@ mod tests {
 
     #[test]
     fn a_sort_strategy_holds_each_key_once() {
-        let s = PartsSort {
+        let s = PartsOptions {
             groups: vec![SortKey::new(GroupKey::Width, false), SortKey::new(GroupKey::Width, true)],
             parts: vec![SortKey::new(PartKey::Name, false)],
+            numbering: Numbering::default(),
         }
         .complete();
         // The first of a key repeated kept, the keys lacking added ascending after the others.
@@ -439,7 +560,7 @@ mod tests {
         );
         assert_eq!(s.parts.len(), PartKey::ALL.len());
         assert!(s.parts[1..].iter().all(|k| k.ascending));
-        assert_eq!(PartsSort::default().complete(), PartsSort::default());
+        assert_eq!(PartsOptions::default().complete(), PartsOptions::default());
     }
     use crate::{Allowance2, History, MaterialKind, Operation, Primitive, Scope, TypeSpec};
 

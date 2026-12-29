@@ -29,7 +29,7 @@ placed, in which material, of which size, how many.
 - **A row per hand** (OpenCutList's flipped parts): the occurrences placed mirrored — an odd
   number of mirrors along their path, the sign of their world placement's determinant
   (`Listed::mirrored`) — are a row of their own (`Row::mirrored`, its key `RowKey`: component
-  and hand), with its own letter on the diagrams; the same name, and the copy tools' mirror
+  and hand), with its own number; the same name, and the copy tools' mirror
   icon at the name's right end, an `info_mark` (the kit's info ink, a blue), an
   `info_separator` between it and the pencil (OpenCutList's info icons before its mini-tools; « Cette pièce est en miroir par
   rapport à sa définition »). Components bought alike. **Unless symmetric**
@@ -135,16 +135,34 @@ placed, in which material, of which size, how many.
 - **Lengths compared as shown**, rounded to the document's last decimal (`arrange`): a part
   18.0004 thick is 18 thick, and the next key decides. Names compare as the navigator's
   ([Sorting](interface.md#sorting), `NameKey`): case and accents ignored, numbers as numbers.
-- **The letters follow it** (`Row::number`, set by `arrange`): A the first row of its group, on
-  the list, its print and the cutting diagrams, whose lists of parts are in that order too.
-- **Kept beside the document** (`FileView::parts_sort`, its file's `view.json`): changing it
-  neither modifies the document nor is undone; written at the next save. A document without one
-  follows the user's defaults (« Mes valeurs par défaut »).
+- **The numbers follow it** ([Numbering](#numbering)), on the list, its print and the cutting
+  diagrams, whose lists of parts are in that order too.
+- **In the document** (`Document::parts_options`, a `cutlist::PartsOptions`: the strategies and
+  the numbering), set by `Operation::SetPartsOptions`: undone as any change, each validation a step
+  of its own ([decision 0097](../decisions/0097-parts-list-options-in-the-document.md)). A document
+  without options follows the user's defaults (« Mes valeurs par défaut »).
 - **Set in « Options »** (the gear at the list's title bar's right end, `parts_list:options`;
   `parts/dialogs/options.rs`), an action box of [Presets and action boxes](presets.md): its
   « Tri » tab, each strategy a section, its keys in a `sort_list` two thirds of the box's width,
-  centred, each key a box dragged into its place, its direction's button at its right end;
-  « Valider » sets the document's strategy, « Préréglages » keep it (`parts_sort`).
+  centred, each key a box dragged into its place, its direction's button at its right end; its
+  « Numérotation » tab ([Numbering](#numbering)). « Valider » sets the document's options,
+  « Préréglages » keep them (dictionary `parts_sort`).
+
+## Numbering
+
+A row's number (« N° ») is the mark a part is told by: on the list, its print, the cutting diagrams
+and their exports. [Decision 0097](../decisions/0097-parts-list-options-in-the-document.md),
+OpenCutList's two options (`cutlist::Numbering`, the « Numérotation » tab):
+
+- **« Repères »** (`NumberStyle`): letters (A, B… Z, AA…), the default, or numbers from 1.
+- **« Suite »** (`continuous`): by group, the default, each group starting again, so that parts of
+  two groups may be marked alike; or continuous, one sequence through the groups in their order,
+  the bought items last, no two rows alike.
+
+`cutlist::arrange` sorts the groups and gives each row its place (`Row::number`) and what it is
+written with (`Row::numbered`); `Row::number_text` writes it, everywhere. The colour on the
+diagrams is the place's: continuous, two groups no longer share theirs. A part added or
+resized may shift the numbers after it: none is held yet.
 
 ## The cut list and the diagrams' settings, in the model
 
@@ -283,12 +301,12 @@ draws them) **mirrored to its origin** (`Frame`: the solver lays from its own co
 a small cross on its corner, what the margins leave dashed (OpenCutList's `bin-trimming`; a
 bar's two ends). On it:
 
-- **the parts in their letter's colour** (`skraft_theme::part_colors`, [Look](../render/look.md#part-colours)):
-  a soft fill, a deeper outline; their letter in the middle, sized to the room; their **cutting
+- **the parts in their number's colour** (`skraft_theme::part_colors`, [Look](../render/look.md#part-colours)):
+  a soft fill, a deeper outline; their number in the middle, sized to the room; their **cutting
   dimensions as OpenCutList places them**, along the edges on the origin's side, at their far
   ends — from the top left, the length at the top right, the width turned a quarter at the
   bottom left —, placed by their figures' ink so as to stand as far from both edges of their
-  corner (`dim_spots`), sized to the room, dropped when they do not fit or touch the letter, in
+  corner (`dim_spots`), sized to the room, dropped when they do not fit or touch the number, in
   the error's colour when an allowance makes them differ from the part's; a turned part marked
   « ↻ » in its origin's corner. A bar's lengths are written under it. The kept offcuts are
   hatched lightly, their sizes over them as a part's, in the faint ink;
@@ -304,7 +322,7 @@ bar's two ends). On it:
   it); a cut is never made there;
 - a part hovered lights — **outlined in the accent, its fill kept** (`draw::lit`), inwards on its
   cutting rectangle whatever its shape, a thin line of the ground's colour within, but on a small
-  part. **Why** not a fill: it would read as another letter's colour, and hide the part's own —
+  part. **Why** not a fill: it would read as another number's colour, and hide the part's own —
   and **marks its own occurrence in the view** (on each identical sheet drawn once): the copies
   of an item are alike to the solver, so they are dealt in the diagram's order, sheet by sheet,
   the n-th piece of a row its n-th occurrence (`copies`, OpenCutList's `position_in_batch`);
@@ -337,9 +355,8 @@ solvers lay rectangles whatever it is.
 summary, none hatched. **Why**: its solver's solution is each sheet's placements only, the toolpaths
 being the CAM's; its offcuts come with `skraft-packing`'s decision 0003, step 2.
 
-**A part's letter** (`Row::number`, `Row::letter`: A, B… Z, AA…) is its row's place in its group,
-in the order the rows come — the same on the diagram and in the block's first column, « N° »,
-whatever the list's sort, where it is drawn on its colour on the diagrams (`diagram::part_colors`).
+**A part's number** ([Numbering](#numbering)) is the same on the diagram and in the first column, « N° », of
+the list's block and of the diagram's own list, where it is drawn on its colour (`diagram::part_colors`).
 
 
 
@@ -353,7 +370,7 @@ selects nothing in the view; it checks parts of its own ([Checked parts](#checke
   selected in the context edited (`selected_path`, `leads_to`) —, its quantity theirs, the groups,
   totals and diagrams theirs; a line says so above the summary (« Pièces de la sélection
   seulement »). A selection holding no part (a guide): the whole model. Built again when the
-  selection changes (`selection_key`). Each part keeps its whole model's letter (decision 0082).
+  selection changes (`selection_key`). Each part keeps its whole model's number (decision 0082).
 - **A row clicked opens [the part's box](#a-parts-box)**, as its pencil, the pencil lit while
   the row is hovered; **a row hovered marks its occurrences in the view**, as a navigator's row
   (`Editor::set_parts_hover`, `Action::HoverParts`).
@@ -400,8 +417,8 @@ selects nothing in the view; it checks parts of its own ([Checked parts](#checke
   cutting diagrams see the parts left; with a selection, both apply. A line says so above the
   summary (« Pièces de la recherche seulement »); nothing left, « Aucune pièce ne correspond à
   la recherche ».
-- **The letters are the whole model's** (`keep_letters`): the groups built and lettered over
-  every part first, the parts left then given theirs: a part keeps its letter whatever the
+- **The numbers are the whole model's** (`keep_numbers`): the groups built and numbered over
+  every part first, the parts left then given theirs: a part keeps its number whatever the
   selection or the search leaves, on the list and its diagrams.
 - **For the session**, per document (`PartsListState::filter`), never in the file. A
   structure (`Filter`): the text now, edges, badges and attributes with their features.

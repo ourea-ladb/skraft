@@ -273,16 +273,9 @@ fn a_file_keeps_how_it_was_seen_beside_the_document() {
         frame: glam::DMat3::IDENTITY,
     };
     let board = SeenBoard { sheet: Some(Id(7)), presentation: Some(Id(3)), pan: glam::DVec2::new(10.0, -20.0), zoom: 1.5 };
-    let sort = crate::cutlist::PartsSort::default();
-    let seen = FileView { workspace: Some("cut_list".into()), camera: Some(camera), board: Some(board), parts_sort: Some(sort) };
+    let seen = FileView { workspace: Some("cut_list".into()), camera: Some(camera), board: Some(board) };
     let file = doc.to_file_seen(&seen).unwrap();
     assert_eq!(Document::file_view(&file), seen);
-    // A sort that does not read (a key of a later version) is left out alone.
-    let mut entries = unzip(&file);
-    let mut json: serde_json::Value = serde_json::from_slice(&entries["view.json"]).unwrap();
-    json["parts_sort"]["parts"][0]["key"] = "badges".into();
-    entries.insert("view.json".into(), serde_json::to_vec(&json).unwrap());
-    assert_eq!(Document::file_view(&rezip(&entries)), FileView { parts_sort: None, ..seen.clone() });
     // A camera of a version without a roll has none.
     let mut json: serde_json::Value = serde_json::from_slice(&unzip(&file)["view.json"]).unwrap();
     json["camera"].as_object_mut().unwrap().remove("roll");
@@ -351,4 +344,38 @@ fn a_file_with_an_unknown_material_is_refused() {
     let broken = json.replace(&format!("\"finish\":{}", m.0), "\"finish\":999");
     assert_ne!(broken, json);
     assert!(Document::from_json(&broken).is_err());
+}
+
+/// The parts list's options are the document's; a file of revision 10 kept its sort in
+/// `view.json` (docs/io/file-format.md#revisions).
+#[test]
+fn the_parts_list_options_are_the_documents() {
+    use crate::cutlist::{NumberStyle, Numbering, PartKey, PartsOptions, SortKey};
+    let mut h = History::new(Document::new());
+    assert_eq!(h.document().parts_options(), None);
+    let options = PartsOptions {
+        parts: vec![SortKey::new(PartKey::Name, false)],
+        numbering: Numbering { style: NumberStyle::Digits, continuous: true },
+        ..Default::default()
+    };
+    h.apply(Operation::SetPartsOptions(options.clone())).unwrap();
+    let options = options.complete();
+    let file = h.document().to_file().unwrap();
+    assert_eq!(Document::from_file(&file).unwrap().parts_options(), Some(&options));
+    h.undo();
+    assert_eq!(h.document().parts_options(), None, "undone as any change");
+
+    let older = |view: serde_json::Value| {
+        let mut entries = unzip(&h.document().to_file().unwrap());
+        let mut manifest: serde_json::Value = serde_json::from_slice(&entries["manifest.json"]).unwrap();
+        manifest["revision"] = 10.into();
+        entries.insert("manifest.json".into(), serde_json::to_vec(&manifest).unwrap());
+        entries.insert("view.json".into(), serde_json::to_vec(&view).unwrap());
+        Document::from_file(&rezip(&entries)).unwrap().parts_options().cloned()
+    };
+    let sort = |key: &str| serde_json::json!({ "parts_sort": { "groups": [], "parts": [{ "key": key, "ascending": false }] } });
+    let read = older(sort("name")).unwrap();
+    assert_eq!((read.parts[0], read.numbering), (SortKey::new(PartKey::Name, false), Numbering::default()));
+    assert_eq!(older(sort("badges")), None, "one that does not read: the user's defaults");
+    assert_eq!(older(serde_json::json!({})), None);
 }

@@ -1,6 +1,7 @@
 # The parts list is sorted by a strategy kept with the file
 
-- Status: accepted (2026-12-13; built)
+- Status: accepted (2026-12-13; built; amended 2026-12-29 by
+  [0097](0097-parts-list-options-in-the-document.md): the strategy is kept in the document)
 - Design: [Parts list](../ui/parts-list.md#sorting)
 - Follows [0064](0064-material-standards-and-parts-list-groups.md) (the groups) and
   [0066](0066-cutting-plans-in-the-parts-list.md) (the parts' letters)

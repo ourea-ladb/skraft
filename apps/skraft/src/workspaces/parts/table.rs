@@ -8,19 +8,17 @@
 //! each block by a column's header; a row chosen selects its occurrences in the view, one
 //! selected in the view lights its row.
 
-use std::cmp::Ordering;
-
 use egui::{Align, Layout, Sense, vec2};
 use egui_extras::{Column as TableColumn, TableBuilder};
 use skraft_i18n::t;
-use skraft_model::{EntityPath, FastMap, FastSet, Fit, Operation, Spec, StdDim, TypeSpec, Units};
+use skraft_model::{EntityPath, FastSet, Fit, Operation, Spec, StdDim, TypeSpec, Units};
 use skraft_tools::Editor;
 
 use crate::commands::Action;
 use crate::kit::style::{Tip, bold};
 
 use skraft_model::cutlist::{
-    Category, Group, GroupKey, GroupKind, PartKey, PartsSort, Row, RowKey, Total, dim_key, groups, rows, tolerance,
+    Category, Group, GroupKind, PartsOptions, Row, RowKey, Total, arrange, dim_key, groups, keep_numbers, rows, tolerance,
 };
 
 pub(crate) mod print;
@@ -33,74 +31,6 @@ fn summary_key() -> egui::Id {
 /// A group's key among its document's groups: what it gathers.
 fn group_key(g: &Group) -> egui::Id {
     egui::Id::unique("parts_list_group").with(format!("{:?}", g.kind))
-}
-
-/// Sorts the groups and their rows by the strategy `s`, then letters the rows in that order
-/// (docs/decisions/0081-parts-list-sort-strategy.md): the materials' groups by its keys, then
-/// the parts without material, then the components bought, last; equal on every key, as they
-/// came.
-/// Lengths compared as shown, rounded to `step` (mm, the document's last decimal): 18 and
-/// 18.0004 are one thickness.
-pub fn arrange(groups: &mut [Group], s: &PartsSort, step: f64) {
-    let shown = |x: f64| if step > 0.0 && x.is_finite() { (x / step).round() } else { x };
-    let text = skraft_i18n::NameKey::new;
-    let rank = |g: &Group| match &g.kind {
-        GroupKind::Material { .. } => 0,
-        GroupKind::None => 1,
-        GroupKind::Bought => 2,
-    };
-    // A material's type in OpenCutList's order; a standard's width and thickness (a profile's
-    // section both, a sheet's or solid wood's a thickness only).
-    let kind = |g: &Group| match g.category {
-        Category::Solid => 0,
-        Category::Sheet => 1,
-        Category::Profile => 2,
-        Category::Generic => 3,
-        Category::Bought => 4,
-    };
-    let std = |g: &Group| match &g.kind {
-        GroupKind::Material { dim: StdDim::Section([w, t]), .. } => (*w, *t),
-        GroupKind::Material { dim, .. } => (0.0, dim_key(*dim)[0]),
-        _ => (0.0, 0.0),
-    };
-    let by_group = |a: &Group, b: &Group, k: GroupKey| match k {
-        GroupKey::Type => kind(a).cmp(&kind(b)),
-        GroupKey::Name => match (&a.kind, &b.kind) {
-            (GroupKind::Material { name: x, .. }, GroupKind::Material { name: y, .. }) => text(x).cmp(&text(y)),
-            _ => Ordering::Equal,
-        },
-        GroupKey::Width => shown(std(a).0).total_cmp(&shown(std(b).0)),
-        GroupKey::Thickness => shown(std(a).1).total_cmp(&shown(std(b).1)),
-    };
-    groups.sort_by(|a, b| {
-        s.groups.iter().fold(rank(a).cmp(&rank(b)), |o, k| {
-            o.then_with(|| {
-                let o = by_group(a, b, k.key);
-                if k.ascending { o } else { o.reverse() }
-            })
-        })
-    });
-    let dim = |r: &Row, i: usize| r.dims.map_or(f64::NEG_INFINITY, |d| shown(d[i]));
-    let by_part = |a: &Row, b: &Row, k: PartKey| match k {
-        PartKey::Thickness => dim(a, 2).total_cmp(&dim(b, 2)),
-        PartKey::Length => dim(a, 0).total_cmp(&dim(b, 0)),
-        PartKey::Width => dim(a, 1).total_cmp(&dim(b, 1)),
-        PartKey::Quantity => a.quantity().cmp(&b.quantity()),
-        PartKey::Name => text(&a.name).cmp(&text(&b.name)),
-    };
-    for g in groups {
-        g.rows.sort_by(|a, b| {
-            s.parts.iter().fold(Ordering::Equal, |o, k| {
-                o.then_with(|| {
-                    let o = by_part(a, b, k.key);
-                    if k.ascending { o } else { o.reverse() }
-                })
-            })
-        });
-        for (k, r) in g.rows.iter_mut().enumerate() {
-            r.number = k;
-        }
-    }
 }
 
 /// A group's columns, as OpenCutList's per type: a sheet's thickness and a profile's section are
@@ -235,7 +165,7 @@ impl Column {
                 row.dims.map_or_else(|| "—".to_owned(), |d| units.number(d[k] + if with { cut.map_or(0.0, |c| c[k]) } else { 0.0 }))
             }
             None if self == Column::Quantity => row.quantity().to_string(),
-            None if self == Column::Number => row.letter(),
+            None if self == Column::Number => row.number_text(),
             None => row.name.clone(),
         }
     }
@@ -245,7 +175,7 @@ impl Column {
 /// a filter.
 struct Built {
     revision: u64,
-    strategy: PartsSort,
+    options: PartsOptions,
     selected: u64,
     filter: Filter,
     groups: Vec<Group>,
@@ -335,17 +265,14 @@ impl Checked {
     }
 }
 
-/// A document's parts list as shown: its sort strategy, its groups hidden,
+/// A document's parts list as shown: its groups hidden,
 /// the block to scroll to, and its groups kept for the history's revision (built again while a
 /// shape is not known yet: the kernel is computing it).
 #[derive(Default)]
 pub struct PartsListState {
-    /// The document's sort strategy, kept beside it (`FileView::parts_sort`); none: the user's
-    /// defaults.
-    pub strategy: Option<PartsSort>,
     /// The user's defaults (« Mes valeurs par défaut » of the options' box), for a document
-    /// without a strategy: given by the app each frame.
-    pub defaults: PartsSort,
+    /// without options of its own: given by the app each frame.
+    pub defaults: PartsOptions,
     hidden: FastSet<egui::Id>,
     scroll_to: Option<egui::Id>,
     /// The block last scrolled to and when (`egui`'s time): lit a moment, to be found at once.
@@ -380,18 +307,18 @@ impl PartsListState {
         self.groups(editor).iter().find(same).map(group_key)
     }
 
-    /// The sort strategy the list follows: the document's, else the user's defaults.
-    pub fn strategy(&self) -> PartsSort {
-        self.strategy.clone().unwrap_or_else(|| self.defaults.clone())
+    /// The options the list follows: the document's, else the user's defaults.
+    pub fn options(&self, doc: &skraft_model::Document) -> PartsOptions {
+        doc.parts_options().unwrap_or(&self.defaults).clone()
     }
 
     fn groups(&mut self, editor: &Editor) -> &[Group] {
         let revision = editor.history().revision();
         let selected = selection_key(editor);
-        let strategy = self.strategy();
+        let options = self.options(editor.document());
         let fresh = self.groups.as_ref().is_some_and(|b| {
             b.revision == revision
-                && b.strategy == strategy
+                && b.options == options
                 && b.selected == selected
                 && b.filter == self.filter
                 && b.groups.iter().flat_map(|g| &g.rows).all(|r| r.dims.is_some())
@@ -401,9 +328,9 @@ impl PartsListState {
             let doc = editor.document();
             let tolerance = tolerance(&doc.settings().units);
             let all = rows(doc, |shape| scene.bounds_of(shape).or_else(|| shape.vertex_bounds()));
-            // The whole model's groups, in the strategy's order, lettered (decision 0081).
+            // The whole model's groups, in the strategy's order, numbered (decision 0081).
             let mut whole = groups(doc, all.clone(), tolerance);
-            arrange(&mut whole, &strategy, 2.0 * tolerance);
+            arrange(&mut whole, &options, 2.0 * tolerance);
             // The selection's parts only, as OpenCutList's list of a selection: each row its
             // occurrences selected; a selection holding none, the whole model.
             let chosen: Vec<Row> = all
@@ -415,13 +342,13 @@ impl PartsListState {
                 .collect();
             self.filtered = !chosen.is_empty();
             let groups = if self.filtered || self.filter.is_active() {
-                // What the selection and the search leave, each part its whole model's letter
+                // What the selection and the search leave, each part its whole model's number
                 // (decision 0082).
                 let kept = if self.filtered { chosen } else { all };
                 let kept: Vec<Row> = kept.into_iter().filter(|r| self.filter.keeps(r)).collect();
                 let mut groups = groups(doc, kept, tolerance);
-                arrange(&mut groups, &strategy, 2.0 * tolerance);
-                keep_letters(&mut groups, &whole);
+                arrange(&mut groups, &options, 2.0 * tolerance);
+                keep_numbers(&mut groups, &whole);
                 groups
             } else {
                 whole
@@ -432,7 +359,7 @@ impl PartsListState {
             } else {
                 self.checked.prune(&groups);
             }
-            self.groups = Some(Built { revision, strategy, selected, filter: self.filter.clone(), groups });
+            self.groups = Some(Built { revision, options, selected, filter: self.filter.clone(), groups });
         }
         self.groups.as_ref().map_or(&[], |b| &b.groups)
     }
@@ -887,15 +814,6 @@ fn least_width(spacing: f32, g: &Group, dim_width: &dyn Fn(Column) -> f32) -> f3
     let columns = columns(g);
     let dims: f32 = columns.iter().filter(|c| c.dim().is_some()).map(|c| dim_width(*c)).sum();
     NUMBER_WIDTH + NAME_WIDTH + QUANTITY_WIDTH + dims + (columns.len() as f32 + 1.0) * spacing + 16.0
-}
-
-/// Gives the rows of `groups` (what a selection or a search leaves) their letters in `whole`
-/// (the whole model's groups): a part keeps its letter whatever is left (decision 0082).
-fn keep_letters(groups: &mut [Group], whole: &[Group]) {
-    let letters: FastMap<RowKey, usize> = whole.iter().flat_map(|g| &g.rows).map(|r| (r.key(), r.number)).collect();
-    for r in groups.iter_mut().flat_map(|g| &mut g.rows) {
-        r.number = letters.get(&r.key()).copied().unwrap_or(r.number);
-    }
 }
 
 /// How long a block scrolled to stays lit, then fades out (seconds).
@@ -1831,6 +1749,7 @@ mod tests {
             suspect: false,
             mirrored,
             number: 0,
+            numbered: Default::default(),
         };
         let group = |thickness: f64, rows: Vec<Row>| Group {
             kind: GroupKind::Material { material: Id(1), name: "CP".into(), dim: StdDim::Thickness(thickness), fit: Fit::Standard },
@@ -1873,7 +1792,7 @@ mod tests {
 
     #[test]
     fn the_strategy_orders_the_groups_and_letters_the_rows() {
-        use skraft_model::cutlist::{GroupKey, PartKey, PartsSort, SortKey};
+        use skraft_model::cutlist::{GroupKey, NumberStyle, Numbering, PartKey, PartsOptions, SortKey};
         let row = |name: &str, dims: [f64; 3], n: usize| Row {
             component: Id(0),
             material: None,
@@ -1885,6 +1804,7 @@ mod tests {
             suspect: false,
             mirrored: false,
             number: 9,
+            numbered: Default::default(),
         };
         let group = |name: &str, dim: StdDim, category: Category, rows: Vec<Row>| Group {
             kind: GroupKind::Material { material: Id(1), name: name.into(), dim, fit: Fit::Standard },
@@ -1910,21 +1830,35 @@ mod tests {
             _ => "bought".to_owned(),
         };
         // OpenCutList's: by type, name, then the thickest first; the bought items last.
-        arrange(&mut groups, &PartsSort::default(), 0.1);
+        arrange(&mut groups, &PartsOptions::default(), 0.1);
         assert_eq!(groups.iter().map(title).collect::<Vec<_>>(), ["Pin 27", "CP 22", "CP 18", "bought"]);
         // Its rows the longest first, then the widest; lettered in that order.
         let rows = &groups[2].rows;
         assert_eq!(
-            rows.iter().map(|r| (r.name.as_str(), r.letter())).collect::<Vec<_>>(),
+            rows.iter().map(|r| (r.name.as_str(), r.number_text())).collect::<Vec<_>>(),
             [("c", "A".to_owned()), ("a", "B".into()), ("b", "C".into())]
         );
         // Another: names first, the thinnest groups first.
-        let s =
-            PartsSort { groups: vec![SortKey::new(GroupKey::Thickness, true)], parts: vec![SortKey::new(PartKey::Name, true)] }.complete();
+        let s = PartsOptions {
+            groups: vec![SortKey::new(GroupKey::Thickness, true)],
+            parts: vec![SortKey::new(PartKey::Name, true)],
+            ..Default::default()
+        }
+        .complete();
         arrange(&mut groups, &s, 0.1);
         assert_eq!(groups.iter().map(title).collect::<Vec<_>>(), ["CP 18", "CP 22", "Pin 27", "bought"]);
         assert_eq!(groups[0].rows.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["a", "b", "c"]);
-        assert_eq!(groups[0].rows[0].letter(), "A");
+        assert_eq!(groups[0].rows[0].number_text(), "A");
+        // By group, the first of each is alike; continuous, the sequence goes on through them.
+        groups[1].rows = vec![row("d", [10.0, 10.0, 22.0], 1)];
+        let mut numbers = |style, continuous| {
+            arrange(&mut groups, &PartsOptions { numbering: Numbering { style, continuous }, ..s.clone() }, 0.1);
+            groups.iter().flat_map(|g| &g.rows).map(Row::number_text).collect::<Vec<_>>()
+        };
+        assert_eq!(numbers(NumberStyle::Letters, false), ["A", "B", "C", "A"]);
+        assert_eq!(numbers(NumberStyle::Letters, true), ["A", "B", "C", "D"]);
+        assert_eq!(numbers(NumberStyle::Digits, false), ["1", "2", "3", "1"]);
+        assert_eq!(numbers(NumberStyle::Digits, true), ["1", "2", "3", "4"]);
     }
 
     #[test]
@@ -1940,6 +1874,7 @@ mod tests {
             suspect: false,
             mirrored: false,
             number: 0,
+            numbered: Default::default(),
         };
         let group = |rows: Vec<Row>| Group {
             kind: GroupKind::Material { material: Id(1), name: "Chêne".into(), dim: StdDim::Thickness(18.0), fit: Fit::Standard },
@@ -1950,7 +1885,7 @@ mod tests {
             mass: None,
             cost: None,
         };
-        let s = PartsSort::default();
+        let s = PartsOptions::default();
         let mut whole = vec![group(vec![row(1, "Montant", 800.0), row(2, "Tablette", 600.0), row(3, "Pied", 400.0)])];
         arrange(&mut whole, &s, 0.1);
         // « Tablette » alone: still B, not A.
@@ -1958,8 +1893,8 @@ mod tests {
         let kept: Vec<Row> = whole[0].rows.iter().filter(|r| filter.keeps(r)).cloned().collect();
         let mut left = vec![group(kept)];
         arrange(&mut left, &s, 0.1);
-        keep_letters(&mut left, &whole);
-        assert_eq!(left[0].rows.iter().map(|r| (r.name.as_str(), r.letter())).collect::<Vec<_>>(), [("Tablette", "B".to_owned())]);
+        keep_numbers(&mut left, &whole);
+        assert_eq!(left[0].rows.iter().map(|r| (r.name.as_str(), r.number_text())).collect::<Vec<_>>(), [("Tablette", "B".to_owned())]);
         // The material's name is searched too.
         assert!(Filter { text: "chene mont".into() }.keeps(&whole[0].rows[0]));
     }

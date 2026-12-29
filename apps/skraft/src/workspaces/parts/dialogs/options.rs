@@ -1,21 +1,24 @@
 //! The parts list's options (docs/ui/parts-list.md#sorting): its « Tri » tab, the groups' and the
-//! parts' sort strategies, OpenCutList's (docs/decisions/0081-parts-list-sort-strategy.md). An
-//! action box (decision 0067): what it validates is the document's, kept beside it; its presets
-//! and « Mes valeurs par défaut » the user's.
+//! parts' sort strategies, OpenCutList's (docs/decisions/0081-parts-list-sort-strategy.md), and
+//! its « Numérotation » tab. An action box (decision 0067): what it validates is the document's;
+//! its presets and « Mes valeurs par défaut » the user's.
 
 use skraft_i18n::t;
-use skraft_model::cutlist::{GroupKey, PartKey, PartsSort, SortKey};
+use skraft_model::cutlist::{GroupKey, NumberStyle, PartKey, PartsOptions, SortKey};
 
 use crate::docs::DocId;
-use crate::kit::widgets::{ActionBox, BoxAnswer, BoxPart, PresetMenu, SortEvent, SortRow, SortTexts, form, move_row, sort_list};
+use crate::kit::widgets::{
+    ActionBox, BoxAnswer, BoxPart, Form, FormValue, PresetMenu, SortEvent, SortRow, SortTexts, form, move_row, sort_list,
+};
 use crate::presets::{Preset, PresetEvent};
 
-impl Preset for PartsSort {
+impl Preset for PartsOptions {
+    /// Named before the numbering joined the sort: the users' presets keep their place.
     const DICTIONARY: &'static str = "parts_sort";
 
-    /// OpenCutList's strategies ([`PartsSort::default`]).
+    /// OpenCutList's options ([`PartsOptions::default`]).
     fn origin(_units: &skraft_model::Units) -> Self {
-        PartsSort::default()
+        PartsOptions::default()
     }
 }
 
@@ -43,7 +46,7 @@ fn part_label(k: PartKey) -> String {
 /// The box open on a document's parts list.
 pub struct Dialog {
     pub doc: DocId,
-    pub sort: PartsSort,
+    pub options: PartsOptions,
     menu: PresetMenu,
 }
 
@@ -51,23 +54,23 @@ pub struct Dialog {
 pub enum Answer {
     Open,
     Cancel,
-    /// Validated: the document's strategy.
-    Run(PartsSort),
-    /// The presets' menu decided this, on the box's strategy.
-    Preset(PresetEvent, PartsSort),
+    /// Validated: the document's options.
+    Run(PartsOptions),
+    /// The presets' menu decided this, on the box's options.
+    Preset(PresetEvent, PartsOptions),
 }
 
 impl Dialog {
-    pub fn new(doc: DocId, sort: PartsSort) -> Dialog {
-        Dialog { doc, sort, menu: PresetMenu::default() }
+    pub fn new(doc: DocId, options: PartsOptions) -> Dialog {
+        Dialog { doc, options, menu: PresetMenu::default() }
     }
 
-    /// Draws the box; `names`, the named presets of the strategies.
+    /// Draws the box; `names`, the named presets of the options.
     pub fn show(&mut self, ctx: &egui::Context, names: &[String]) -> Answer {
         let mut menu = std::mem::take(&mut self.menu);
         let box_ = ActionBox::new("parts_options", t!("parts_options.title"), t!("parts_options.ok"))
             .subject(t!("parts_list.title"))
-            .tabs(vec![t!("parts_options.tab_sort")])
+            .tabs(vec![t!("parts_options.tab_sort"), t!("parts_options.tab_numbering")])
             .guide("parts");
         let (answer, event) = box_.show(ctx, Some((&mut menu, names)), |ui, part| {
             if part == BoxPart::Tab(0) {
@@ -78,26 +81,49 @@ impl Dialog {
                     f.section(&t!("parts_options.groups"));
                     f.wide(|ui, _| {
                         centred(ui, &t!("parts_options.groups_note"), |ui| {
-                            strategy(ui, "parts_options:groups", &texts, &mut self.sort.groups, group_label)
+                            strategy(ui, "parts_options:groups", &texts, &mut self.options.groups, group_label)
                         })
                     });
                     f.section(&t!("parts_options.parts"));
                     f.wide(|ui, _| {
                         centred(ui, &t!("parts_options.parts_note"), |ui| {
-                            strategy(ui, "parts_options:parts", &texts, &mut self.sort.parts, part_label)
+                            strategy(ui, "parts_options:parts", &texts, &mut self.options.parts, part_label)
                         })
                     });
                 });
             }
+            if part == BoxPart::Tab(1) {
+                form(ui, |f| self.numbering(f));
+            }
         });
         self.menu = menu;
         if let Some(event) = event {
-            return Answer::Preset(event, self.sort.clone());
+            return Answer::Preset(event, self.options.clone());
         }
         match answer {
             BoxAnswer::Open | BoxAnswer::Side => Answer::Open,
             BoxAnswer::Cancel => Answer::Cancel,
-            BoxAnswer::Run => Answer::Run(self.sort.clone()),
+            BoxAnswer::Run => Answer::Run(self.options.clone()),
+        }
+    }
+
+    /// The rows' numbering: letters or numbers, by group or through the whole list.
+    fn numbering(&mut self, f: &mut Form) {
+        let v = |label: String, help: String| FormValue { label, help, enabled: true };
+        let n = &mut self.options.numbering;
+        let styles = [
+            v(t!("parts_options.letters"), t!("parts_options.letters_tip")),
+            v(t!("parts_options.digits"), t!("parts_options.digits_tip")),
+        ];
+        if let Some(i) = f.list(&t!("parts_options.style"), &styles, usize::from(n.style == NumberStyle::Digits), "parts_options:style") {
+            n.style = if i == 0 { NumberStyle::Letters } else { NumberStyle::Digits };
+        }
+        let sequences = [
+            v(t!("parts_options.by_group"), t!("parts_options.by_group_tip")),
+            v(t!("parts_options.continuous"), t!("parts_options.continuous_tip")),
+        ];
+        if let Some(i) = f.list(&t!("parts_options.sequence"), &sequences, usize::from(n.continuous), "parts_options:sequence") {
+            n.continuous = i == 1;
         }
     }
 }

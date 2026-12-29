@@ -100,13 +100,13 @@ alone: an icon goes with it.
 
 ### Part colours
 
-A part on the cutting diagrams, and its letter in the parts list's « N° » column, takes a colour of
-its letter (`skraft_theme::part_colors`, [Parts list](../ui/parts-list.md#a-groups-cutting-diagram)):
-the same letter the same colour in every group, as OpenCutList derives it from the number. Its
-hue turns by the golden angle from one letter to the next (A a pale rose), so that neighbours
+A part on the cutting diagrams, and its number in the parts list's « N° » column, takes a colour of
+that number (`skraft_theme::part_colors`, [Parts list](../ui/parts-list.md#a-groups-cutting-diagram)):
+the same number the same colour in every group, as OpenCutList derives it from the number. Its
+hue turns by the golden angle from one number to the next (the first a pale rose), so that neighbours
 differ; its lightness and chroma are fixed per mode in OKLCH — a fill pale on the light ground
 (L 0.89, C 0.05), muted on the dark one (L 0.40, C 0.05), an outline deeper or lighter —, for
-an even softness, the letter in the text's ink read on any of them (a test holds it).
+an even softness, the number in the text's ink read on any of them (a test holds it).
 
 ### Fonts
 
