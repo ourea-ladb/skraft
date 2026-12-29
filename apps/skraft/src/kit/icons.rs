@@ -73,6 +73,7 @@ icon!(GRID, "grid");
 icon!(GUIDES, "guides");
 icon!(AXES, "axes");
 icon!(SILHOUETTES, "silhouettes");
+icon!(SHADOWS, "shadows");
 icon!(XRAY, "xray");
 icon!(VIEWS, "views");
 icon!(VIEW_TOP, "view_top");
@@ -224,6 +225,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "view.axes" => AXES,
         "view.guides" => GUIDES,
         "view.silhouettes" => SILHOUETTES,
+        "view.shadows" => SHADOWS,
         "view.xray" => XRAY,
         "view.hide_rest_of_model" => HIDE_REST,
         "view.hide_rest_of_part" => HIDE_REST_PART,

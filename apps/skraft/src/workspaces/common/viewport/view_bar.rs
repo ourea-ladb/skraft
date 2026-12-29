@@ -23,6 +23,7 @@ pub const COMMANDS: &[&str] = &[
     "view.zoom_selection",
     "view.parallel",
     "view.xray",
+    "view.shadows",
     "view.section",
     "view.grid",
     "view.axes",

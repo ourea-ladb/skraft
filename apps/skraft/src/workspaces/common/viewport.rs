@@ -1260,6 +1260,7 @@ impl Viewport {
             overlays: &overlays,
             edges: true,
             silhouettes: display.silhouettes,
+            shadows: display.shadows,
             section: view.section.map(|s| render::Section { origin: s.origin, normal: s.normal }),
             cap_shade: theme.cap_shade,
             hatch_opacity: theme.hatch_opacity,

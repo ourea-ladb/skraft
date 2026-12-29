@@ -150,6 +150,7 @@ impl SkraftApp {
             "view.axes" => Some(d.axes),
             "view.guides" => Some(d.guides),
             "view.silhouettes" => Some(d.silhouettes),
+            "view.shadows" => Some(d.shadows),
             "view.xray" => Some(editor.xray()),
             "view.hide_rest_of_model" => Some(d.hide_rest_of_model),
             "view.hide_rest_of_part" => Some(d.hide_rest_of_part),
@@ -400,6 +401,7 @@ impl SkraftApp {
             | "view.axes"
             | "view.guides"
             | "view.silhouettes"
+            | "view.shadows"
             | "view.hide_rest_of_model"
             | "view.hide_rest_of_part"
             | "view.show_result"
@@ -412,6 +414,7 @@ impl SkraftApp {
                     "view.guides" => d.guides = !d.guides,
                     "view.axes" => d.axes = !d.axes,
                     "view.silhouettes" => d.silhouettes = !d.silhouettes,
+                    "view.shadows" => d.shadows = !d.shadows,
                     "view.hide_rest_of_model" => d.hide_rest_of_model = !d.hide_rest_of_model,
                     "view.hide_rest_of_part" => d.hide_rest_of_part = !d.hide_rest_of_part,
                     "view.show_result" => d.show_result = !d.show_result,

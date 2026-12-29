@@ -1,13 +1,13 @@
 ---
 status: built
-code: [crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/kernel/src/engine.rs, crates/tools/src/scene.rs, apps/skraft/src/workspaces/common/cards/navigator.rs, crates/model/src/io/assets.rs, crates/theme/src/lib.rs, apps/skraft/src/kit/style.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/section_cut.rs, crates/tools/src/tools/paint.rs, crates/tools/src/texture.rs, crates/tools/src/tools/sample.rs, crates/tools/src/editor/view.rs, crates/tools/src/tools/section.rs, crates/model/src/settings.rs, crates/tools/src/grid.rs]
+code: [crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/render/src/shadow.rs, crates/render/src/shadow.wgsl, crates/kernel/src/engine.rs, crates/tools/src/scene.rs, apps/skraft/src/workspaces/common/cards/navigator.rs, crates/model/src/io/assets.rs, crates/theme/src/lib.rs, apps/skraft/src/kit/style.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/section_cut.rs, crates/tools/src/tools/paint.rs, crates/tools/src/texture.rs, crates/tools/src/tools/sample.rs, crates/tools/src/editor/view.rs, crates/tools/src/tools/section.rs, crates/model/src/settings.rs, crates/tools/src/grid.rs]
 ---
 
 # Rendering and look
 
 How the app looks and how the model is shaded: the still image that costs no GPU work, the
 colour tokens of the theme and the interface's palettes, the fonts, the materials and their
-rendering, silhouettes, tangent edges, the section view with its caps, hatches and cut lines, and x-ray. How
+rendering, silhouettes, tangent edges, the section view with its caps, hatches and cut lines, x-ray and shadows. How
 the document becomes meshes and lines is in [Display](display.md).
 
 Parts of the rendering are adapted from SolidCraft's, under the MIT license (the third-party
@@ -331,7 +331,8 @@ drawing a crease the eye would read as one.
   a drawing's view tells from it where it sees one edge-on). Its cost, measured on real models: 1 to 2.5 % of the meshing (one lookup per
   vertex, positions welded by `PositionKey`, hashed by `FastMap`). Picking and inferences do not look at it: a tangent edge is picked as any.
 - **How they are drawn** (`render`): a tangent edge's segments carry `n1.w = 2`
-  (`SOFT`, else 1 or 0: a triangle along the segment or none), and the shader takes their ink
+  (`SOFT`, else 1 or 0: a triangle along the segment or none; its face's paint is added to it,
+  [Shadows](#shadows)), and the shader takes their ink
   from `Style::edge_soft`, the theme's `edge_soft` — the edges' black at 35 % opacity, blended
   over the face, so that it takes the part's colour (a test holds it softer than the sharp
   edges' and still seen). The edge pipelines blend: the other edges' alpha is 1, unchanged.
@@ -508,6 +509,47 @@ without X-ray. A ghost's own opacity over the ghosts' rides with its placement
 (`render::Placement::opacity`: a machining's).
 
 Not yet: cycling through stacked solids on repeated clicks.
+
+## Shadows
+
+A display mode (command `view.shadows`, a toggle of the view bar, [View bar](../ui/view-bar.md)),
+the document's setting `display.shadows`, off by default (`Style::shadows`). Without it, the
+model is lit mostly from the eye and casts nothing.
+
+- **The light** comes from a sun fixed in the world (`shadow::SUN`): in front of the model, a
+  little to its right, above. In the default view, the top is the lightest, then the front, then
+  the right side. What the sun does not reach keeps an ambient part (`shade` in `shader.wgsl`).
+- **The shadows cast** are read from one depth map of the model seen from the sun
+  (`shadow.rs`), fitted to everything that casts, nine filtered reads per fragment. A point is
+  looked up a texel and a half off its face, so that a face does not shade itself.
+- **What casts** is what is drawn opaque: neither ghosts (X-ray, an open part's bodies) nor what
+  is drawn over the scene. What the section cuts away casts nothing, so the inside it opens is lit.
+- **The edges** take the color of their face, darker, instead of the theme's ink (`edge_ink`).
+  A segment carries the paint of its two faces (`painted`, read by `paint_of`) and takes that of
+  the first one turned to the eye. A face without a paint has its placement's color, as in `vs_face`.
+- **When the map is drawn**: only when the casters, their meshes or the section change. Turning
+  the view does not draw it again.
+- **Memory**: a map of 2048 texels a side, 17 MB, made the first time shadows are shown. The
+  [light mode](display.md#light-mode) makes it 1024 a side, 4 MB: shadows have softer borders there.
+- **Not lit this way**: the stills and the drawing's views.
+
+Measured (`bench_render_step` with `BENCH_SHADOWS`, `BENCH_MOVE` to move a part instead of
+turning the view, `BENCH_NO_TIERS`, 3024×1964, the model seen whole):
+
+| | Without | Turning the view | Moving a part |
+|---|---|---|---|
+| `ZeBigApparment.skraft` | 7.7 ms | 8.6 ms | 10.4 ms |
+| Cruise | 26.4 ms | 29.1 ms | 33.3 ms |
+
+**Why** a view option: a shadow gives depth to a finished piece of furniture, but it can hide a
+face from the person modeling it.
+
+**Why** no soft shadow on the ground: it was tried, a blur of 64 reads per pixel around the model.
+It cost 3 ms a frame, ten times the shadows cast, for a slight effect, and it drew a ground under
+a wall cabinet. It would have to be blurred once per change of the model to be worth it.
+
+**Why** one map: a texel is under 1 mm on a piece of furniture and about 7 mm on an apartment. A
+part placed very far away makes the shadows of all the others coarser.
 
 ## A body hovered in the navigator
 

@@ -181,6 +181,7 @@ menu:
     # Every part see-through, its edges all seen, and points behind faces inferred on (for
     # the session).
     xray: "Rayon X"
+    shadows: "Ombres"
     hide_rest_of_model: "$t(common.hide_rest_of_model)"
     hide_rest_of_part: "$t(common.hide_rest_of_part)"
     show_result: "$t(common.show_result)"
@@ -338,6 +339,7 @@ command_about:
     views: "Regarder le modèle de dessus, de face, de droite, de l'arrière, de gauche ou en vue isométrique."
     parallel: "Vue en perspective, ou en projection parallèle : les longueurs ne fuient pas avec la profondeur."
     xray: "Les pièces dessinées transparentes : toutes les arêtes se voient, même derrière les faces."
+    shadows: "Le modèle éclairé par le soleil : les ombres qu'il porte."
     grid: "La grille sur le sol."
     axes: "Les axes rouge, vert et bleu du modèle."
     guides: "Les lignes et points guides : on ne s'y accroche que lorsqu'ils sont affichés."

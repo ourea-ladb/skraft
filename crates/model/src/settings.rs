@@ -74,6 +74,8 @@ pub struct Display {
     /// X-ray (docs/render/look.md#x-ray): every part drawn see-through, its edges all seen, and points behind
     /// faces inferred on.
     pub xray: bool,
+    /// The model lit from the sun, with the shadows it casts (docs/render/look.md#shadows).
+    pub shadows: bool,
 }
 
 impl Default for Display {
@@ -91,6 +93,7 @@ impl Default for Display {
             show_result: false,
             show_hidden: false,
             xray: false,
+            shadows: false,
         }
     }
 }

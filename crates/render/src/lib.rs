@@ -33,9 +33,11 @@ use std::hash::{Hash, Hasher};
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use glam::{DMat3, DMat4, DVec2, DVec3, Mat4, Vec3};
+use glam::{DMat3, DMat4, DVec2, DVec3, Mat4, Vec3, Vec4};
 use skraft_kernel::Mesh;
 use wgpu::util::DeviceExt;
+
+mod shadow;
 
 /// The format the viewport is drawn in: sRGB-encoded bytes, blended in linear.
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -503,6 +505,9 @@ pub struct Style<'a> {
     pub edges: bool,
     /// Draw the outline of curved faces.
     pub silhouettes: bool,
+    /// Light the model from the sun, with the shadows it casts, its edges in their faces' colour,
+    /// darker; else from the eye, without shadows (docs/render/look.md#shadows).
+    pub shadows: bool,
     pub section: Option<Section>,
     /// How much darker than its part a section cap is (0–1).
     pub cap_shade: f32,
@@ -528,6 +533,7 @@ impl Default for Style<'_> {
             overlays: &[],
             edges: true,
             silhouettes: true,
+            shadows: false,
             section: None,
             cap_shade: 0.25,
             hatch_opacity: 0.5,
@@ -634,8 +640,8 @@ struct Vertex {
 /// curved surface), read by the vertex shader from a storage buffer (`EdgeSegment` in
 /// shader.wgsl, its quad's corners indexed by [`SEGMENT_INDICES`]): its ends, and the outward
 /// normals of the two triangles along it (`w`: 1, 0 when there is none; `n1.w` 2 on a tangent
-/// join's segment, [`SOFT`]) — an edge whose two faces turn away is not drawn, an outline only
-/// where one does.
+/// join's segment, [`SOFT`]; plus its face's paint, [`painted`]) — an edge whose two faces turn
+/// away is not drawn, an outline only where one does.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Segment {
@@ -648,6 +654,13 @@ struct Segment {
 /// `Segment::n1.w` on a tangent join's segment: a triangle along it, and the soft ink
 /// (docs/render/look.md#tangent-edges).
 const SOFT: f32 = 2.0;
+
+/// What a face's paint adds to its triangle's `w` in a [`Segment`]: 0 without one, else four
+/// times its palette entry's rank from 1 (exact in an `f32` up to four million entries; the
+/// shader's `paint_of`). An edge takes its visible face's colour with the shadows on.
+fn painted(paint: u32) -> f32 {
+    if paint == NO_MATERIAL { 0.0 } else { (paint + 1) as f32 * 4.0 }
+}
 
 /// How far off the view (pixels) an occurrence's box may lie and still be drawn: its edges are
 /// widened on screen, its silhouettes too ([`in_view`]).
@@ -841,6 +854,7 @@ struct Globals {
     grid_color: [f32; 4],
     /// Each level's spacing over the one before, from the finest.
     grid_ratios: [f32; 4],
+    shadow: shadow::ShadowGlobals,
 }
 
 /// How many directions the section caps' hatches take (the shader's `hatch_direction`).
@@ -1391,6 +1405,20 @@ impl FacePipelines {
     }
 }
 
+/// A bind group layout's entry for a shadow map.
+fn depth_map_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Depth,
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    }
+}
+
 /// A bind group layout's entry for a read-only storage buffer.
 fn storage_entry(binding: u32, visibility: wgpu::ShaderStages, min_binding_size: Option<wgpu::BufferSize>) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
@@ -1427,6 +1455,7 @@ pub struct Renderer {
     silhouettes_dashed: wgpu::RenderPipeline,
     /// The grid: one quad on its plane, depth tested, blended, no depth written.
     grid: wgpu::RenderPipeline,
+    shadows: shadow::Shadows,
     lines: wgpu::RenderPipeline,
     boxes: wgpu::RenderPipeline,
     /// The boxes' edges drawn over the scene ([`BoxOutline::shell_on_top`], `over`).
@@ -1531,6 +1560,13 @@ impl Renderer {
                     count: None,
                 },
                 storage_entry(5, wgpu::ShaderStages::FRAGMENT, None),
+                depth_map_entry(6),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 7,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
+                },
             ],
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -1692,6 +1728,7 @@ impl Renderer {
             edges_dashed,
             silhouettes_dashed,
             grid,
+            shadows: shadow::Shadows::new(device, quality),
             lines,
             boxes,
             boxes_front,
@@ -1831,7 +1868,7 @@ impl Renderer {
             }));
             vertices.extend(extra);
             indices.extend(tri_indices);
-            let segments = mesh_segments(p.mesh);
+            let segments = mesh_segments(p.mesh, p.face_paint);
             let shifted = |mut s: Segment| {
                 s.a = [s.a[0] + shift.x, s.a[1] + shift.y, s.a[2] + shift.z, 0.0];
                 s.b = [s.b[0] + shift.x, s.b[1] + shift.y, s.b[2] + shift.z, 0.0];
@@ -1952,6 +1989,12 @@ impl Renderer {
             return false;
         }
 
+        if frame.style.shadows {
+            if self.shadows.make(device) {
+                self.bind_group = None;
+            }
+            self.shadows.draw(device, queue, encoder, frame, &self.meshes, self.generation);
+        }
         let section_on = self.write_globals(queue, frame, size);
         if !self.write_style(device, queue, &frame.style) {
             return false;
@@ -2048,6 +2091,7 @@ impl Renderer {
                 grid_origin: grid[4],
                 grid_color: grid[5],
                 grid_ratios: grid[6],
+                shadow: self.shadows.globals(&frame.view, style.shadows),
             }),
         );
         section_on > 0.0
@@ -2085,6 +2129,8 @@ impl Renderer {
                     wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&self.layers.view) },
                     wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::Sampler(&self.sampler) },
                     wgpu::BindGroupEntry { binding: 5, resource: ob.as_entire_binding() },
+                    wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(self.shadows.map()) },
+                    wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::Sampler(&self.shadows.sampler) },
                 ],
             }));
         }
@@ -2562,7 +2608,7 @@ impl Renderer {
             pictures: self.picture_scratch.as_ref().map_or(0, |s| s.bytes),
             textures: self.layers.bytes,
             meshes: self.mesh_memory().1,
-            frame_buffers: frame.iter().map(|d| d.buffer.as_ref().map_or(0, wgpu::Buffer::size)).sum(),
+            frame_buffers: frame.iter().map(|d| d.buffer.as_ref().map_or(0, wgpu::Buffer::size)).sum::<u64>() + self.shadows.bytes(),
         }
     }
 
@@ -2851,6 +2897,7 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
         overlays,
         edges,
         silhouettes,
+        shadows,
         section,
         cap_shade,
         hatch_opacity,
@@ -2872,6 +2919,7 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
     }
     edges.hash(&mut h.0);
     silhouettes.hash(&mut h.0);
+    shadows.hash(&mut h.0);
     match section {
         Some(Section { origin, normal }) => {
             1u8.hash(&mut h.0);
@@ -2971,7 +3019,7 @@ struct MeshSegments {
 
 /// The [`MeshSegments`] of `m`, each with the triangles along it. Vertices are welded by
 /// position: the mesher splits them along B-rep edges and seams.
-fn mesh_segments(m: &Mesh) -> MeshSegments {
+fn mesh_segments(m: &Mesh, face_paint: &[u32]) -> MeshSegments {
     use std::collections::HashMap;
     // A position, welded finely relative to the mesh's size (f32: coarser than the kernel's).
     let weld_key = skraft_kernel::PositionKey::of_cloud(m.positions.iter().map(|p| p.map(f64::from)), 1e-5);
@@ -2987,10 +3035,11 @@ fn mesh_segments(m: &Mesh) -> MeshSegments {
         .collect();
     let pair = |a: u32, b: u32| if a < b { (a, b) } else { (b, a) };
     let pos = |i: u32| Vec3::from_array(m.positions[i as usize]);
-    // Per welded mesh edge: its triangles' outward normals, and its two vertex indices.
-    type Sides = HashMap<(u32, u32), (Vec<Vec3>, [u32; 2])>;
+    // Per welded mesh edge: its triangles' outward normals (`w`: `Segment`'s, their face's paint
+    // in it), and its two vertex indices.
+    type Sides = HashMap<(u32, u32), (Vec<Vec4>, [u32; 2])>;
     let mut sides: Sides = HashMap::new();
-    for tri in m.indices.chunks_exact(3) {
+    for (t, tri) in m.indices.chunks_exact(3).enumerate() {
         let n = (pos(tri[1]) - pos(tri[0])).cross(pos(tri[2]) - pos(tri[0]));
         if n.length_squared() == 0.0 {
             continue;
@@ -2998,6 +3047,8 @@ fn mesh_segments(m: &Mesh) -> MeshSegments {
         // Outwards, as the mesh's vertex normals (whatever the triangle's winding).
         let outward: Vec3 = tri.iter().filter_map(|&i| m.normals.get(i as usize)).map(|n| Vec3::from_array(*n)).sum();
         let n = if n.dot(outward) < 0.0 { -n.normalize() } else { n.normalize() };
+        let paint = m.tri_face.get(t).and_then(|&f| face_paint.get(f as usize)).copied().unwrap_or(NO_MATERIAL);
+        let n = n.extend(1.0 + painted(paint));
         for k in 0..3 {
             let (i, j) = (tri[k], tri[(k + 1) % 3]);
             let (a, b) = (ids[i as usize], ids[j as usize]);
@@ -3007,8 +3058,8 @@ fn mesh_segments(m: &Mesh) -> MeshSegments {
             sides.entry(pair(a, b)).or_insert_with(|| (Vec::new(), [i, j])).0.push(n);
         }
     }
-    let normal = |n: Option<&Vec3>| n.map_or([0.0; 4], |n| [n.x, n.y, n.z, 1.0]);
-    let segment = |a: Vec3, b: Vec3, tris: &[Vec3]| Segment {
+    let normal = |n: Option<&Vec4>| n.map_or([0.0; 4], |n| n.to_array());
+    let segment = |a: Vec3, b: Vec3, tris: &[Vec4]| Segment {
         a: [a.x, a.y, a.z, 0.0],
         b: [b.x, b.y, b.z, 0.0],
         n1: normal(tris.first()),
@@ -3026,7 +3077,7 @@ fn mesh_segments(m: &Mesh) -> MeshSegments {
             let (from, to) = (along, along + a.distance(b));
             along = to;
             let segment =
-                |a: Vec3, b: Vec3, tris: &[Vec3]| Segment { a: [a.x, a.y, a.z, from], b: [b.x, b.y, b.z, to], ..segment(a, b, tris) };
+                |a: Vec3, b: Vec3, tris: &[Vec4]| Segment { a: [a.x, a.y, a.z, from], b: [b.x, b.y, b.z, to], ..segment(a, b, tris) };
             let found = match (weld.get(&key(&w[0])), weld.get(&key(&w[1]))) {
                 (Some(&i), Some(&j)) => sides.get(&pair(i, j)).map(|(tris, _)| (pair(i, j), tris)),
                 _ => None,
@@ -3036,7 +3087,7 @@ fn mesh_segments(m: &Mesh) -> MeshSegments {
                     brep.insert(k);
                     let mut s = segment(a, b, tris);
                     if soft && s.n1[3] != 0.0 {
-                        s.n1[3] = SOFT;
+                        s.n1[3] += SOFT - 1.0;
                     }
                     out.edges.push(s);
                 }
@@ -3053,7 +3104,7 @@ fn mesh_segments(m: &Mesh) -> MeshSegments {
             continue;
         }
         // Flat (inside a plane, or nearly): never an outline.
-        if t1.dot(*t2) > 0.99999 {
+        if t1.truncate().dot(t2.truncate()) > 0.99999 {
             continue;
         }
         out.silhouettes.push(segment(pos(*i), pos(*j), tris));
