@@ -1472,6 +1472,7 @@ parts_list:
   mirrored_tip: "Cette pièce est en miroir par rapport à sa définition"
   print_tip: "Imprimer la liste des pièces"
   pdf_tip: "Exporter la liste des pièces en PDF"
+  lay_out_tip: "Mettre en plan les pièces de la liste, avec leurs repères et leur nomenclature"
   options_tip: "Options de la liste des pièces"
   group:
     title: "%{material} / %{dim}"
@@ -3356,6 +3357,27 @@ error:
     unreadable: "préférences illisibles : %{error}"
     no_config_dir: "pas de dossier de configuration"
     no_browser_storage: "stockage du navigateur indisponible"
+
+# Laying out the parts of the list on a sheet (docs/ui/parts-list.md#laying-out).
+lay_out:
+  title: "Mettre en plan"
+  ok: "Mettre en plan"
+  parts: "Pièces"
+  all: "Tout le modèle"
+  shown: "Les pièces affichées (%{count})"
+  checked: "Les pièces cochées (%{count})"
+  explode: "Éclaté"
+  marks: "Repères"
+  marks_occurrences: "Sur chaque exemplaire"
+  marks_occurrences_tip: "Un repère sur chaque exemplaire d'une pièce"
+  marks_parts: "Un par pièce"
+  marks_parts_tip: "Un seul repère par pièce, sur son exemplaire le plus en avant"
+  marks_none: "Aucun"
+  table: "Nomenclature"
+  table_one: "Un tableau"
+  table_by_material: "Un tableau par matériau"
+  table_none: "Aucune"
+  nothing: "Il n'y a aucune pièce à montrer"
 
 # The kit's gallery (docs/ui/interface.md#the-kits-gallery): every widget of the kit in its
 # states, under the call drawing it. The samples are what the widgets show.

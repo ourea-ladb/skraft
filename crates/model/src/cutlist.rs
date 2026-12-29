@@ -464,6 +464,16 @@ pub fn shown(
     part_of(doc, rows_of(doc, doc.listed_in(subject), bounds), s, all)
 }
 
+/// The occurrences of the parts of `material` at standard dimension `dim`: the group of them the
+/// parts list makes, as the model is now.
+pub fn paths_in_group(doc: &Document, material: Id, dim: StdDim) -> Vec<EntityPath> {
+    let tolerance = tolerance(&doc.settings().units);
+    let mut rows = rows(doc, |s| s.bounds().ok().or_else(|| s.vertex_bounds()));
+    rows.retain(|r| r.material == Some(material));
+    let same = |g: &Group| matches!(&g.kind, GroupKind::Material { dim: d, .. } if d.close(&dim, tolerance));
+    groups(doc, rows, tolerance).into_iter().filter(same).flat_map(|g| g.rows).flat_map(|r| r.paths).collect()
+}
+
 /// Gives the rows of `groups` (what a selection or a search leaves) their numbers in `whole`
 /// (the whole model's groups): a part keeps its number whatever is left (decision 0082).
 pub fn keep_numbers(groups: &mut [Group], whole: &[Group]) {

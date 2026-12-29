@@ -1355,6 +1355,7 @@ parts_list:
   mirrored_tip: "This part is a mirror image of its definition"
   print_tip: "Print the parts list"
   pdf_tip: "Export the parts list as a PDF"
+  lay_out_tip: "Lay out the parts of the list on a sheet, with their marks and their parts list"
   options_tip: "Parts list options"
   group:
     title: "%{material} / %{dim}"
@@ -3079,6 +3080,27 @@ error:
     unreadable: "unreadable preferences: %{error}"
     no_config_dir: "no configuration folder"
     no_browser_storage: "browser storage unavailable"
+
+# Laying out the parts of the list on a sheet (docs/ui/parts-list.md#laying-out).
+lay_out:
+  title: "Lay Out"
+  ok: "Lay Out"
+  parts: "Parts"
+  all: "The whole model"
+  shown: "The parts shown (%{count})"
+  checked: "The checked parts (%{count})"
+  explode: "Explode"
+  marks: "Part marks"
+  marks_occurrences: "On each copy"
+  marks_occurrences_tip: "A mark on every copy of a part"
+  marks_parts: "One per part"
+  marks_parts_tip: "A single mark per part, on its frontmost copy"
+  marks_none: "None"
+  table: "Parts list"
+  table_one: "One table"
+  table_by_material: "One table per material"
+  table_none: "None"
+  nothing: "There are no parts to show"
 
 parts_options:
   title: "Options"

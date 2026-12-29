@@ -401,12 +401,46 @@ impl PartsListState {
         self.group_of(editor, material, dim).map_or(0, |k| self.checked.count(k))
     }
 
+    /// What of the list may be laid out on a sheet (docs/ui/parts-list.md#laying-out), and which of
+    /// them first: the parts checked, those the list shows when it leaves some out, the whole
+    /// model, each material's group.
+    pub fn scopes(&mut self, editor: &Editor) -> (Vec<(String, skraft_model::Subject)>, usize) {
+        use skraft_model::Subject;
+        let doc = editor.document();
+        let groups = self.groups(editor).to_vec();
+        let of = |keep: &dyn Fn(&Group, &Row) -> bool| -> Vec<EntityPath> {
+            groups.iter().flat_map(|g| g.rows.iter().filter(move |r| keep(g, r))).flat_map(|r| r.paths.clone()).collect()
+        };
+        let checked = of(&|g, r| self.checked.has(group_key(g), r.key()));
+        let shown = of(&|g, _| !self.hidden.contains(&group_key(g)));
+        let mut out = vec![(t!("lay_out.all"), Subject::Model)];
+        if self.filtered || self.filter.is_active() || groups.iter().any(|g| self.hidden.contains(&group_key(g))) {
+            out.push((t!("lay_out.shown", count = shown.len()), Subject::Occurrences(shown)));
+        }
+        if !checked.is_empty() {
+            out.push((t!("lay_out.checked", count = checked.len()), Subject::Occurrences(checked)));
+        }
+        let first = out.len() - 1;
+        // The whole model's groups, whatever the list shows of them.
+        let bounds = |s: &std::sync::Arc<skraft_model::kernel::Solid>| editor.scene().bounds_of(s).or_else(|| s.vertex_bounds());
+        for g in whole(doc, rows(doc, bounds), &self.options(doc)) {
+            if let GroupKind::Material { material, dim, .. } = g.kind {
+                out.push((crate::workspaces::common::parts_table::group_name(doc, material, dim), Subject::Group { material, dim }));
+            }
+        }
+        (out, first)
+    }
+
     /// The tools of the list's title bar, from its right end: its options' (decision 0081), then
     /// the printer's and the export's icons (docs/io/printing.md#the-parts-list).
     pub fn list_tools(&self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         let tip = format!("{}…", t!("parts_list.options_tip"));
         if crate::kit::widgets::title_button(ui, crate::kit::icons::SETTINGS, &tip, "parts_list:options".to_owned()).clicked() {
             actions.push(Action::PartsOptions);
+        }
+        let tip = format!("{}…", t!("parts_list.lay_out_tip"));
+        if crate::kit::widgets::title_button(ui, crate::kit::icons::DRAWING, &tip, "parts_list:lay_out".to_owned()).clicked() {
+            actions.push(Action::LayOutParts);
         }
         let tips = [t!("parts_list.print_tip"), t!("parts_list.pdf_tip")];
         super::dialogs::print::buttons(ui, tips, "parts_list", Action::PrintList, actions);

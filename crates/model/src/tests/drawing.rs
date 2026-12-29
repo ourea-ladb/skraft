@@ -1303,3 +1303,56 @@ fn an_exploded_view_moves_its_parts_from_the_middle() {
     assert_eq!(back.drawing().resolve(view).unwrap().explode, 1.0);
     assert!(explode(&mut h, 3.5).is_err() && explode(&mut h, f64::NAN).is_err());
 }
+
+/// A sheet made at once, and a view of a material's group: the parts the list puts there now.
+#[test]
+fn a_drawn_sheet_shows_a_materials_group_as_it_is_now() {
+    let (mut h, _, _, [shelf, copy, side]) = shelves();
+    let wood = h
+        .apply(Operation::AddMaterial { name: "Wood".into(), color: [200, 160, 100], kind: Some(MaterialKind::Generic), spec: None })
+        .unwrap()
+        .material
+        .unwrap();
+    let part = |h: &History, id: Id| h.document().component_at(&[id]).unwrap().0;
+    let paint = |h: &mut History, id: Id| {
+        let part = part(h, id);
+        h.apply(Operation::PaintPart { part, layer: Family::Material, material: Some(wood) }).unwrap();
+    };
+    paint(&mut h, shelf);
+    let rows = cutlist::rows(h.document(), |s| s.bounds().ok());
+    let groups = cutlist::whole(h.document(), rows, &Default::default());
+    let dim = groups
+        .iter()
+        .find_map(|g| match g.kind {
+            cutlist::GroupKind::Material { material, dim, .. } if material == wood => Some(dim),
+            _ => None,
+        })
+        .unwrap();
+    let subject = Subject::Group { material: wood, dim };
+    let ElementKind::View(base) = front() else { panic!() };
+    let ViewKind::Base { look, scale, at, .. } = base.kind.clone() else { panic!() };
+    let view = ElementKind::View(View { kind: ViewKind::Base { subject: subject.clone(), look, scale, at }, ..base });
+    let elements = vec![view, ElementKind::Marks(Marks::new(Id(0))), ElementKind::PartsTable(PartsTable::new(Id(0), DVec2::ZERO))];
+    let before = h.document().drawing().clone();
+    let add = |elements| Operation::AddDrawnSheet { presentation: None, paper: Paper::DEFAULT, elements };
+    let sheet = h.apply(add(elements)).unwrap().sheet.unwrap();
+    let made = h.document().drawing().elements_in(Container::Sheet(sheet)).unwrap().to_vec();
+    assert_eq!(made.iter().filter(|e| e.kind.hung_on() == Some(made[0].id)).count(), 2, "what hangs on the view follows it");
+    assert!(h.apply(add(vec![ElementKind::Marks(Marks::new(Id(3)))])).is_err(), "no such view");
+    let shown = |h: &History| {
+        let mut ids: Vec<Id> = h.document().subject_parts(&subject).iter().map(|p| p.path.entity).collect();
+        ids.sort();
+        assert_eq!(h.document().listed_in(&subject).len(), ids.len());
+        ids
+    };
+    assert_eq!(shown(&h), [shelf, copy]);
+    paint(&mut h, side);
+    let mut all = [shelf, copy, side];
+    all.sort();
+    assert_eq!(shown(&h), all, "a part given the material joins it");
+    let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
+    assert_eq!(back.drawing().resolve(made[0].id).unwrap().subject, &subject);
+    h.undo();
+    h.undo();
+    assert_eq!(h.document().drawing(), &before, "undone at once");
+}

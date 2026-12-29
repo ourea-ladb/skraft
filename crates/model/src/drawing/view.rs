@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 
 use super::is_default;
-use crate::{EntityPath, Id, TangentEdges};
+use crate::{EntityPath, Id, StdDim, TangentEdges};
 
 /// A view of the model on a sheet.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -76,6 +76,9 @@ pub enum Subject {
     Component(Id),
     /// These occurrences, where they stand in the model.
     Occurrences(Vec<EntityPath>),
+    /// The parts of this material at this standard dimension, where they stand: a group of the
+    /// parts list, as the model is now.
+    Group { material: Id, dim: StdDim },
 }
 
 /// From where a base view looks.

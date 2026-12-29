@@ -132,6 +132,12 @@ pub(crate) fn title_text(name: &str, dim: Option<&str>) -> (String, usize) {
     }
 }
 
+/// The title of the group of `material` at `dim`; « — », its material gone.
+pub(crate) fn group_name(doc: &skraft_model::Document, material: skraft_model::Id, dim: StdDim) -> String {
+    let units = &doc.settings().units;
+    doc.material(material).map_or_else(|_| "—".into(), |m| title_text(&m.name, dim_text(dim, units).as_deref()).0)
+}
+
 /// A group's title: its material and dimension (« CP Bouleau / 18 »), else what it gathers.
 pub(crate) fn title(g: &Group, units: &Units) -> (String, Option<String>) {
     match &g.kind {

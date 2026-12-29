@@ -418,7 +418,9 @@ pub(crate) fn slider(ui: &mut egui::Ui, value: &mut f64, range: std::ops::RangeI
     ui.scope(|ui| {
         let gap = ui.spacing().item_spacing.x;
         ui.spacing_mut().slider_width = (width - FIGURES - gap).max(40.0);
+        // Its figures' box as wide whatever the buttons' margins are there.
         ui.spacing_mut().interact_size.x = FIGURES;
+        ui.spacing_mut().button_padding.x = 4.0;
         ui.add(
             egui::Slider::new(value, range).step_by(0.1).fixed_decimals(1).custom_formatter(|v, _| skraft_i18n::number(&format!("{v:.1}"))),
         )

@@ -37,14 +37,24 @@ impl PartsCache {
         if let Some(groups) = self.shown.get(&view) {
             return groups.clone();
         }
+        let groups = d.resolve(view).map_or_else(Vec::new, |r| self.groups_of(e, r.subject));
+        let groups = Arc::new(groups);
+        self.shown.insert(view, groups.clone());
+        groups
+    }
+
+    /// The parts of `subject`, as [`PartsCache::shown`].
+    fn groups_of(&mut self, e: &Editor, subject: &Subject) -> Vec<Group> {
         let doc = e.document();
         let options = doc.parts_options().cloned().unwrap_or_default();
         let bounds = |shape: &Arc<skraft_model::kernel::Solid>| e.scene().bounds_of(shape).or_else(|| shape.vertex_bounds());
         let whole = self.whole.get_or_insert_with(|| Arc::new(cutlist::whole(doc, cutlist::rows(doc, bounds), &options)));
-        let groups = d.resolve(view).map_or_else(Vec::new, |r| cutlist::shown(doc, r.subject, &options, whole, bounds));
-        let groups = Arc::new(groups);
-        self.shown.insert(view, groups.clone());
-        groups
+        cutlist::shown(doc, subject, &options, whole, bounds)
+    }
+
+    /// Table `t` laid out for a view of `subject` not there yet.
+    pub fn measured(ctx: &egui::Context, e: &Editor, subject: &Subject, t: &PartsTable) -> LaidTable {
+        LaidTable::new(&ctx.debug_painter(), e, &PartsCache::default().groups_of(e, subject), t)
     }
 
     /// Table `t` of `d` laid out, its texts measured by `ctx`'s fonts.
@@ -336,7 +346,11 @@ pub fn add_parts_table(e: &Editor, st: &mut SheetState) -> Result<(), String> {
 /// The operation adding `element`, which shows the parts' numbers, to `to`: a document that says
 /// nothing of them takes the user's (`defaults`), the same then for whoever opens it.
 pub fn add_numbered(e: &Editor, to: Container, element: ElementKind, defaults: &skraft_model::cutlist::PartsOptions) -> Operation {
-    let add = Operation::AddElement { to, element };
+    with_numbers(e, Operation::AddElement { to, element }, defaults)
+}
+
+/// `add`, which shows the parts' numbers, as [`add_numbered`].
+pub(super) fn with_numbers(e: &Editor, add: Operation, defaults: &skraft_model::cutlist::PartsOptions) -> Operation {
     match e.document().parts_options() {
         Some(_) => add,
         None => Operation::Batch(vec![add, Operation::SetPartsOptions(defaults.clone())]),

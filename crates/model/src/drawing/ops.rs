@@ -13,7 +13,7 @@ use super::{
 };
 use crate::document::{name_base, numbered_name};
 use crate::props::is_key;
-use crate::{ComponentKind, Document, EXPLODE_MAX, EntityPath, Error, Id, PlacedPart, Refusal, Result, Shown, Value};
+use crate::{ComponentKind, Document, EXPLODE_MAX, EntityPath, Error, FastSet, Id, PlacedPart, Refusal, Result, Shown, Value};
 
 /// What a field's value is set on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,19 +52,23 @@ impl Document {
                 }
                 Err(_) => Vec::new(),
             },
-            Subject::Occurrences(paths) => {
-                let chains: Vec<Vec<Id>> = paths.iter().map(|p| p.chain().collect()).collect();
-                let mut all = self.placed_parts();
-                all.retain(|p| {
-                    let chain: Vec<Id> = p.path.chain().collect();
-                    chains.iter().any(|c| chain.starts_with(c))
-                });
-                all
-            }
+            Subject::Occurrences(paths) => self.parts_at(paths),
+            Subject::Group { material, dim } => self.parts_at(&crate::cutlist::paths_in_group(self, *material, *dim)),
         };
         out.retain(|p| p.hidden_at.is_none());
         super::explode::move_apart(self, &mut out, explode);
         out
+    }
+
+    /// The parts placed at `paths` or under them.
+    fn parts_at(&self, paths: &[EntityPath]) -> Vec<PlacedPart> {
+        let chains: FastSet<Vec<Id>> = paths.iter().map(|p| p.chain().collect()).collect();
+        let mut all = self.placed_parts();
+        all.retain(|p| {
+            let chain: Vec<Id> = p.path.chain().collect();
+            (1..=chain.len()).any(|n| chains.contains(&chain[..n]))
+        });
+        all
     }
 
     pub(super) fn drawing_mut(&mut self) -> &mut Drawing {
@@ -149,6 +153,21 @@ impl Document {
         let name = name.map(str::to_owned).unwrap_or_else(|| t!("drawing.sheet_name", n = n));
         p.sheets.push(Sheet { id, name, paper, elements: Vec::new(), grid: 0.0, border: None, props: Default::default() });
         Ok(id)
+    }
+
+    /// A sheet added last to `presentation`, holding `elements`; the view one hangs on is given
+    /// by its place among them (`Id(0)`: the first).
+    pub(crate) fn add_drawn_sheet(&mut self, presentation: Option<Id>, paper: Paper, elements: &[ElementKind]) -> Result<Id> {
+        let sheet = self.add_sheet(presentation, None, paper)?;
+        let mut ids: Vec<Id> = Vec::new();
+        for kind in elements {
+            let mut kind = kind.clone();
+            if let Some(view) = kind.hung_on_mut() {
+                *view = *ids.get(view.0 as usize).ok_or(Error::Invalid(Refusal::BadElement))?;
+            }
+            ids.push(self.add_element(Container::Sheet(sheet), &kind)?);
+        }
+        Ok(sheet)
     }
 
     fn sheet_mut(&mut self, id: Id) -> Result<&mut Sheet> {
@@ -248,7 +267,8 @@ impl Document {
                         return Err(Error::Invalid(Refusal::ProjectedFromPerspective));
                     }
                     let subject_ok = match subject {
-                        Subject::Model => true,
+                        // A material gone leaves it empty, to be set to another.
+                        Subject::Model | Subject::Group { .. } => true,
                         Subject::Component(c) => self.components.contains_key(c),
                         Subject::Occurrences(paths) => !paths.is_empty(),
                     };

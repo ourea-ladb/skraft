@@ -666,6 +666,7 @@ fn view_subject_row(
         Subject::Model => t!("drawing.subject.model"),
         Subject::Component(c) => doc.component(*c).map_or_else(|_| "—".into(), |c| c.name.clone()),
         Subject::Occurrences(paths) => t!("drawing.subject.occurrences", count = paths.len()),
+        Subject::Group { material, dim } => crate::workspaces::common::parts_table::group_name(doc, *material, *dim),
     };
     // Changed in the dialog a new view is chosen in (decision 0051).
     let change = crate::kit::widgets::TextButton::new(shows).size(egui::vec2(field, ui.spacing().interact_size.y)).show(ui);

@@ -186,7 +186,11 @@ mod tests {
     #[test]
     fn a_long_group_goes_on_across_pages() {
         let sizes: Vec<(f64, f64, f64, usize)> = (0..80).map(|i| (300.0 + i as f64, 200.0, 18.0, 1)).collect();
-        let long = group("MDF", 19.0, Category::Sheet, &sizes);
+        let mut long = group("MDF", 19.0, Category::Sheet, &sizes);
+        // Numbered with digits, after another group's.
+        for r in &mut long.rows {
+            (r.number, r.numbered) = (r.number + 60, skraft_model::cutlist::NumberStyle::Digits);
+        }
         assert!(printed(&[long], "list-long.pdf", false) >= 2, "80 rows break across pages");
     }
 }

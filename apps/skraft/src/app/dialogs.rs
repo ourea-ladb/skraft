@@ -275,6 +275,36 @@ impl SkraftApp {
         }
     }
 
+    /// Opens « Mettre en plan… » on the parts list shown.
+    pub(super) fn open_lay_out(&mut self) {
+        let Some(d) = self.docs.active_mut() else { return };
+        let (scopes, scope) = d.parts_list.scopes(&d.editor);
+        self.lay_out = Some(crate::workspaces::parts::dialogs::lay_out::Dialog::new(d.id, scopes, scope));
+    }
+
+    /// « Mettre en plan… »: its sheet made, shown in the drawing workspace.
+    pub(super) fn lay_out_dialog(&mut self, ctx: &egui::Context) {
+        use crate::workspaces::parts::dialogs::lay_out::Answer;
+        let Some(dialog) = &mut self.lay_out else { return };
+        let doc = dialog.doc;
+        let answer = if self.docs.by_id_mut(doc).is_some() { dialog.show(ctx) } else { Answer::Cancel };
+        let ask = match answer {
+            Answer::Open => return,
+            Answer::Cancel => {
+                self.lay_out = None;
+                return;
+            }
+            Answer::Run(ask) => ask,
+        };
+        self.lay_out = None;
+        let Some(d) = self.docs.by_id_mut(doc) else { return };
+        d.sheet.parts_defaults = d.parts_list.defaults.clone();
+        let made = crate::workspaces::drawing::sheet::lay_out(ctx, &mut d.editor, &mut d.sheet, ask);
+        if let Err(e) = made.and_then(|_| self.set_workspace("drawing")) {
+            self.toasts.push(Note::error(t!("notice.op_failed", op = t!("lay_out.title")), e));
+        }
+    }
+
     /// Opens the cutting diagram's box of a group (decision 0067): on its settings, else the user's
     /// defaults.
     pub(super) fn open_cutting(&mut self, material: skraft_model::Id, dim: skraft_model::StdDim) {

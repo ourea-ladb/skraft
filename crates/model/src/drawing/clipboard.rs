@@ -79,6 +79,9 @@ impl Document {
     fn subjects_stand(&self, fragment: &Document) -> bool {
         fragment.drawing.containers().flat_map(|(_, list)| list).all(|e| match &e.kind {
             ElementKind::View(View { kind: ViewKind::Base { subject: Subject::Component(c), .. }, .. }) => self.components.contains_key(c),
+            ElementKind::View(View { kind: ViewKind::Base { subject: Subject::Group { material, .. }, .. }, .. }) => {
+                self.material(*material).is_ok()
+            }
             _ => true,
         })
     }

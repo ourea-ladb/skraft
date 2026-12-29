@@ -89,6 +89,7 @@ pub struct SkraftApp {
     sheets_asked: Option<(DocId, crate::workspaces::parts::diagram::flat::FlatSheets, skraft_model::kernel::flat_file::FlatLayout)>,
     /// The parts list's options' box open (decision 0081).
     parts_options: Option<crate::workspaces::parts::dialogs::options::Dialog>,
+    lay_out: Option<crate::workspaces::parts::dialogs::lay_out::Dialog>,
     /// A material's box open (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     material_box: Option<crate::workspaces::common::dialogs::material::Dialog>,
     component_box: Option<crate::workspaces::common::dialogs::component::Dialog>,
@@ -399,6 +400,7 @@ impl SkraftApp {
             flat_layers: None,
             sheets_asked: None,
             parts_options: None,
+            lay_out: None,
             cutting: None,
             material_box: None,
             component_box: None,
@@ -716,6 +718,7 @@ impl eframe::App for SkraftApp {
         self.cutting_dialog(&ctx);
         self.print_cutting_dialog(&ctx, frame);
         self.parts_options_dialog(&ctx);
+        self.lay_out_dialog(&ctx);
         self.material_dialog(&ctx);
         self.component_dialog(&ctx);
         self.imprint_dialog(&ctx);
