@@ -394,9 +394,15 @@ fn apply_taper(
     lean(body, named, &before, fixed, &faces, seek)
 }
 
+/// The kernel's shape `body` holds, `body` done with.
+#[allow(clippy::needless_pass_by_value, reason = "emptied: it must not serve after")]
+fn into_shape(body: solidcore_ops::Body) -> Brep {
+    std::mem::take(&mut *body.kernel())
+}
+
 /// A taper refused: `body` as it came, the operation as it named what it took, why.
 fn taper_refused(body: solidcore_ops::Body, named: TaperOp, why: NodeRefusal) -> Result<(Brep, NodeOp, Option<NodeRefusal>)> {
-    Ok((std::mem::take(&mut *body.kernel()), NodeOp::Taper(named), Some(why)))
+    Ok((into_shape(body), NodeOp::Taper(named), Some(why)))
 }
 
 /// [`apply_taper`]'s faces found (`fixed` and `faces`, record faces of `before`): leaned
@@ -457,7 +463,7 @@ fn lean(
     if seek {
         return match steepest(&before.record, angle.signum(), height, &taper)? {
             Some(l) => refused(body, named, l.refusal()),
-            None => Ok((std::mem::take(&mut *body.kernel()), NodeOp::Taper(named), None)),
+            None => Ok((into_shape(body), NodeOp::Taper(named), None)),
         };
     }
     if !(angle.is_finite() && angle != 0.0 && angle.abs() < STEEPEST) {
@@ -475,7 +481,7 @@ fn lean(
         };
         return refused(body, named, why);
     }
-    Ok((std::mem::take(&mut *body.kernel()), NodeOp::Taper(named), None))
+    Ok((into_shape(body), NodeOp::Taper(named), None))
 }
 
 /// The points of record face `i`'s edges, its outline's.
@@ -564,8 +570,7 @@ fn apply_blend(
     let before = read(k, &mut shape, call)?;
     let names = EdgeNames::new(&before, shape.edge_list().to_vec(), path);
     let body = solidcore_ops::Body::from_kernel(shape);
-    let refused =
-        |body: solidcore_ops::Body, taken: Vec<NodeEdges>, why: NodeRefusal| Ok((std::mem::take(&mut *body.kernel()), taken, Some(why)));
+    let refused = |body: solidcore_ops::Body, taken: Vec<NodeEdges>, why: NodeRefusal| Ok((into_shape(body), taken, Some(why)));
     let took = if !picks.is_empty() { names.picked(&body, picks) } else { names.named(k, &body, &op.edges) };
     let (mut edges, taken) = match took {
         Ok(took) => took,
@@ -591,7 +596,7 @@ fn apply_blend(
             return refused(body, taken, why);
         }
     };
-    let mut shape = std::mem::take(&mut *body.kernel());
+    let mut shape = into_shape(body);
     let after = read(k, &mut shape, call)?;
     let faces: Vec<solidcore::topology::FaceId> = shape.face_list().to_vec();
     let made: Vec<(solidcore::topology::FaceId, usize)> = made
