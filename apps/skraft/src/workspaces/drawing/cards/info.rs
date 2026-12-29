@@ -590,7 +590,7 @@ fn view_rows(
         ViewKind::Projected { .. } => projected_view_rows(ui, d, id, view),
     }
     if let ViewKind::Base { look, .. } = &view.kind {
-        explode_row(ui, id, view, field, st, actions);
+        explode_row(ui, cx, id, view, st, actions);
         ui.label(t!("panel.entity_info.view_frame"));
         let automatic = match look.frame().1 {
             None => view.crop.is_none(),
@@ -639,9 +639,9 @@ fn view_rows(
 /// the slider, the document takes where it is let go.
 fn explode_row(
     ui: &mut egui::Ui,
+    cx: DrawingCx<'_>,
     id: Id,
     view: &View,
-    field: f32,
     st: &mut crate::workspaces::drawing::sheet::SheetState,
     actions: &mut Vec<Action>,
 ) {
@@ -651,15 +651,21 @@ fn explode_row(
         _ => view.explode,
     };
     let mut apart = st.explode_apart == Some(id);
-    let slider = crate::kit::widgets::axes_slider(ui, &mut explode, &mut apart, skraft_model::EXPLODE_MAX, field, "drawing_view_explode");
+    let slider =
+        crate::kit::widgets::axes_slider(ui, &mut explode, &mut apart, skraft_model::EXPLODE_MAX, cx.field, "drawing_view_explode");
     if apart || st.explode_apart == Some(id) {
         st.explode_apart = apart.then_some(id);
     }
-    let kind = ElementKind::View(View { explode, ..view.clone() });
+    // Its frame goes with its parts.
+    let kind = || {
+        let next = View { explode, ..view.clone() };
+        ElementKind::View(crate::workspaces::drawing::sheet::framer::following(cx.editor, id, view, next))
+    };
     st.trying = None;
     if slider.dragged() {
-        st.trying = Some((id, kind));
+        st.trying = Some((id, kind()));
     } else if explode != view.explode {
+        let kind = kind();
         actions.push(Action::Apply(Operation::SetElement { element: id, kind }));
     }
     ui.end_row();

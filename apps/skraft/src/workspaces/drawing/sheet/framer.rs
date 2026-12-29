@@ -104,6 +104,17 @@ pub fn is_automatic(e: &Editor, id: Id) -> bool {
     ViewFramer::load(e, id).is_ok_and(|f| f.auto)
 }
 
+/// View `id`, `was` so far, becoming `next`, which shows other parts or the same ones further
+/// apart: an automatic frame in perspective follows them as a parallel one does by itself, its
+/// middle and the size of the drawing kept, the eye further from a larger subject so that no part
+/// passes behind it. Any other frame is left as `next` has it.
+pub fn following(e: &Editor, id: Id, was: &View, next: View) -> View {
+    match (ViewFramer::of(e, id, was), ViewFramer::of(e, id, &next)) {
+        (Ok(was), Ok(next)) if was.auto && was.look.frame().1.is_some() => next.follow(&was).shown(),
+        _ => next,
+    }
+}
+
 /// The active view left, its last gesture kept.
 pub(super) fn close(e: &mut Editor, st: &mut SheetState) {
     if let Some(mut f) = st.framer.take() {
@@ -236,6 +247,12 @@ impl ViewFramer {
     fn load(e: &Editor, id: Id) -> Result<ViewFramer, String> {
         let none = || t!("drawing.no_view_selected");
         let Some(ElementKind::View(view)) = e.document().drawing().element(id).map(|el| &el.kind) else { return Err(none()) };
+        ViewFramer::of(e, id, view)
+    }
+
+    /// View `id`, a base one, were it `view`.
+    fn of(e: &Editor, id: Id, view: &View) -> Result<ViewFramer, String> {
+        let none = || t!("drawing.no_view_selected");
         let ViewKind::Base { subject, look, scale, at } = &view.kind else { return Err(none()) };
         let mut by_part: HashMap<Id, Vec<Placed>> = HashMap::new();
         let mut corners = Vec::new();
@@ -318,6 +335,18 @@ impl ViewFramer {
             return Some(self.full());
         }
         self.subject_on_paper().map(|(lo, hi)| Crop { lo, hi: hi.max(lo + DVec2::splat(MIN_FITTED)) })
+    }
+
+    /// In perspective, its automatic frame and its eye taken from `was`, the view before its parts
+    /// changed ([`following`]).
+    fn follow(mut self, was: &ViewFramer) -> ViewFramer {
+        if let Some(p) = was.look.frame().1 {
+            let k = self.radius / was.radius;
+            self.set_lens(Perspective { eye: self.centre + (p.eye - was.centre) * k, size: p.size * k, ..p });
+            (self.auto, self.mid) = (true, was.mid);
+            self.refit();
+        }
+        self
     }
 
     /// An automatic frame around its subject again, a free one brought back over it.
@@ -983,6 +1012,28 @@ mod tests {
             assert_eq!(crop.is_some(), perspective, "a perspective keeps its frame");
             assert!((at + crop.map_or(DVec2::ZERO, |c| c.middle()) - mid).length() < 1e-9, "where it was on the sheet");
         }
+    }
+
+    #[test]
+    fn a_perspective_follows_its_parts_moved_apart_and_back() {
+        let mut f = cube_framer(Look::Standard(Direction::Iso));
+        f.switch_to_perspective();
+        let scale = |f: &ViewFramer| {
+            let p = f.look.frame().1.unwrap();
+            p.to_paper() / (f.centre - p.eye).length()
+        };
+        // Its corners `k` times further from another middle.
+        let apart = |f: &ViewFramer, k: f64, by: DVec3| {
+            let corners = f.corners.iter().map(|c| f.centre + by + (*c - f.centre) * k).collect();
+            ViewFramer { corners, centre: f.centre + by, radius: f.radius * k, ..f.clone() }.follow(f)
+        };
+        let by = DVec3::new(40.0, -20.0, 10.0);
+        let wide = apart(&f, 4.0, by);
+        assert!((scale(&wide) / scale(&f) - 1.0).abs() < 1e-9, "drawn at the same size");
+        assert!((wide.crop.size() / f.crop.size() - 4.0).abs().max_element() < 1e-9, "its frame around them");
+        assert!(wide.auto && wide.mid == f.mid);
+        let back = apart(&wide, 0.25, -by);
+        assert!((back.crop.lo - f.crop.lo).length() + (back.crop.hi - f.crop.hi).length() < 1e-9);
     }
 
     #[test]

@@ -901,7 +901,7 @@ pub fn picked(e: &mut Editor, st: &mut SheetState, purpose: Purpose, subject: Su
             if matches!(&view.kind, ViewKind::Base { subject: was, .. } if *was == subject) {
                 return Ok(());
             }
-            let (view, moved) = showing(e, view, subject);
+            let (view, moved) = showing(e, id, view, subject);
             // The bubbles put by hand stay on the paper as the picture does.
             let d = e.document().drawing();
             let marks = st.container(d).and_then(|c| d.elements_in(c)).into_iter().flatten().filter_map(|el| match &el.kind {
@@ -923,16 +923,22 @@ pub fn picked(e: &mut Editor, st: &mut SheetState, purpose: Purpose, subject: Su
     }
 }
 
-/// Base view `view` showing `subject`, and how far on the paper what it hangs on moves. A free
+/// Base view `id`, `view`, showing `subject`, and how far on the paper what it hangs on moves. A free
 /// frame stays where it is: what it showed and still shows does not move in it, else the new
 /// subject comes at its middle. An automatic one is the new subject's box, its middle kept.
-fn showing(e: &Editor, view: View, subject: Subject) -> (View, DVec2) {
+fn showing(e: &Editor, id: Id, view: View, subject: Subject) -> (View, DVec2) {
     let ViewKind::Base { subject: was, look, scale, at } = view.kind.clone() else { return (view, DVec2::ZERO) };
     let (frame, perspective) = look.frame();
+    if perspective.is_some() {
+        // Its eye stands from the subject's middle: a free frame alone is kept.
+        let next = View { kind: ViewKind::Base { subject, look, scale, at }, ..view.clone() };
+        let next = framer::following(e, id, &view, next);
+        let to = if let ViewKind::Base { at, .. } = &next.kind { *at } else { at };
+        return (next, to - at);
+    }
     let resolved = |subject| Resolved { subject, frame, perspective, scale, at, crop: view.crop, explode: view.explode };
     let (mut to, mut crop) = (at, view.crop);
-    // A perspective's eye stands from the subject's middle: its frame alone is kept.
-    if let (Some(c), true) = (view.crop, perspective.is_none()) {
+    if let Some(c) = view.crop {
         // A component is seen in its own axes, the other subjects in the model's.
         let alike = !matches!(was, Subject::Component(_)) && !matches!(subject, Subject::Component(_));
         let boxes = alike.then(|| subject_box(e, &resolved(&was)).zip(subject_box(e, &resolved(&subject)))).flatten();
