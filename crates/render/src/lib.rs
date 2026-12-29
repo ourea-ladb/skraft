@@ -148,6 +148,11 @@ impl Batch {
     pub fn new(key: u64, placements: Vec<Placement>) -> Self {
         Batch { key, placements, ghost: false, faint_edges: false, dashed_edges: false, faces_only: false, over: false }
     }
+
+    /// Drawn opaque: neither seen through nor laid over the scene.
+    fn opaque(&self) -> bool {
+        !self.ghost && !self.over
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -2308,7 +2313,7 @@ impl Renderer {
     /// The opaque batches' faces, then the opaque highlights' (the pipeline and the instances
     /// bound).
     fn draw_opaque_faces(&self, pass: &mut Counted<'_>, frame: &Frame<'_>, up: &Uploaded) {
-        self.draw_batch_faces(pass, frame, up, |b| !b.ghost && !b.over);
+        self.draw_batch_faces(pass, frame, up, Batch::opaque);
         self.draw_run_faces(pass, up, |r| !r.ghost);
     }
 
@@ -2317,12 +2322,11 @@ impl Renderer {
     /// part's wins over another part's front face lying on it (parts in contact, a dowel in
     /// its hole) and what lies behind the cap stays hidden.
     fn draw_caps(&self, pass: &mut Counted<'_>, frame: &Frame<'_>, up: &Uploaded) {
-        let opaque = |b: &Batch| !b.ghost && !b.over;
         pass.set_stencil_reference(1);
         pass.set_pipeline(&self.cap_mark);
-        self.draw_batch_faces(pass, frame, up, opaque);
+        self.draw_batch_faces(pass, frame, up, Batch::opaque);
         pass.set_pipeline(&self.caps);
-        self.draw_batch_faces(pass, frame, up, opaque);
+        self.draw_batch_faces(pass, frame, up, Batch::opaque);
         // The highlighted ones over them, tinted (at the same depth).
         self.draw_run_faces(pass, up, |r| !r.ghost);
     }
