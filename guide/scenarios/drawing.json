@@ -60,13 +60,11 @@
     { "call": "ui.click", "params": { "where": { "paper": [280, 20] } }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "shot": "drawing-07-visible-edges", "around": "sheet_paper:9" },
-    { "note": "« Cadrer la vue »: turned, zoomed, slid behind its frame.",
+    { "note": "« Cadrer la vue »: turned in place on the sheet, its bar under it.",
       "call": "ui.click", "params": { "where": { "paper": [90, 140] } }, "window": true },
     { "call": "app.run", "params": { "id": "drawing.frame_view" }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
-    { "call": "ui.drag", "params": { "from": { "pos": [780, 420] }, "to": { "pos": [860, 480] }, "steps": 12 }, "window": true },
-    { "call": "ui.click", "params": { "where": { "handle": "view_framer.show_all" } }, "window": true },
-    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "call": "ui.drag", "params": { "from": { "paper": [90, 140] }, "to": { "paper": [70, 130] }, "steps": 12 }, "window": true },
     { "shot": "drawing-08-frame", "around": "window" },
     { "call": "ui.key", "params": { "key": "Escape" }, "window": true }
   ]
