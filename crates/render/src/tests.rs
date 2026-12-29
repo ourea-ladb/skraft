@@ -630,6 +630,44 @@ fn dashed_edges_leave_gaps() {
     assert!(dashed * 10 > solid * 4 && dashed * 10 < solid * 8, "{solid} → {dashed}");
 }
 
+/// A linked body's dashes lie on its edges: the view panned by a part of their period, they move
+/// with the body instead of staying where they were on screen.
+#[test]
+fn dashed_edges_keep_their_dashes_as_the_view_moves() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let mut r = Renderer::new(&device);
+    let mesh = Solid::new_cylinder(DVec3::new(0.0, 0.0, -40.0), 60.0, 80.0).unwrap().mesh().unwrap();
+    r.set_mesh(&device, 1, 1, &[Part { id: 1, mesh: &mesh, face_paint: &[] }]);
+    // A pixel a unit, seen from above at an angle.
+    const SIZE: [u32; 2] = [200, 200];
+    let proj = glam::camera::rh::proj::directx::orthographic(-100.0, 100.0, -100.0, 100.0, 1000.0, 1.0);
+    let view = glam::dcamera::rh::view::look_at_mat4(DVec3::new(120.0, -300.0, 260.0), DVec3::ZERO, DVec3::Z);
+    let mut shoot = |pan: f64| {
+        let batches = [Batch { ghost: true, dashed_edges: true, ..Batch::new(1, vec![Placement::new(DMat4::IDENTITY)]) }];
+        let view = DMat4::from_translation(DVec3::new(pan, 0.0, 0.0)) * view;
+        let frame = Frame { view, proj, batches: &batches, ..flat_frame(&[], &[], &[], &[]) };
+        draw(&mut r, &device, &queue, SIZE, &frame)
+    };
+    const PAN: u32 = 3;
+    let (still, panned) = (shoot(0.0), shoot(PAN.into()));
+    save(&still, SIZE, "dashed_edges_still");
+    save(&panned, SIZE, "dashed_edges_panned");
+    // The two outlines of its side (no length along them: dashed on screen) are left out.
+    let (mut inked, mut moved) = (0, 0);
+    for y in 0..SIZE[1] {
+        for x in 45..SIZE[0] - 45 {
+            let (a, b) = (pixel(&still, SIZE[0], x, y)[0], pixel(&panned, SIZE[0], x + PAN, y)[0]);
+            inked += u32::from(a < 100);
+            moved += u32::from(a.abs_diff(b) > 60);
+        }
+    }
+    assert!(inked > 100, "{inked}");
+    assert!(moved * 20 < inked, "{moved} pixels changed for {inked} inked");
+}
+
 /// Looking down -Z, a pixel a unit, the plane z = 0 at depth 10 in a 5–15 range, 200 × 40 px:
 /// the size, view and projection, and a black line dashed by 5 laid `lay`, across the picture
 /// from 50 px left of it; where the device clamps depth, past the depth range.
