@@ -1,0 +1,18 @@
+{
+  "summary": "A notched rail pulled by its end section, from its shoulder onto another part's end (guide/fr/stretch.md).",
+  "steps": [
+    {"note": "A rail 600 × 80, 60 high, its end notched behind: a shoulder at 540.", "call": "tool.input", "params": {"inputs": [{"tool": "prism"}, {"click": {"at": [0, 0, 0]}}, {"click": {"at": [600, 0, 0]}}, {"click": {"at": [600, 40, 0]}}, {"click": {"at": [540, 40, 0]}}, {"click": {"at": [540, 80, 0]}}, {"click": {"at": [0, 80, 0]}}, {"click": {"at": [0, 0, 0]}}, {"vcb": "60"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"note": "Another part behind it, ending at 620.", "call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [300, 140, 0]}}, {"click": {"at": [620, 200, 0]}}, {"vcb": "60"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "view.camera", "params": {"perspective": true, "eye": [824, -568, 710], "target": [364, 72, 80]}},
+    {"note": "The rail taken, the pointer resting on its red grip, then on the end section; Shift held, its start on the shoulder.", "call": "tool.input", "params": {"inputs": [{"tool": "stretch"}, {"click": {"at": [200, 40, 60]}}, {"hover": {"at": [600, 40, 30]}}, {"hover": {"at": [430, 40, 30]}}, {"shift": true}, {"hover": {"at": [540, 40, 60], "snap": true}}]}},
+    {"shot": "stretch-10-section", "around": "view"},
+    {"note": "Clicked, then the other part's corner pointed at: the shoulder comes level with it.", "call": "tool.input", "params": {"inputs": [{"click": {"at": [540, 40, 60], "snap": true}}, {"shift": false}, {"hover": {"at": [620, 140, 60], "snap": true}}]}},
+    {"note": "The real pointer there too: the snap marked.", "call": "ui.move", "params": {"where": {"at": [620, 140, 60]}}, "window": true},
+    {"shot": "stretch-11-aligned", "around": "view"},
+    {"call": "tool.input", "params": {"inputs": [{"click": {"at": [620, 140, 60], "snap": true}}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"note": "80 longer: the shoulder from 540 to 620.", "call": "model.geometry", "expect": {"/parts/0/dims": [680, 80, 60]}}
+  ]
+}

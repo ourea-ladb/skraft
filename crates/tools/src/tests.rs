@@ -4001,7 +4001,7 @@ fn stretch_tool_moves_an_interior_section() {
         e.view().drawing.lines.iter().filter(over_bold).count()
     };
     e.input(ToolInput::Hover { px: px(&e, on_axis(400.0)) });
-    assert_eq!(bold(&e), 0);
+    assert!(e.status().contains("ce bout de la pièce"), "the end section's: {}", e.status());
     e.input(ToolInput::Hover { px: px(&e, on_axis(230.0)) });
     assert_eq!(bold(&e), 5, "the segment and its four arrow strokes");
     assert!(e.status().contains("entre les deux plans de coupe"), "{}", e.status());
@@ -4054,6 +4054,46 @@ fn stretch_tool_moves_an_interior_section() {
     e.input(ToolInput::Hover { px: px(&e, on_axis(220.0)) });
     e.input(ToolInput::Vcb("30".into()));
     assert_eq!(stretched(&e, a), ((0.0, 600.0), vec![100.0, 290.0, 500.0]), "{}", e.status());
+}
+
+/// The end sections' handles (issue #76): an end pulled as by its grip, from a start point taken
+/// anywhere, so that a point of the part, not its end face, lands on a guide.
+#[test]
+fn stretch_tool_pulls_an_end_section_from_a_point_of_its_own() {
+    let (mut e, a) = drilled_board_editor(&[100.0, 500.0]);
+    let root = e.document().root();
+    let guide = skraft_model::GuideShape::Line { origin: DVec3::new(560.0, 0.0, 18.0), dir: DVec3::Y };
+    e.apply(Operation::AddGuide { component: root, shape: guide }).unwrap();
+    e.select(vec![a]);
+    let on_axis = |x: f64| DVec3::new(x, 150.0, 18.0);
+
+    // One cutter, in the middle: the end section's handle held by Shift, its start on the hole.
+    e.input(ToolInput::Hover { px: px(&e, on_axis(600.0)) });
+    e.input(ToolInput::Hover { px: px(&e, on_axis(400.0)) });
+    e.set_shift(true);
+    click(&mut e, on_axis(500.0));
+    e.set_shift(false);
+    // Always the offset, the option being the overall dimension.
+    assert_eq!(e.vcb().unwrap().0, "Décalage");
+    // The guide pointed at: the hole lands on it, the length grown as much.
+    click(&mut e, DVec3::new(560.0, 330.0, 18.0));
+    assert_eq!(stretched(&e, a), ((0.0, 660.0), vec![100.0, 560.0]), "{}", e.status());
+
+    // The other end's: outwards is towards its own side.
+    e.input(ToolInput::Hover { px: px(&e, on_axis(200.0)) });
+    click(&mut e, on_axis(200.0));
+    e.input(ToolInput::Vcb("50".into()));
+    let ((lo, hi), holes) = stretched(&e, a);
+    assert!((hi - lo - 710.0).abs() < 1e-6 && (holes[1] - holes[0] - 510.0).abs() < 1e-6, "{lo} {hi} {holes:?}");
+    e.undo();
+
+    // Centred, both ends move, as by the grip.
+    e.input(ToolInput::Hover { px: px(&e, on_axis(450.0)) });
+    click(&mut e, on_axis(450.0));
+    e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("10".into()));
+    let ((lo, hi), _) = stretched(&e, a);
+    assert!((hi - lo - 680.0).abs() < 1e-6, "{lo} {hi}");
 }
 
 #[test]

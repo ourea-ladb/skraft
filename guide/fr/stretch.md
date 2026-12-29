@@ -35,8 +35,31 @@ Ici, une traverse de 600 percée d'un trou près de chaque bout.
 Les plans de coupe partagent la pièce en tronçons : plus un tronçon est loin du bout
 fixe, plus il se décale, et seule la matière qui traverse un plan s'allonge. On peut déplacer un
 plan en le tirant, en ajouter (touche de copie maintenue) ou en retirer (l'autre touche
-maintenue). Une poignée entre deux plans déplace la matière qui est entre eux, la longueur
-totale gardée.
+maintenue).
+
+Un tronçon se prend aussi, n'importe où le long de l'axe : survolé, il s'affiche en gras, une
+flèche à chaque bout. Entre deux plans, il se déplace, la longueur totale gardée. Au bout de la
+pièce, il tire ce bout comme sa poignée, mais depuis le point que l'on veut.
+
+### Aligner un point de la pièce
+
+La poignée amène la face du bout sur le point visé. Pour y amener un autre point, un
+épaulement ou un trou, tirer le tronçon du bout. Ici, l'épaulement de l'entaille doit s'aligner
+sur le bout de la pièce de derrière.
+
+1. Survoler la poignée rouge du bout, puis survoler le tronçon, entre elle et le plan de
+   coupe.
+2. Maintenir Maj et cliquer le point de départ : l'angle de l'épaulement.
+
+   ![Le tronçon du bout en gras, son point de départ pris sur l'épaulement](../images/fr/stretch-10-section.png)
+
+3. Relâcher Maj et cliquer le point d'arrivée : l'angle de l'autre pièce. L'épaulement s'y
+   aligne, et la pièce s'allonge d'autant.
+
+   ![La pièce étirée, en traits : l'épaulement aligné sur le bout de l'autre pièce](../images/fr/stretch-11-aligned.png)
+
+Le point choisi doit être du même côté du plan de coupe que le bout tiré : de l'autre côté, il
+reste en place. Déplacer alors le plan de coupe d'abord.
 
 ## Taper les cotes
 
@@ -45,7 +68,7 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 
 - **La longueur** : `800`, la « Cote hors-tout » avec la « Mesure » « Hors-tout », ou ce dont
   la pièce s'allonge (« Décalage ») avec « Décalage ».
-- **Une poignée entre deux plans** : la distance dont la matière se déplace.
+- **Un tronçon** : la distance dont il se déplace, quelle que soit la « Mesure ».
 - **Juste après l'étirement** : une autre mesure, `700`, le refait depuis la pièce d'avant, en
   une seule étape à annuler. La longueur de départ remet la pièce comme avant. Pendant le
   calcul, la pièce reste affichée telle quelle, un arc tournant sur sa poignée.
@@ -85,11 +108,11 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 | Poignées | → ← ↑ | Bloquer l'axe rouge, vert ou bleu |
 | Poignées | Option maintenue | Cliquer pour ajouter un plan de coupe |
 | Poignées | Cmd maintenue | Cliquer un plan de coupe pour le supprimer |
-| Poignées | glisser un plan de coupe | Le déplacer ; jusqu'au bord de la pièce, le supprimer |
+| Poignées | glisser un plan de coupe, à l'écart de l'axe | Le déplacer ; jusqu'au bord de la pièce, le supprimer |
 | Poignées, étirement | Cmd, appui bref | Basculer la « Portée » : « Celui-ci » |
-| Étirement | Option | Basculer « Centré » |
+| Étirement | Option | Basculer « Centré » (pas pour un tronçon entre deux plans) |
 | Étirement | Maj, double-clic | Reprendre la dernière cote |
-| Poignée intérieure | Maj maintenue | Prendre le point de départ ailleurs |
+| Tronçon survolé | Maj maintenue | Prendre le point de départ ailleurs |
 | Toutes | Tab | Passer à l'autre « Mesure » |
 | Toutes | Échap | Revenir d'une étape ; au début, lâcher la sélection |
 | Toutes | Entrée | Appliquer la valeur tapée |

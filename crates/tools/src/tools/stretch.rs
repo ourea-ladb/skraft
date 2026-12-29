@@ -32,6 +32,10 @@
 //!   projected on its line. Moved, that section goes by the move, the others by a share
 //!   falling to 0 at both ends: the overall length stays, so the measure is the offset and
 //!   « centred » is moot.
+//! - **End sections' handles**: the section between a grip and the cutter next to it has one too,
+//!   taken alike. It pulls that end as its grip does (the same shares, « centred » too), from a
+//!   start of its own: a point of the part can be brought onto another. The measure is the
+//!   offset.
 //! - **Stretch** (OCL's `STATE_STRETCH`): the part drawn stretched, alone, with the measure line
 //!   and its length; the cursor near the start point snaps back to it, else an inferred point
 //!   that tells a place along the axis (a point, an edge across it, a face facing it), else the
@@ -506,7 +510,7 @@ enum Over {
         k: usize,
         side: f64,
     },
-    /// An interior handle of the active axis.
+    /// A section's handle, on the active axis.
     Handle(Handle),
     /// The cutter of this index, on the active axis.
     Cutter(usize),
@@ -514,13 +518,16 @@ enum Over {
     Padlock(usize),
 }
 
-/// An interior handle taken (OCL's `_get_interior_handle_defs`): the section `index` (in
-/// 1..n−1, between the cutters `index − 1` and `index`), grabbed `at` (the part's axes, on the
+/// A section's handle taken: the section `index`, between two cutters (OCL's
+/// `_get_interior_handle_defs`) or, `end`, between a grip and the cutter next to it; pulled
+/// towards `side` (−1 for the first section, else 1), grabbed `at` (the part's axes, on the
 /// line between the axis's grips); `magnetized`: from an inferred point that tells a place along
 /// the axis; `from`: that point when away from the line (the handle held by Shift).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Handle {
     index: usize,
+    end: bool,
+    side: f64,
     at: DVec3,
     magnetized: bool,
     from: Option<DVec3>,
@@ -565,8 +572,8 @@ enum State {
     /// The cutter `index` of axis `k` dragged, from `from` (the part's axes, on its plane).
     Cutter { k: usize, index: usize, from: DVec3 },
     /// The grip on `side` of axis `k` pulled by `d` (outward), within `range`; `drag`: started by
-    /// a drag, ended by its release. Or the interior handle `handle` moved by `d` along the
-    /// axis (`side` 1).
+    /// a drag, ended by its release. Or the section's handle `handle` moved by `d` towards
+    /// its side.
     /// `spans`: the matter wholly in each section, along the axis, before the stretch.
     /// `lost`: how many bodies would lose their profile past each end of `range` (0: that end
     /// is not the profiles', docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
@@ -905,26 +912,31 @@ impl StretchTool {
         ((p[k] - target.lo[k]) / target.length(k)).clamp(0.0, 1.0)
     }
 
-    /// The interior handles of axis `k` (OCL's `_get_interior_handle_defs`): per section between
-    /// two cutters, its index and its segment on the line between the grips (the part's axes).
+    /// The handles of axis `k` (OCL's `_get_interior_handle_defs`, and the end sections'): per
+    /// section, its index and its segment on the line between the grips (the part's axes).
     fn handles(&self, target: &Target, k: usize) -> Vec<(usize, DVec3, DVec3)> {
         let point = |r: f64| {
             let mut c = (target.lo + target.hi) / 2.0;
             c[k] = target.at(k, r);
             c
         };
-        self.cutters[k].windows(2).enumerate().map(|(i, w)| (i + 1, point(w[0]), point(w[1]))).collect()
+        let ends: Vec<f64> = std::iter::once(0.0).chain(self.cutters[k].iter().copied()).chain([1.0]).collect();
+        ends.windows(2).enumerate().map(|(i, w)| (i, point(w[0]), point(w[1]))).collect()
     }
 
-    /// The interior handle of axis `k` under the cursor, grabbed where an inferred point that
+    /// The handle of axis `k` under the cursor (the nearest: two meet at a cutter), grabbed where an inferred point that
     /// tells a place along the axis is (projected on its segment), else at the segment's point
     /// nearest the cursor's ray (OCL's `_get_segment_grab_point`).
     fn handle_at(&self, cx: &Cx<'_>, target: &Target, k: usize, px: DVec2) -> Option<Handle> {
         let screen = |p: DVec3| cx.camera.project(target.world(p), cx.size);
-        let (index, a, b) = self.handles(target, k).into_iter().find(|(_, a, b)| {
-            let (Some(sa), Some(sb)) = (screen(*a), screen(*b)) else { return false };
-            crate::segment::nearest(px, sa, sb).1 <= HANDLE_PX
-        })?;
+        let away = |a: DVec3, b: DVec3| Some(crate::segment::nearest(px, screen(a)?, screen(b)?).1);
+        let (_, (index, a, b)) = self
+            .handles(target, k)
+            .into_iter()
+            .filter_map(|h| Some((away(h.1, h.2).filter(|d| *d <= HANDLE_PX)?, h)))
+            .min_by(|a, b| a.0.total_cmp(&b.0))?;
+        let end = index == 0 || index == self.cutters[k].len();
+        let side = if index == 0 { -1.0 } else { 1.0 };
         let clamp = |mut p: DVec3| {
             let mut on = a;
             on[k] = p[k].clamp(a[k], b[k]);
@@ -933,10 +945,11 @@ impl StretchTool {
         };
         let inv = target.frame.inverse();
         let inferred = cx.infer(px, |_| true, None).filter(|i| i.tells_place_along(target.dir(k)));
-        Some(match inferred {
-            Some(i) => Handle { index, at: clamp(inv.transform_point3(i.point)), magnetized: true, from: None },
-            None => Handle { index, at: clamp(target.ray(cx, px).closest_on_line(a, DVec3::AXES[k])), magnetized: false, from: None },
-        })
+        let (at, magnetized) = match inferred {
+            Some(i) => (clamp(inv.transform_point3(i.point)), true),
+            None => (clamp(target.ray(cx, px).closest_on_line(a, DVec3::AXES[k])), false),
+        };
+        Some(Handle { index, end, side, at, magnetized, from: None })
     }
 
     /// The handle held by Shift (OCL's `_snap_stretch_start_locked_interior_handle`): its start
@@ -971,7 +984,7 @@ impl StretchTool {
             return;
         }
         let (side, handle) = match self.over {
-            Over::Handle(h) => (1.0, Some(h)),
+            Over::Handle(h) => (h.side, Some(h)),
             _ => (w.side, None),
         };
         let op = self.operation(cx, target, w.k, side, handle, 1.0);
@@ -982,7 +995,7 @@ impl StretchTool {
     fn hovered(&self, cx: &Cx<'_>, target: &Target) -> Option<Warned> {
         let (k, side, handle) = match (self.over, self.active(cx, target)) {
             (Over::Grip { k, side }, _) => (k, side, None),
-            (Over::Handle(h), Some(k)) => (k, 1.0, Some(h.index)),
+            (Over::Handle(h), Some(k)) => (k, h.side, Some(h.index)),
             _ => return None,
         };
         Some(Warned { k, side, handle, cutters: self.cutters[k].iter().map(|r| r.to_bits()).collect() })
@@ -1039,8 +1052,9 @@ impl StretchTool {
         .unwrap_or_default();
         // An interior handle moves the matter wholly in its section: none (the cutters both
         // across one arc, scaled by its ends), nothing would move
-        // (docs/decisions/0058-stretch-scales-curves-across-a-cutter.md).
-        if let Some(h) = handle
+        // (docs/decisions/0058-stretch-scales-curves-across-a-cutter.md). An end section always
+        // moves the part's end.
+        if let Some(h) = handle.filter(|h| !h.end)
             && spans.get(h.index).is_some_and(Option::is_none)
         {
             return vec![super::refuse(t!("tool.stretch.say.interior_empty"))];
@@ -1056,11 +1070,12 @@ impl StretchTool {
         vec![]
     }
 
-    /// Each section's share of the move: the interior handle's profile, else the grip's.
+    /// Each section's share of the move: an interior handle's profile, else the grip's — an end
+    /// section's too, which only differs by where it is taken.
     fn shares(&self, n: usize, side: f64, handle: Option<Handle>) -> Vec<f64> {
         match handle {
-            Some(h) => interior_shares(n, h.index),
-            None => shares(n, side, self.centered),
+            Some(h) if !h.end => interior_shares(n, h.index),
+            _ => shares(n, side, self.centered),
         }
     }
 
@@ -1092,8 +1107,9 @@ impl StretchTool {
         }
     }
 
-    /// Is the measure the overall dimension? Not for an interior handle, which keeps it: the
-    /// offset then, whatever the option.
+    /// Is the measure the overall dimension? Not for a section's handle: the offset
+    /// then, whatever the option (an interior one keeps the length, an end one is taken from
+    /// anywhere).
     fn overall(&self) -> bool {
         self.overall && !matches!(self.state, State::Stretch { handle: Some(_), .. })
     }
@@ -1184,7 +1200,7 @@ impl StretchTool {
         let (k, side) = (*k, *side);
         let start = handle.map_or_else(|| target.grip(k, side), |h| h.at);
         let (o, dir) = (target.world(start), target.dir(k));
-        // The opposite face, where the end would flatten the part; an interior handle has none.
+        // The opposite face, where the end would flatten the part; a section's handle has none (its start may be anywhere).
         let opposite = handle.is_none().then(|| target.world(target.grip(k, -side)));
         self.snap = None;
         let near_start = cx.camera.project(o, cx.size).is_some_and(|at| at.distance(px) <= START_PX);
@@ -1356,7 +1372,7 @@ impl StretchTool {
                         return self.set_cutters(cx, &target, k, vec![0.5]);
                     }
                     (Mode::Normal, Over::Grip { k, side }, _) => return self.start(cx, target, k, side, None, false),
-                    (Mode::Normal, Over::Handle(h), Some(k)) => return self.start(cx, target, k, 1.0, Some(h), false),
+                    (Mode::Normal, Over::Handle(h), Some(k)) => return self.start(cx, target, k, h.side, Some(h), false),
                     // A click on nothing lets what is taken go.
                     (Mode::Normal, Over::Nothing, _) => return vec![Command::Select(Vec::new())],
                     _ => {}
@@ -1368,7 +1384,7 @@ impl StretchTool {
                     (Mode::Normal, Over::Grip { k, side }) => return self.start(cx, target, k, side, None, true),
                     (Mode::Normal, Over::Handle(h)) => {
                         let Some(k) = self.active(cx, &target) else { return vec![] };
-                        return self.start(cx, target, k, 1.0, Some(h), true);
+                        return self.start(cx, target, k, h.side, Some(h), true);
                     }
                     (Mode::Normal, Over::Cutter(index)) => {
                         let Some(k) = self.active(cx, &target) else { return vec![] };
@@ -1452,7 +1468,7 @@ impl StretchTool {
                 }
             }
             // Centred: not for an interior handle, which keeps both ends.
-            (State::Stretch { handle: None, .. }, ToolInput::Key { key: Key::Copy, .. }) => {
+            (State::Stretch { handle, .. }, ToolInput::Key { key: Key::Copy, .. }) if handle.is_none_or(|h| h.end) => {
                 return vec![Command::SetOption { key: CENTERED, value: OptionValue::Toggle(!self.centered) }];
             }
             (State::Stretch { target, k, .. }, ToolInput::Value(VcbValue::Lengths(v))) => {
@@ -1609,12 +1625,15 @@ impl Tool for StretchTool {
                 t!("tool.stretch.say.turned")
             }
             (State::Grips, true, Mode::Normal) if matches!(self.over, Over::Padlock(_)) => t!("tool.stretch.hint.unlock"),
+            (State::Grips, true, Mode::Normal) if matches!(self.over, Over::Handle(h) if h.end) => {
+                t!("tool.stretch.hint.end", copy_key = copy_key(), alt_key = alt_key())
+            }
             (State::Grips, true, Mode::Normal) if matches!(self.over, Over::Handle(_)) => {
                 t!("tool.stretch.hint.interior", copy_key = copy_key(), alt_key = alt_key())
             }
             (State::Grips, true, Mode::Normal) => t!("tool.stretch.hint.grip", copy_key = copy_key(), alt_key = alt_key()),
             (State::Cutter { .. }, _, _) => t!("tool.stretch.hint.cutter"),
-            (State::Stretch { handle: Some(_), .. }, _, _) => t!("tool.stretch.hint.stretch_interior", alt_key = alt_key()),
+            (State::Stretch { handle: Some(h), .. }, _, _) if !h.end => t!("tool.stretch.hint.stretch_interior", alt_key = alt_key()),
             (State::Stretch { .. }, _, _) => t!("tool.stretch.hint.stretch", copy_key = copy_key(), alt_key = alt_key()),
         }
     }

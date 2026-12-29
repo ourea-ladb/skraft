@@ -2296,6 +2296,7 @@ tool:
       unlock: "Click to unlock stretching along this axis"
       stretch: "Click to confirm the stretch, or type a distance · Shift: the last dimension · double-click: the last dimension · %{copy_key}: centered · %{alt_key}: make unique"
       interior: "Click to move the material between the two cutting planes · hold Shift: choose another start point · hold %{copy_key}: add a cutting plane · hold %{alt_key}: delete a cutting plane"
+      end: "Click to pull this end of the part from this point · hold Shift: choose another start point · hold %{copy_key}: add a cutting plane · hold %{alt_key}: delete a cutting plane"
       stretch_interior: "Click to confirm the move, or type a distance · Shift: the last dimension · double-click: the last dimension · %{alt_key}: make unique"
     vcb:
       overall: "Overall length"

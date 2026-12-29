@@ -21,19 +21,21 @@ Decision records: [Stretch after OpenCutList's Smart Reshape](../decisions/0008-
 
 ## What it does
 
-As in OCL: the box has a grip on each of its 6 faces; pulling one stretches along that axis,
-the opposite face anchored. **Cutters** — planes across the axis, one in the middle by default
+As in OCL: the box has a grip on each of its 6 faces; pulling one stretches along that axis, the
+opposite face anchored. **Cutters** — planes across the axis, one in the middle by default
 (moved to the nearest place clear of the target's holes and round sections, when there is one),
 added, moved or removed by the user — split the target into **sections**: each section is
 translated by its share of the move, the matter crossing a cutter is lengthened or shortened.
 Options: **centred** (both ends move), **measure** as the overall dimension or as the offset;
 the length is typed (VCB, expressions, [Interaction](interaction.md)); compression stops 1 mm
-before two sections meet, and where a body would lose its profile; double-click repeats the
-last measure. A body drawn in Skraft keeps its profile, its arcs across a cutter staying arcs of
+before two sections meet, and where a body would lose its profile; double-click repeats the last
+measure. A body drawn in Skraft keeps its profile, its arcs across a cutter staying arcs of
 circles (« Where the stretch applies »); what would lose it is warned of at the grip, or stops
-the pull. Interior handles stretch one
-section and compress the others, the overall dimension kept; one whose section holds no matter
-wholly (two cutters across one arc, scaled by its ends) is refused: it would move nothing.
+the pull. Each section has a handle too. An end section's pulls that end as its grip does, from
+a start point taken anywhere, so that a point of the part lands on another. An interior one's
+stretches one side and compresses the other, the overall dimension kept; one whose section holds
+no matter wholly (two cutters across one arc, scaled by its ends) is refused: it would move
+nothing.
 
 ## Target
 
@@ -290,21 +292,30 @@ OCL's `STATE_STRETCH_START`:
   part (or body) that is its box exactly (`Solid::fills_its_box`, square to the axes).
 - A click on a grip starts the stretch, or press, drag and release.
 
-### Interior handles
+### The sections' handles
 
-OCL's (`_get_interior_handle_defs`): with two cutters or more on the active axis, each section
-between two of them (not the end ones, which anchor) has a handle — its stretch of the line
-between the grips, taken anywhere along it within 20 px (`HANDLE_PX`; after the grips, before
-the cutters), drawn when hovered only: bold, an arrow at each end, over everything. It is
-grabbed where an inferred point that tells a place along the axis is, projected on it (its
-round grip larger), else at its point nearest the cursor's ray.
-Shift held over it keeps it: its start is then taken anywhere, projected on its line, a dashed
-line from where it is taken. Moved by `d` along the axis, the sections take OCL's
-`interior_t_coefs` (`interior_shares`): 0 at the first end, rising evenly to 1 at the handle's,
-falling evenly to 0 at the other end — the overall length stays, so the measure is always the
-offset (typed: the way the cursor takes it), « centred » does not apply, and the compression
-limit holds both ways (`move_range`). After it, the axis stays active to chain.
-`Operation::Stretch` takes a move per section, so nothing else is needed below the tool.
+Each section of the active axis has a handle — its part of the line between the grips, taken
+anywhere along it within 20 px (`HANDLE_PX`, the nearest of two that meet at a cutter; after the
+grips, before the cutters: a cutter is dragged from beside the axis), drawn when hovered only:
+bold, an arrow at each end, over everything. It is grabbed where an inferred point that tells a
+place along the axis is, projected on it (its round grip larger), else at its point nearest the
+cursor's ray. Shift held over it keeps it: its start is then taken anywhere, projected on its
+line, a dashed line from where it is taken. The start is a reference only: it may be on another
+part, or on matter that the pull does not move as much. The measure is always the offset (typed:
+the way the cursor takes it), whatever the option.
+
+**Interior handles** are OCL's (`_get_interior_handle_defs`), between two cutters. Moved by `d`
+along the axis, the sections take OCL's `interior_t_coefs` (`interior_shares`): 0 at the first
+end, rising evenly to 1 at the handle's, falling evenly to 0 at the other end — the overall
+length stays, « centred » does not apply, and the compression limit holds both ways
+(`move_range`). After it, the axis stays active to chain. `Operation::Stretch` takes a move per
+section, so nothing else is needed below the tool.
+
+**End handles**, between a grip and the cutter next to it, are ours: OCL has none, its end
+sections anchoring. They pull their end as the grip does — the same shares, « centred » too —
+and differ by their start and their measure only. **Why:** the grip always measures from the
+end's face, so only that face could be brought onto a guide or another part; a shoulder or a
+hole of the end could not ([#76](https://github.com/skraft-app/skraft/issues/76)).
 
 ### Stretching
 
