@@ -112,7 +112,8 @@ the whole model, one occurrence its component in its own axes, several the occur
 stand. For a new view the 3D selection (or the part open) comes ticked; it is then placed by a
 click, its frame following the pointer over the active sheet, at the largest standard scale
 fitting half the paper, Esc giving up. A group chosen stays one, following the model, until a row
-is ticked or unticked: the view then shows the rows ticked. A view whose content changes keeps its scale and place; a
+is ticked or unticked: the view then shows the rows ticked. A view's marks and parts lists have the
+« Montre » field too, their view's. A view whose content changes keeps its scale and place; a
 dimension whose anchor is no longer shown becomes an orphan.
 
 ### Framing a view

@@ -78,7 +78,7 @@ pub struct ViewFramer {
 }
 
 /// The base view of `id`: itself, or the one it is projected from.
-fn base_of(e: &Editor, mut id: Id) -> Option<Id> {
+pub fn base_of(e: &Editor, mut id: Id) -> Option<Id> {
     let d = e.document().drawing();
     for _ in 0..64 {
         match &d.element(id)?.kind {

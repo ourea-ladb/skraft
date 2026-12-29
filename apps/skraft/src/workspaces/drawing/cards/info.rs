@@ -193,11 +193,16 @@ fn text_height_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, now: Option<f64
     chosen
 }
 
-/// The view a parts list or marks are of, by its name.
-fn hung_on_row(ui: &mut egui::Ui, d: &Drawing, view: Id) {
+/// The view a parts list or marks are of, by its name, and what it shows, changed from here too
+/// (a projected view shows its base's).
+fn hung_on_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, view: Id, st: &mut crate::workspaces::drawing::sheet::SheetState) {
     ui.label(t!("panel.entity_info.of_view"));
-    ui.label(d.view(view).map_or("—", |v| v.name.as_str()));
+    ui.label(cx.d.view(view).map_or("—", |v| v.name.as_str()));
     ui.end_row();
+    let base = crate::workspaces::drawing::dialogs::view_framer::base_of(cx.editor, view);
+    if let Some((base, View { kind: ViewKind::Base { subject, .. }, .. })) = base.and_then(|b| Some((b, cx.d.view(b)?))) {
+        view_subject_row(ui, cx.doc, st, base, subject, cx.field);
+    }
 }
 
 /// Parts of view `view` under one number, those of several groups numbered each from its first:
@@ -243,7 +248,7 @@ fn marks_rows(
 ) {
     use skraft_model::Marks;
     let set = |m: Marks| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::Marks(m) });
-    hung_on_row(ui, cx.d, m.view);
+    hung_on_row(ui, cx, m.view, st);
     alike_row(ui, cx, m.view, st, actions);
     let default = t!("drawing.parts_table.text_default", size = mm(skraft_model::MARK_TEXT_MM));
     if let Some(text) = text_height_row(ui, cx, id, m.text, default) {
@@ -299,9 +304,9 @@ fn parts_table_rows(
 ) {
     use skraft_model::cutlist::GroupKind;
     use skraft_model::{PartsTable, TableColumn};
-    let DrawingCx { editor, d, field, .. } = cx;
+    let DrawingCx { editor, field, .. } = cx;
     let set = |t: PartsTable| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::PartsTable(t) });
-    hung_on_row(ui, d, t.view);
+    hung_on_row(ui, cx, t.view, st);
     alike_row(ui, cx, t.view, st, actions);
     let default = t!("drawing.parts_table.text_default", size = mm(skraft_model::TABLE_TEXT_MM));
     if let Some(text) = text_height_row(ui, cx, id, t.text, default) {
