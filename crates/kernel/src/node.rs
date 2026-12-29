@@ -341,18 +341,17 @@ fn apply_taper(
         // The fixed face by its own name: of a merged face's, the first; a face to lean by all
         // its names, so that all it covers leans still once split (a drawn cylinder's side, its
         // two half circles, made a prism's two faces).
-        let name = |i: usize| before.tags.get(i).and_then(|t| t.first()).map(|t| relative(path, t));
-        let names = |i: usize| before.tags.get(i).into_iter().flatten().map(|t| relative(path, t)).collect::<Vec<_>>();
+        let names_of = |i: usize| before.tags.get(i).into_iter().flatten().map(|t| relative(path, t)).collect::<Vec<_>>();
         let Some((&fixed, rest)) = records.split_first().filter(|_| records.len() == picks.len()) else {
             return refused(body, named, NodeRefusal::NoFace);
         };
-        named.fixed = name(fixed);
+        named.fixed = before.tags.get(fixed).and_then(|t| t.first()).map(|t| relative(path, t));
         named.faces.clear();
         let mut faces = Vec::new();
         for &i in rest.iter().filter(|&&i| i != fixed) {
             if !faces.contains(&i) {
                 faces.push(i);
-                for n in names(i) {
+                for n in names_of(i) {
                     if !named.faces.contains(&n) {
                         named.faces.push(n);
                     }
