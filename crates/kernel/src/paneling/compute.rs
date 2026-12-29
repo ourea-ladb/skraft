@@ -667,21 +667,28 @@ impl Worker<'_> {
         if !clip::is_positive(&to_path(&self.mesh.loop_points(sfm))) {
             path.reverse();
         }
+        // What the overlay is made of, before any of it is grown
+        let mut rings: PathsD = vec![path.clone()];
         let mut paths = clip::union(clip::Fill::Positive, &vec![path]);
         // A clip shares edges with the outline only up to rounding, the overlay may then read it
         // as a hole touching the outline: grown by a hair, it cuts a notch (i_overlay as Clipper)
-        let mut clips: PathsD =
-            triangles.iter().map(|t| to_path(t)).filter(|p| clip::area(p).abs() > AREA_NIL).flat_map(|p| clip::grow(&p, GROW)).collect();
+        rings.extend(triangles.iter().map(|t| to_path(t)).filter(|p| clip::area(p).abs() > AREA_NIL));
 
         // Corner zones given up to a neighbour — see corner_yields
         let radius = zone_radius(thickness);
         for (point, half_spaces) in corner_trims {
             if let Some(zone) = zone_path(*point, half_spaces, level, radius) {
-                clips.extend(clip::grow(&zone, GROW));
+                rings.push(zone);
             }
         }
+        let clips: PathsD = rings[1..].iter().flat_map(|p| clip::grow(p, GROW)).collect();
         if !clips.is_empty() && !paths.is_empty() {
             paths = clip::difference(clip::Fill::NonZero, &paths, &clips);
+            // Grown, a clip leaves its corners a micron off the source's planes: too near for the
+            // kernel to cut the panel by it
+            for q in paths.iter_mut().flatten() {
+                *q = geom::ungrown(*q, &rings);
+            }
         }
 
         // The overlay keeps corners SketchUp would merge, and the trims leave corners in the

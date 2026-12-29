@@ -110,7 +110,9 @@ facets' chords. Panels found equal are equal along their arcs too.
 **In 2D, `i_overlay`**: the outlines are computed in each face's plane, in millimetres, with
 [`i_overlay`](https://crates.io/crates/i_overlay) (Apache-2.0), on a grid of a nanometre in
 64-bit integers (`paneling/geom.rs`, `clip`): booleans by fill rule, a clip grown by a micron
-(mitred) so that it cuts what it only touches, no collinear points kept; these are the calls
+(mitred) so that it cuts what it only touches, the corners it leaves put back where the clip
+was before it grew (a micron off the source's planes, the kernel fails to cut the panel by the
+source), no collinear points kept; these are the calls
 OCL makes to Clipper2, giving the same panels. *Why*: overlays on integers, robust by design,
 pure Rust for the web, and the engine of georust's `geo`, which keeps it maintained; Clipper2
 was OCL's, but its Rust port is young and has one maintainer. Not SolidCore's exact region

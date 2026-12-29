@@ -1619,3 +1619,78 @@ fn outward_panels_of_pockets_and_bosses() {
     let floor = lined_at(&stepped(true, false), DVec3::new(100.0, 100.0, 40.0), DVec3::Z, 18.0).unwrap();
     close(floor.volume().unwrap(), 100.0 * 100.0 * 18.0, "the floor");
 }
+
+/// A box of `size` from the origin, its top's edges over x = 0 and y = 0 chamfered by `c`: the
+/// chamfers meet at a corner of both sides.
+#[cfg(feature = "engine")]
+fn chamfered_corner(size: DVec3, c: f64) -> crate::Solid {
+    let DVec3 { x: w, y: d, z: h } = size;
+    let vertices: Vec<DVec3> = [
+        [0., 0., 0.],
+        [w, 0., 0.],
+        [w, d, 0.],
+        [0., d, 0.],
+        [0., 0., h - c],
+        [w, 0., h - c],
+        [0., d, h - c],
+        [c, c, h],
+        [w, c, h],
+        [w, d, h],
+        [c, d, h],
+    ]
+    .map(DVec3::from_array)
+    .to_vec();
+    let loops: [&[u32]; 8] =
+        [&[0, 3, 2, 1], &[7, 8, 9, 10], &[0, 1, 5, 4], &[3, 0, 4, 6], &[1, 2, 9, 8, 5], &[2, 3, 6, 10, 9], &[4, 5, 8, 7], &[6, 4, 7, 10]];
+    let faces = loops
+        .iter()
+        .map(|l| crate::PolyFace {
+            normal: crate::polyhedron::newell(l.iter().map(|&i| vertices[i as usize])).normalize(),
+            loops: vec![l.to_vec()],
+        })
+        .collect();
+    crate::Solid::from_polyhedron(&Polyhedron { vertices, faces }).expect("a chamfered box")
+}
+
+/// The sides under two chamfers that meet are lined, alone or together, the panels thinner than
+/// the chamfers or thicker (cut at the top then): the corner the chamfer beside takes off a panel
+/// lies on it exactly, or the kernel fails to cut the panel by the source.
+#[cfg(feature = "engine")]
+#[test]
+fn sides_under_two_chamfers_that_meet_are_lined() {
+    let size = DVec3::new(376.46546031286925, 300.6691767109587, 35.783727404051305);
+    // The slab `t` thick under a face `w` long, less what the chamfers take off it.
+    let alone = |w: f64, c: f64, t: f64| {
+        let m = t.min(c);
+        w * t * size.z - (w * c * m - w * m * m / 2.0 + m.powi(3) / 6.0) - (t - m) * c * c / 2.0
+    };
+    let (front, left) = (DVec3::NEG_Y, DVec3::NEG_X);
+    let mut failed = Vec::new();
+    for c in [2.0, 5.0, 20.0] {
+        let source = chamfered_corner(size, c);
+        for t in [3.0, 9.0, 18.0] {
+            for joint in [Joint::Flat, Joint::Mitre] {
+                for normals in [vec![front], vec![left], vec![front, left], vec![left, front]] {
+                    let what = format!("chamfers of {c}, {t} thick, {joint:?}, {normals:?}");
+                    let made: crate::Result<Vec<_>> = lined(&source, &normals, -t, joint).into_iter().map(|p| p.map(|p| p.0)).collect();
+                    let made = match made {
+                        Ok(made) => made,
+                        Err(e) => {
+                            failed.push(format!("{what}: {e}"));
+                            continue;
+                        }
+                    };
+                    let volumes: Vec<f64> = made.iter().map(|p| p.volume().unwrap()).collect();
+                    // The first runs through with a flat joint, as it does alone.
+                    if joint == Joint::Flat || made.len() == 1 {
+                        let expected = alone(if normals[0] == front { size.x } else { size.y }, c, t);
+                        if (volumes[0] - expected).abs() > 0.1 {
+                            failed.push(format!("{what}: {} for {expected}", volumes[0]));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{} failed:\n{}", failed.len(), failed.join("\n"));
+}
