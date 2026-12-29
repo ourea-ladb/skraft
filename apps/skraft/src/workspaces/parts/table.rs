@@ -402,11 +402,10 @@ impl PartsListState {
     }
 
     /// What of the list may be laid out on a sheet (docs/ui/parts-list.md#laying-out), and which of
-    /// them first: the parts checked, those the list shows when it leaves some out, the whole
-    /// model, each material's group.
+    /// them first: the parts checked, those the list shows when it leaves some out, else the whole
+    /// model. A group is laid out from its own button.
     pub fn scopes(&mut self, editor: &Editor) -> (Vec<(String, skraft_model::Subject)>, usize) {
         use skraft_model::Subject;
-        let doc = editor.document();
         let groups = self.groups(editor).to_vec();
         let of = |keep: &dyn Fn(&Group, &Row) -> bool| -> Vec<EntityPath> {
             groups.iter().flat_map(|g| g.rows.iter().filter(move |r| keep(g, r))).flat_map(|r| r.paths.clone()).collect()
@@ -421,14 +420,18 @@ impl PartsListState {
             out.push((t!("lay_out.checked", count = checked.len()), Subject::Occurrences(checked)));
         }
         let first = out.len() - 1;
-        // The whole model's groups, whatever the list shows of them.
-        let bounds = |s: &std::sync::Arc<skraft_model::kernel::Solid>| editor.scene().bounds_of(s).or_else(|| s.vertex_bounds());
-        for g in whole(doc, rows(doc, bounds), &self.options(doc)) {
-            if let GroupKind::Material { material, dim, .. } = g.kind {
-                out.push((crate::workspaces::common::parts_table::group_name(doc, material, dim), Subject::Group { material, dim }));
-            }
-        }
         (out, first)
+    }
+
+    /// What laying out group `of` shows: its parts checked, how many, else the group.
+    pub fn group_scope(&mut self, editor: &Editor, of: skraft_model::PartsGroup) -> (skraft_model::Subject, usize) {
+        use skraft_model::Subject;
+        let Some(g) = self.groups(editor).iter().find(|g| g.kind.group() == of).cloned() else { return (Subject::Group(of), 0) };
+        let rows: Vec<&Row> = g.rows.iter().filter(|r| self.checked.has(group_key(&g), r.key())).collect();
+        match rows.len() {
+            0 => (Subject::Group(of), 0),
+            n => (Subject::Occurrences(rows.iter().flat_map(|r| r.paths.clone()).collect()), n),
+        }
     }
 
     /// The tools of the list's title bar, from its right end: its options' (decision 0081), then
@@ -440,7 +443,7 @@ impl PartsListState {
         }
         let tip = format!("{}…", t!("parts_list.lay_out_tip"));
         if crate::kit::widgets::title_button(ui, crate::kit::icons::DRAWING, &tip, "parts_list:lay_out".to_owned()).clicked() {
-            actions.push(Action::LayOutParts);
+            actions.push(Action::LayOutParts(None));
         }
         let tips = [t!("parts_list.print_tip"), t!("parts_list.pdf_tip")];
         super::dialogs::print::buttons(ui, tips, "parts_list", Action::PrintList, actions);
@@ -1299,24 +1302,35 @@ fn block_title(
             }
         }
     }
-    // A sheet's or a profile's group: its cutting diagram, at the title's right end; its icon
-    // checked while some of its parts are, theirs alone (decision 0083).
-    if matches!(g.category, Category::Sheet | Category::Profile) {
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    // At the title's right end, on the parts checked alone when some of the group's are (decision
+    // 0083): a sheet's or a profile's cutting diagram, its icon checked then; its laying out.
+    // Their icons alone where the title leaves no room for both labels.
+    let cuts = matches!(g.category, Category::Sheet | Category::Profile);
+    let (cut, lay_out) = (format!("{}…", t!("parts_list.diagram.open")), format!("{}…", t!("lay_out.title")));
+    let wide = |label: &str| crate::kit::widgets::TextButton::small_width(ui, label) + ui.spacing().item_spacing.x;
+    let bare = ui.available_width() < wide(&lay_out) + if cuts { wide(&cut) } else { 0.0 };
+    let button = |label: String, icon| crate::kit::widgets::TextButton::new(label).icon(icon).small().bare(bare);
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        if cuts {
             let tip = if checked > 0 {
                 skraft_i18n::tp!("parts_list.diagram.open_checked_tip", checked)
             } else {
                 t!("parts_list.diagram.open_tip")
             };
             let icon = if checked > 0 { crate::kit::icons::CUTTING_DIAGRAM_CHECKED } else { crate::kit::icons::CUTTING_DIAGRAM };
-            let r =
-                crate::kit::widgets::TextButton::new(format!("{}…", t!("parts_list.diagram.open"))).icon(icon).small().show(ui).tip(tip);
+            let r = button(cut, icon).show(ui).tip(tip);
             crate::kit::handles::publish(|| format!("parts_list_diagram:{k}"), r.rect);
             if r.clicked() {
                 *opened = Some(group_key(g));
             }
-        });
-    }
+        }
+        let tip = if checked > 0 { skraft_i18n::tp!("lay_out.open_checked_tip", checked) } else { t!("lay_out.open_tip") };
+        let r = button(lay_out, crate::kit::icons::DRAWING).show(ui).tip(tip);
+        crate::kit::handles::publish(|| format!("parts_list_lay_out:{k}"), r.rect);
+        if r.clicked() {
+            actions.push(Action::LayOutParts(Some(g.kind.group())));
+        }
+    });
 }
 
 /// A block's table: its columns (its category's), its rows in the strategy's order (decision

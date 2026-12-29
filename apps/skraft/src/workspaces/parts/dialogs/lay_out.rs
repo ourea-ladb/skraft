@@ -12,6 +12,10 @@ use crate::workspaces::common::lay_out::{LayOut, MarksAsked, TableAsked};
 /// The box open on a document's parts list.
 pub struct Dialog {
     pub doc: DocId,
+    /// What it is on: the list, or a group's name.
+    on: String,
+    /// How many of the group's parts are checked, laid out alone (decision 0083).
+    checked: usize,
     /// What may be laid out: its label, what the view shows.
     scopes: Vec<(String, Subject)>,
     scope: usize,
@@ -32,16 +36,37 @@ pub enum Answer {
 impl Dialog {
     /// On `scopes`, the one numbered `scope` chosen.
     pub fn new(doc: DocId, scopes: Vec<(String, Subject)>, scope: usize) -> Dialog {
-        Dialog { doc, scopes, scope, explode: DVec3::ZERO, explode_apart: false, marks: MarksAsked::Occurrences, table: TableAsked::One }
+        Dialog {
+            doc,
+            on: t!("parts_list.title"),
+            checked: 0,
+            scopes,
+            scope,
+            explode: DVec3::ZERO,
+            explode_apart: false,
+            marks: MarksAsked::Occurrences,
+            table: TableAsked::One,
+        }
+    }
+
+    /// On the group `name`: `subject`, it or its `checked` parts checked.
+    pub fn of_group(doc: DocId, name: String, subject: Subject, checked: usize) -> Dialog {
+        Dialog { on: name.clone(), checked, ..Dialog::new(doc, vec![(name, subject)], 0) }
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Answer {
-        let box_ = ActionBox::new("lay_out", t!("lay_out.title"), t!("lay_out.ok")).subject(t!("parts_list.title")).guide("parts");
+        let box_ = ActionBox::new("lay_out", t!("lay_out.title"), t!("lay_out.ok"))
+            .subject(self.on.clone())
+            .scope(super::checked_scope(|parts| t!("lay_out.scope", parts = parts), self.checked))
+            .guide("parts");
         let (answer, _) = box_.show(ctx, None, |ui, _| {
             form(ui, |f| {
                 let v = |label: String, help: String| FormValue { label, help, enabled: true };
                 let scopes: Vec<FormValue> = self.scopes.iter().map(|(label, _)| v(label.clone(), String::new())).collect();
-                if let Some(i) = f.list(&t!("lay_out.parts"), &scopes, self.scope, "lay_out:parts") {
+                // One only: nothing to choose.
+                if scopes.len() > 1
+                    && let Some(i) = f.list(&t!("lay_out.parts"), &scopes, self.scope, "lay_out:parts")
+                {
                     self.scope = i;
                 }
                 f.row(&t!("lay_out.explode"), false, |ui| {

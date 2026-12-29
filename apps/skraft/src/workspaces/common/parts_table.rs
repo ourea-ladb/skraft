@@ -4,7 +4,7 @@
 use egui::{Align, Color32};
 use skraft_i18n::t;
 use skraft_model::cutlist::{Category, Group, GroupKind, Row};
-use skraft_model::{StdDim, Units};
+use skraft_model::{PartsGroup, StdDim, Units};
 use skraft_tools::Editor;
 
 use crate::kit::paper::{Mark, Table, TableCell};
@@ -132,10 +132,15 @@ pub(crate) fn title_text(name: &str, dim: Option<&str>) -> (String, usize) {
     }
 }
 
-/// The title of the group of `material` at `dim`; « — », its material gone.
-pub(crate) fn group_name(doc: &skraft_model::Document, material: skraft_model::Id, dim: StdDim) -> String {
-    let units = &doc.settings().units;
-    doc.material(material).map_or_else(|_| "—".into(), |m| title_text(&m.name, dim_text(dim, units).as_deref()).0)
+/// The title of group `of` of the parts list, as [`title`]; « — », its material gone.
+pub(crate) fn group_name(doc: &skraft_model::Document, of: &PartsGroup) -> String {
+    match of {
+        PartsGroup::Material { material, dim } => {
+            doc.material(*material).map_or_else(|_| "—".into(), |m| title_text(&m.name, dim_text(*dim, &doc.settings().units).as_deref()).0)
+        }
+        PartsGroup::Bought => t!("parts_list.group.bought"),
+        PartsGroup::Bare => t!("parts_list.group.no_material"),
+    }
 }
 
 /// A group's title: its material and dimension (« CP Bouleau / 18 »), else what it gathers.

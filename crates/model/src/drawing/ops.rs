@@ -53,7 +53,7 @@ impl Document {
                 Err(_) => Vec::new(),
             },
             Subject::Occurrences(paths) => self.parts_at(paths),
-            Subject::Group { material, dim } => self.parts_at(&crate::cutlist::paths_in_group(self, *material, *dim)),
+            Subject::Group(g) => self.parts_at(&crate::cutlist::paths_in_group(self, g)),
         };
         out.retain(|p| p.hidden_at.is_none());
         super::explode::move_apart(self, &mut out, explode);
@@ -268,7 +268,7 @@ impl Document {
                     }
                     let subject_ok = match subject {
                         // A material gone leaves it empty, to be set to another.
-                        Subject::Model | Subject::Group { .. } => true,
+                        Subject::Model | Subject::Group(_) => true,
                         Subject::Component(c) => self.components.contains_key(c),
                         Subject::Occurrences(paths) => !paths.is_empty(),
                     };

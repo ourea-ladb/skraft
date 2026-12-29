@@ -1334,7 +1334,7 @@ fn a_drawn_sheet_shows_a_materials_group_as_it_is_now() {
             _ => None,
         })
         .unwrap();
-    let subject = Subject::Group { material: wood, dim };
+    let subject = Subject::Group(PartsGroup::Material { material: wood, dim });
     let ElementKind::View(base) = front() else { panic!() };
     let ViewKind::Base { look, scale, at, .. } = base.kind.clone() else { panic!() };
     let view = ElementKind::View(View { kind: ViewKind::Base { subject: subject.clone(), look, scale, at }, ..base });
@@ -1356,6 +1356,7 @@ fn a_drawn_sheet_shows_a_materials_group_as_it_is_now() {
     let mut all = [shelf, copy, side];
     all.sort();
     assert_eq!(shown(&h), all, "a part given the material joins it");
+    assert!(h.document().subject_parts(&Subject::Group(PartsGroup::Bare)).is_empty(), "none left without a material");
     let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
     assert_eq!(back.drawing().resolve(made[0].id).unwrap().subject, &subject);
     h.undo();

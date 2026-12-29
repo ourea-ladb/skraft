@@ -76,9 +76,20 @@ pub enum Subject {
     Component(Id),
     /// These occurrences, where they stand in the model.
     Occurrences(Vec<EntityPath>),
-    /// The parts of this material at this standard dimension, where they stand: a group of the
-    /// parts list, as the model is now.
-    Group { material: Id, dim: StdDim },
+    /// The parts of a group of the parts list, where they stand, as the model is now.
+    Group(PartsGroup),
+}
+
+/// A group of the parts list.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PartsGroup {
+    /// The parts of this material at this standard dimension.
+    Material { material: Id, dim: StdDim },
+    /// The parts without material.
+    Bare,
+    /// The components bought.
+    Bought,
 }
 
 /// From where a base view looks.

@@ -21,7 +21,7 @@ pub use explode::{EXPLODE_MAX, Shown};
 pub use marks::{MARK_TEXT_MM, Marks, MovedMark, PartMark};
 pub use ops::FieldOn;
 pub use parts::{PartsTable, TABLE_TEXT_MM, TableColumn};
-pub use view::{Crop, Direction, Frame, Look, Perspective, Projection, Side, Subject, View, ViewKind, ViewStyle};
+pub use view::{Crop, Direction, Frame, Look, PartsGroup, Perspective, Projection, Side, Subject, View, ViewKind, ViewStyle};
 
 use crate::{DimKind, Dimension, Id, Orient, Props};
 

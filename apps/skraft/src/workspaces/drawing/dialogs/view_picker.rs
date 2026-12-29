@@ -127,7 +127,7 @@ impl ViewPicker {
             Subject::Model => Vec::new(),
             Subject::Component(c) => first_path(doc, doc.root(), *c, &mut Vec::new()).into_iter().collect(),
             Subject::Occurrences(paths) => paths.clone(),
-            Subject::Group { material, dim } => skraft_model::cutlist::paths_in_group(doc, *material, *dim),
+            Subject::Group(g) => skraft_model::cutlist::paths_in_group(doc, g),
         };
         let mut unfolded = HashSet::new();
         for p in &checked {

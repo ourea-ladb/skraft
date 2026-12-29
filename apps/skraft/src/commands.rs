@@ -568,8 +568,8 @@ pub enum Action {
     FlatLayers,
     /// The parts list's options' box: its sort strategy (docs/decisions/0081-parts-list-sort-strategy.md).
     PartsOptions,
-    /// « Mettre en plan… », on the parts list.
-    LayOutParts,
+    /// « Mettre en plan… », on the parts list or one of its groups.
+    LayOutParts(Option<skraft_model::PartsGroup>),
     /// Export the document's materials (`.skraftmat`): one, or all (`None`); import some
     /// (docs/io/file-format.md).
     ExportMaterials(Option<Id>),

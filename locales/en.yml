@@ -3088,6 +3088,10 @@ kit:
 
 # Laying out the parts of the list on a sheet (docs/ui/parts-list.md#laying-out).
 lay_out:
+  open_tip: "Lay out the parts of this group on a sheet"
+  open_checked_tip: "Lay out the checked part in this group on a sheet"
+  open_checked_tip_plural: "Lay out the %{count} checked parts in this group on a sheet"
+  scope: "The sheet is limited to %{parts}."
   title: "Lay Out"
   ok: "Lay Out"
   parts: "Parts"

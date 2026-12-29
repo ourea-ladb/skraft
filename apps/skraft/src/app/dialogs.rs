@@ -275,11 +275,21 @@ impl SkraftApp {
         }
     }
 
-    /// Opens « Mettre en plan… » on the parts list shown.
-    pub(super) fn open_lay_out(&mut self) {
+    /// Opens « Mettre en plan… » on the parts list shown, or on its group `of`.
+    pub(super) fn open_lay_out(&mut self, of: Option<skraft_model::PartsGroup>) {
+        use crate::workspaces::parts::dialogs::lay_out::Dialog;
         let Some(d) = self.docs.active_mut() else { return };
-        let (scopes, scope) = d.parts_list.scopes(&d.editor);
-        self.lay_out = Some(crate::workspaces::parts::dialogs::lay_out::Dialog::new(d.id, scopes, scope));
+        self.lay_out = Some(match of {
+            Some(of) => {
+                let (subject, checked) = d.parts_list.group_scope(&d.editor, of);
+                let name = crate::workspaces::common::parts_table::group_name(d.editor.document(), &of);
+                Dialog::of_group(d.id, name, subject, checked)
+            }
+            None => {
+                let (scopes, scope) = d.parts_list.scopes(&d.editor);
+                Dialog::new(d.id, scopes, scope)
+            }
+        });
     }
 
     /// « Mettre en plan… »: its sheet made, shown in the drawing workspace.

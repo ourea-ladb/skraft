@@ -591,7 +591,7 @@ impl SkraftApp {
             Action::FlatLayers => return self.open_flat_layers(),
             Action::ExportSheets(format) => return self.open_sheets_export(format),
             Action::PartsOptions => return self.open_parts_options(),
-            Action::LayOutParts => return self.open_lay_out(),
+            Action::LayOutParts(group) => return self.open_lay_out(group),
             Action::EditMaterial(m) => return self.open_material(m),
             Action::EditComponent(c) => return self.open_component(c),
             Action::EditComponents(cs) => return self.open_components(&cs),
@@ -617,7 +617,7 @@ impl SkraftApp {
             | Action::FlatLayers
             | Action::ExportSheets(_)
             | Action::PartsOptions
-            | Action::LayOutParts
+            | Action::LayOutParts(_)
             | Action::EditMaterial(_)
             | Action::EditComponent(_)
             | Action::EditComponents(_)

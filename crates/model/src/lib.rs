@@ -42,8 +42,8 @@ pub use document::{
 };
 pub use drawing::{
     Border, Container, Corner, Crop, Direction, Drawing, EXPLODE_MAX, Element, ElementComposition, ElementKind, FieldOn, Frame, Look,
-    MARK_TEXT_MM, Marks, MovedMark, Paper, PartMark, PartsTable, Perspective, Place, Placed, Presentation, Projection, Resolved, Sheet,
-    Shown, Side, Subject, TABLE_TEXT_MM, TableColumn, View, ViewKind, ViewStyle, field_key, text_fields,
+    MARK_TEXT_MM, Marks, MovedMark, Paper, PartMark, PartsGroup, PartsTable, Perspective, Place, Placed, Presentation, Projection,
+    Resolved, Sheet, Shown, Side, Subject, TABLE_TEXT_MM, TableColumn, View, ViewKind, ViewStyle, field_key, text_fields,
 };
 pub use generators::{
     Generator, GeneratorKind, GeneratorOutput, MadeTurn, OutputKey, Paneling, Slice, SourceStretched, frame_across, own_names, slab_names,

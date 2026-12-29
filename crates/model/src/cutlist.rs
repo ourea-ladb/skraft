@@ -15,7 +15,7 @@ use skraft_kernel::Solid;
 use serde::{Deserialize, Serialize};
 
 use crate::document::{ComponentKind, Document, EntityPath, Fit, Id, Listed, MaterialSpec, Spec, Std, StdDim};
-use crate::{FastMap, Source, Subject, Units};
+use crate::{FastMap, PartsGroup, Source, Subject, Units};
 
 /// The parts list's options, the document's (docs/ui/parts-list.md#sorting): how it sorts its
 /// groups and their rows — each an ordered list of keys, the first deciding, the next ones
@@ -275,6 +275,17 @@ pub enum GroupKind {
     None,
 }
 
+impl GroupKind {
+    /// The group itself, whatever its parts are now.
+    pub fn group(&self) -> PartsGroup {
+        match *self {
+            GroupKind::Material { material, dim, .. } => PartsGroup::Material { material, dim },
+            GroupKind::Bought => PartsGroup::Bought,
+            GroupKind::None => PartsGroup::Bare,
+        }
+    }
+}
+
 /// What a group's parts are cut from, as its columns and its band tell
 /// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -464,13 +475,17 @@ pub fn shown(
     part_of(doc, rows_of(doc, doc.listed_in(subject), bounds), s, all)
 }
 
-/// The occurrences of the parts of `material` at standard dimension `dim`: the group of them the
-/// parts list makes, as the model is now.
-pub fn paths_in_group(doc: &Document, material: Id, dim: StdDim) -> Vec<EntityPath> {
+/// The occurrences of what group `of` gathers, as the model is now.
+pub fn paths_in_group(doc: &Document, of: &PartsGroup) -> Vec<EntityPath> {
     let tolerance = tolerance(&doc.settings().units);
     let mut rows = rows(doc, |s| s.bounds().ok().or_else(|| s.vertex_bounds()));
-    rows.retain(|r| r.material == Some(material));
-    let same = |g: &Group| matches!(&g.kind, GroupKind::Material { dim: d, .. } if d.close(&dim, tolerance));
+    if let PartsGroup::Material { material, .. } = of {
+        rows.retain(|r| r.material == Some(*material));
+    }
+    let same = |g: &Group| match (of, g.kind.group()) {
+        (PartsGroup::Material { dim, .. }, PartsGroup::Material { dim: d, .. }) => d.close(dim, tolerance),
+        (of, group) => *of == group,
+    };
     groups(doc, rows, tolerance).into_iter().filter(same).flat_map(|g| g.rows).flat_map(|r| r.paths).collect()
 }
 

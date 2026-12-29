@@ -160,8 +160,8 @@ impl Document {
                 });
                 all
             }
-            Subject::Group { material, dim } => {
-                let paths: crate::FastSet<EntityPath> = crate::cutlist::paths_in_group(self, *material, *dim).into_iter().collect();
+            Subject::Group(g) => {
+                let paths: crate::FastSet<EntityPath> = crate::cutlist::paths_in_group(self, g).into_iter().collect();
                 let mut all = self.listed();
                 all.retain(|l| paths.contains(&l.path));
                 all
