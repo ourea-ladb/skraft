@@ -5,6 +5,7 @@
 - Design: [Projection and machinings](../model/projection.md),
   [Bodies](../model/bodies.md#the-cut-list-reads-the-final), [Export](../io/export.md),
   [Cutting solvers](../model/packing.md)
+- Amended by [0096](0096-machinings-apart-from-the-outline.md) (2026-12-29)
 
 ## Context
 

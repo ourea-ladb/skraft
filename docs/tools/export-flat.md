@@ -5,7 +5,8 @@ code: [crates/tools/src/tools/export_flat.rs, crates/tools/src/tools/kit/face_ai
 
 # Export Flat
 
-« Exporter en DXF » and « Exporter en SVG » (`tool.export_dxf`, `tool.export_svg`, no shortcut) show a part seen flat from the face aimed at, over the part itself, and
+« Exporter en DXF » and « Exporter en SVG » (`tool.export_dxf`, `tool.export_svg`, no shortcut; the « Pièce 2D »
+group of the « Exporter » tab) show a part seen flat from the face aimed at, over the part itself, and
 write it on a click. One tool
 (`ExportFlatTool`) made for a format each: the gesture, the preview and the options are the same,
 each keeping its own. After OpenCutList's `SmartExportPart2dActionHandler`. What
@@ -34,17 +35,17 @@ mark on its face.
 | Drawn | Look |
 |---|---|
 | The outline, at the part's highest point | blue |
-| What runs through, on the underside | violet |
-| What is cleared, at its depth | light blue |
+| What runs through, on the underside, its overflow included | violet |
+| What is cleared, at its depth, its overflow included | light blue |
+| Where an overflow starts: the part's edge, or a deeper place's, across a cut | white and black dashes |
 | Slopes, countersinks, rounds, along themselves | light blue, dotted |
-| An overflow drawn, or found from a bore's circle | magenta, dashed |
-| An overflow computed | orange, dashed |
 | Faces not read | red |
 | The file's origin and axes; its extent | red and green arrows; dashed box |
 | The mark of the part's origin, in an SVG | red triangle, at its size |
 
 **The cuts are drawn as written**, each contour whole: what is seen is the file. **Why** at their
-depth and not laid on the face: a depth read wrong is seen at once.
+depth and not laid on the face: a depth read wrong is seen at once. **Why** one mark for every
+overflow, as OpenCutList: a colour of its own for each source hid which kind of machining it was.
 
 **A kind of line the file leaves out is not drawn** ([The layers](../io/flat-export.md#the-layers)). The
 colours are the tool's own, whatever the file's: a white fill or no stroke would not read on a part.
@@ -54,16 +55,16 @@ file leaves out: faces not read, an undercut, bores in the edges, an overflow re
 
 ## Options
 
-In the option bar, remembered by each tool; Tab turns the origin.
-
 | Option | Key | |
 |---|---|---|
-| « Origine » | `origin` | The outline's lower left corner, or the part's origin, [marked in an SVG](../io/flat-export.md#svg) |
-| « Débord calculé » | `overflow` | How far an open pocket whose overflow is not drawn is carried past the edge; 0: none. Typed too. A negative one is refused (`Tool::option_refused`) |
+| « Débord calculé » | `overflow` | How far a cut whose overflow is not drawn is [carried past the edge](../model/projection.md#its-cuts), and a pocket over a deeper place; 0: none. Typed too. A negative one is refused (`Tool::option_refused`) |
+| « Origine de la pièce » | `origin` | On, the file's zero is the part's origin, [marked in an SVG](../io/flat-export.md#svg); off, the outline's lower left corner. Tab turns it (`Tool::tab_toggle`) |
 
-« Calques… » (handle `option:layers`), last in the bar, opens the box of the layers of the
-tool's format (`ToolKind::flat_format`); each format's are given to the editor from the preferences
-(`Editor::set_flat_layout`).
+« Plus… » (`option:all`) opens the box [« Options d'export »](../io/flat-export.md#the-options), which
+holds these two and all the others. **There is one set of options for each format**, its `FlatLayout`: the
+editor gets it from the preferences (`Editor::set_flat_layout`), and a change made in the bar goes back to
+them (`Command::LayFlatFiles`, `Editor::take_flat_change`). The tool keeps none of its own. **Why**: with some
+options in the bar and others in the box, nobody could tell where to look, nor what a preset held.
 
 **Why** two tools and no « Format » option: a DXF and an SVG are not laid out alike — only an SVG has
 fills, only a DXF depths in Z — so that one box and its presets could not serve both; each is
@@ -77,5 +78,5 @@ file clicked again meanwhile is not asked twice. The app then opens the
 system's save panel (a download on the web), as for the other exports. The name offered is the
 part's and its side, « Pièce#1 - DESSUS.dxf », the part's alone for a slanted face. The tool stays.
 
-**Why** no box at the click: what depends on the part is in the bar, and what it changes is seen on
-the part; the layers are set once for a machine, in a box of their own.
+**Why** no box at the click: what often changes from a part to the next is in the bar, and seen on the
+part; the rest is set once for a machine, in the box.

@@ -12,6 +12,8 @@ pub(crate) use flat::side;
 pub use flat::{loop_bounds, loop_points, parted, polygon};
 
 #[cfg(feature = "engine")]
+mod blank;
+#[cfg(feature = "engine")]
 mod curved;
 mod flat;
 #[cfg(feature = "engine")]
@@ -36,6 +38,47 @@ pub struct ProjectionTask {
     /// machining runs over is read on them first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<(u32, DAffine3)>,
+    /// Those of `tools`, by rank, whose length past the part's edge tells nothing: another part's
+    /// shape most often. Only their walls within the part are read, their overflow computed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub limited: Vec<u32>,
+    /// The part's blanks, for what is cut at its edge to be told apart from its contour
+    /// ([`Projection::blank`]); none: the contour is the finished part's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blank: Option<Blank>,
+    /// The farthest a cut may run past the rectangle the part is cut in, mm: what is drawn beyond
+    /// is left out, another part being there. None: as drawn. A bore stays whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach: Option<f64>,
+}
+
+/// What a part is before its machinings: its blanks joined, limited by its intersections (the
+/// job's inputs, placed in the solid's axes).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Blank {
+    pub positives: Vec<(u32, DAffine3)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub intersects: Vec<(u32, DAffine3)>,
+    /// The blanks under a round, a chamfer or a taper, joined to `positives`: their
+    /// intersections limit them alone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nodes: Vec<Blank>,
+}
+
+impl Blank {
+    /// The bodies it names, in the order they are taken: its nodes', its own blanks, its intersections.
+    fn bodies(&self) -> Vec<&(u32, DAffine3)> {
+        let nodes = self.nodes.iter().flat_map(Blank::bodies);
+        nodes.chain(&self.positives).chain(&self.intersects).collect()
+    }
+}
+
+impl ProjectionTask {
+    /// The bodies it names, in the order [`Solid::project`](crate::Solid::project) takes them: its
+    /// tools, then its blank's.
+    pub fn bodies(&self) -> impl Iterator<Item = &(u32, DAffine3)> {
+        self.tools.iter().chain(self.blank.iter().flat_map(Blank::bodies))
+    }
 }
 
 /// A solid seen flat, in its frame's X and Y.
@@ -43,6 +86,10 @@ pub struct ProjectionTask {
 pub struct Projection {
     /// What it covers, its holes through left out.
     pub outline: Vec<Region2>,
+    /// What it covers with the places cut right through at its edge, told as machinings: its
+    /// blanks' outline within its own length and width. Empty when there are none, or not asked for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blank: Vec<Region2>,
     /// Its highest point, along the frame's Z.
     pub top: f64,
     /// From its highest point to its lowest.
@@ -130,6 +177,16 @@ pub struct Missed {
     pub faces: Vec<u32>,
     /// The area of the faces turned to the view that others hide (an undercut), mm².
     pub hidden: f64,
+    /// The blanks were asked for and could not be read: the contour is the finished part's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub blank: bool,
+}
+
+impl Projection {
+    /// The contour to cut: the blanks' when it is told, the finished part's otherwise.
+    pub fn contour(&self) -> &[Region2] {
+        if self.blank.is_empty() { &self.outline } else { &self.blank }
+    }
 }
 
 /// A place cleared to one depth, whatever is deeper inside it.
@@ -140,10 +197,13 @@ pub struct Machining {
     pub through: bool,
     /// Does it reach the part's edge?
     pub open: bool,
-    /// What is missing in the solid.
-    pub trace: Region2,
+    /// What is missing in the solid: several pieces when its edge parts what one tool clears.
+    pub trace: Vec<Region2>,
     /// What clears it: one for each body drawn, one alone when none tells. They may overlap.
     pub cuts: Vec<Cut>,
+    /// Were some drawn farther than [`ProjectionTask::reach`], and stopped there?
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stopped: bool,
 }
 
 /// One go of a machining's tool.
@@ -175,7 +235,8 @@ pub enum ToolSource {
     Body(u32),
     /// The circles its arcs lie on.
     Arcs,
-    /// Its open sides moved past the edge, its walls carried on.
+    /// Its open sides moved past the edge, its walls carried on, or stopped a little over a
+    /// deeper machining.
     Walls,
     /// An overflow was asked for, none could be made without biting the part: its own trace.
     Refused,

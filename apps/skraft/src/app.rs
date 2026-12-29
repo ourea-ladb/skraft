@@ -83,7 +83,7 @@ pub struct SkraftApp {
     cutting: Option<crate::workspaces::parts::dialogs::cutting::Dialog>,
     /// The box before the cutting diagram shown is printed (docs/io/printing.md).
     print_cutting: Option<crate::workspaces::parts::dialogs::print::Dialog>,
-    /// The flat files' layers' box open (docs/io/flat-export.md#the-layers).
+    /// The flat files' options' box open (docs/io/flat-export.md#the-options).
     flat_layers: Option<crate::workspaces::common::dialogs::flat_layers::Dialog>,
     /// A cutting diagram's sheets to write, their parts being seen flat.
     sheets_asked: Option<(DocId, crate::workspaces::parts::diagram::flat::FlatSheets, skraft_model::kernel::flat_file::FlatLayout)>,
@@ -806,6 +806,13 @@ impl SkraftApp {
         {
             // A tool's option changed (in the bar, or by Tab): kept with the preferences.
             self.prefs.tool_options = d.editor.tool_settings().clone();
+        }
+        // So are the flat files' options in it.
+        if let Some(d) = self.docs.active_mut() {
+            let units = d.editor.document().settings().units.clone();
+            if let Some(layout) = d.editor.take_flat_change() {
+                self.prefs.presets.set_last_in(flat_layers::dictionary(layout.format, &units).name, layout);
+            }
         }
         // While quitting the documents stay as they were open.
         #[cfg(not(target_arch = "wasm32"))]

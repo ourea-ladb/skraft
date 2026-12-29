@@ -151,6 +151,8 @@ pub struct Editor {
     flat_exports: HashMap<JobId, tools::export_flat::FlatExport>,
     /// By format, in the order of `FlatFormat::ALL`.
     flat_layouts: [skraft_kernel::flat_file::FlatLayout; 2],
+    /// The one changed in the option bar, until the app takes it to keep it.
+    flat_changed: Option<skraft_kernel::flat_file::FlatFormat>,
     /// The parts the cutting diagrams draw.
     flat_parts: flat_parts::FlatParts,
     /// Those a cutting diagram's files wait for.
@@ -445,6 +447,7 @@ impl Editor {
             exporting: HashMap::new(),
             flat_exports: HashMap::new(),
             flat_layouts: skraft_kernel::flat_file::FlatFormat::ALL.map(|f| tools::export_flat::flat_layout(f, Default::default())),
+            flat_changed: None,
             flat_parts: flat_parts::FlatParts::default(),
             file_parts: None,
             exported: VecDeque::new(),
@@ -1039,7 +1042,9 @@ impl Editor {
     /// What Tab does now, for the status bar: it switches the tool's first choice to its next
     /// value ([`Editor::next_choice`]) — said only while there is one, its name and that value.
     fn tab_hint(&self) -> Option<String> {
-        let option = self.first_choice()?;
+        let Some(option) = self.first_choice() else {
+            return self.tab_toggle().map(|o| t!("status.tab_toggle", option = o.label));
+        };
         let OptionValue::Choice(current) = &option.value else { return None };
         let at = option.choices.iter().position(|c| c.value == current).map_or(0, |i| (i + 1) % option.choices.len());
         Some(t!("status.tab", option = option.label, next = option.choices[at].label))
@@ -1394,6 +1399,12 @@ impl Editor {
         self.tool_options().into_iter().find(|o| !o.choices.is_empty() && self.tool.option_enabled(o.key))
     }
 
+    /// The toggle Tab turns, for a tool without a choice.
+    fn tab_toggle(&self) -> Option<ToolOption> {
+        let key = self.tool.tab_toggle()?;
+        self.tool_options().into_iter().find(|o| o.key == key)
+    }
+
     /// Why the active tool's option `key` cannot take `value`, if it cannot.
     pub fn tool_option_refused(&self, key: &str, value: &OptionValue) -> Option<String> {
         self.tool.option_refused(key, value)
@@ -1407,7 +1418,12 @@ impl Editor {
     /// Turns the active tool's first choice over to its next value (Tab; [`Editor::tab_hint`]
     /// says it).
     fn next_choice(&mut self) {
-        let Some(option) = self.first_choice() else { return };
+        let Some(option) = self.first_choice() else {
+            if let Some(ToolOption { key, value: OptionValue::Toggle(on), .. }) = self.tab_toggle() {
+                self.set_tool_option(key, OptionValue::Toggle(!on));
+            }
+            return;
+        };
         let OptionValue::Choice(current) = &option.value else { return };
         let at = option.choices.iter().position(|c| c.value == current).map_or(0, |i| (i + 1) % option.choices.len());
         self.set_tool_option(option.key, OptionValue::Choice(option.choices[at].value.to_owned()));
@@ -1426,7 +1442,18 @@ impl Editor {
     /// Takes how the flat files of its format are laid out (from the user's preferences).
     pub fn set_flat_layout(&mut self, layout: skraft_kernel::flat_file::FlatLayout) {
         let format = layout.format;
+        if self.flat_layouts[format as usize] == layout {
+            return;
+        }
         self.flat_layouts[format as usize] = layout;
+        // What is shown follows it at once, the cursor off the view.
+        let preview = self.preview();
+        self.update_projection(preview.projection.as_ref());
+    }
+
+    /// How the flat files are laid out, when the option bar has changed it since last asked.
+    pub fn take_flat_change(&mut self) -> Option<&skraft_kernel::flat_file::FlatLayout> {
+        self.flat_changed.take().map(|f| &self.flat_layouts[f as usize])
     }
 
     /// The axis the arrow keys lock (0 red, 1 green, 2 blue).
@@ -2651,6 +2678,10 @@ impl Editor {
             }
             Command::SelectPaths(paths, guides) => self.select_parts_and_guides(paths, guides),
             Command::SetOption { key, value } => self.set_tool_option(key, value),
+            Command::LayFlatFiles(layout) => {
+                self.flat_changed = Some(layout.format);
+                self.set_flat_layout(*layout);
+            }
             Command::RememberHeight(h) => self.last_height = Some(h),
             Command::RememberFillet(r) => self.last_fillet = Some(r),
             Command::RememberBend(b) => self.last_bend = Some(b),

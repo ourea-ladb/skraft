@@ -191,14 +191,15 @@ enum Group<'a> {
     Field(&'a ToolOption),
     Choice(&'a ToolOption),
     Toggles(Vec<&'a ToolOption>),
-    /// « Calques », the flat files' box (docs/io/flat-export.md#the-layers).
-    Layers,
+    /// « Options », as OpenCutList's bar: the toggles of a tool with a box of all its options, and
+    /// « Plus… » opening it (the flat files': docs/io/flat-export.md#the-options).
+    Options(Vec<&'a ToolOption>),
 }
 
 /// The tool's options as its card's groups: the fields and the choices in the tool's order (a
 /// choice that decides which fields follow comes first: « Arrondir »'s profile), the toggles
-/// after them all.
-fn groups(options: &[ToolOption]) -> Vec<Group<'_>> {
+/// after them all, with « Plus… » when `boxed`: the tool has a box of its options.
+fn groups(options: &[ToolOption], boxed: bool) -> Vec<Group<'_>> {
     let mut groups = Vec::new();
     for o in options {
         match o.value {
@@ -208,7 +209,9 @@ fn groups(options: &[ToolOption]) -> Vec<Group<'_>> {
         }
     }
     let toggles: Vec<_> = options.iter().filter(|o| matches!(o.value, OptionValue::Toggle(_))).collect();
-    if !toggles.is_empty() {
+    if boxed {
+        groups.push(Group::Options(toggles));
+    } else if !toggles.is_empty() {
         groups.push(Group::Toggles(toggles));
     }
     groups
@@ -233,10 +236,7 @@ fn shown_groups(widths: &[f32], room: f32, more: f32) -> usize {
 /// two, drawn like the ribbon's buttons; those past `room` points in its « » » menu.
 pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, room: f32, actions: &mut Vec<Action>) {
     let options: Vec<_> = editor.tool_options().into_iter().filter(|o| !is_context_option(o)).collect();
-    let mut groups = groups(&options);
-    if editor.tool_kind().flat_format().is_some() {
-        groups.push(Group::Layers);
-    }
+    let groups = groups(&options, editor.tool_kind().flat_format().is_some());
     // Each group's width as last drawn, under the tool's options' keys: another tool, other
     // groups.
     let keys: Vec<_> = options.iter().map(|o| o.key).collect();
@@ -298,30 +298,33 @@ fn group_bar(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<Ac
         }
         Group::Choice(o) => choice_option(ui, o, editor.tool_lists_choices(), editor.tool_option_enabled(o.key), actions),
         Group::Toggles(toggles) => {
-            ui.scope(|ui| {
-                ui.spacing_mut().item_spacing.x = crate::window::ribbon::BUTTON_GAP;
-                for o in toggles {
-                    let OptionValue::Toggle(on) = o.value else { continue };
-                    if option_button(ui, &format!("option:{}", o.key), on, &o.label, &o.tip, o.icon, o.swatch) {
-                        actions.push(Action::ToolOption(o.key, OptionValue::Toggle(!on)));
-                    }
-                }
-            });
+            toggle_row(ui, toggles, actions);
         }
-        Group::Layers => {
-            let (label, tip) = layers_texts();
-            if option_button(ui, LAYERS, false, &label, &tip, None, None) {
+        Group::Options(toggles) => {
+            group_label(ui, &t!("option_bar.options"), &t!("flat_layers.open_tip"));
+            toggle_row(ui, toggles, actions);
+            if option_button(ui, MORE_OPTIONS, false, &skraft_i18n::ellipsis(t!("option_bar.all")), &t!("flat_layers.open_tip"), None, None)
+            {
                 actions.push(Action::FlatLayers);
             }
         }
     }
 }
 
-const LAYERS: &str = "option:layers";
+/// « Plus… »'s handle.
+const MORE_OPTIONS: &str = "option:all";
 
-/// « Calques… » and what it does.
-fn layers_texts() -> (String, String) {
-    (skraft_i18n::ellipsis(t!("flat_layers.title")), t!("flat_layers.open_tip"))
+/// Toggles side by side, like the ribbon's buttons.
+fn toggle_row(ui: &mut egui::Ui, toggles: &[&ToolOption], actions: &mut Vec<Action>) {
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.x = crate::window::ribbon::BUTTON_GAP;
+        for o in toggles {
+            let OptionValue::Toggle(on) = o.value else { continue };
+            if option_button(ui, &format!("option:{}", o.key), on, &o.label, &o.tip, o.icon, o.swatch) {
+                actions.push(Action::ToolOption(o.key, OptionValue::Toggle(!on)));
+            }
+        }
+    });
 }
 
 /// A group in the card's « » » menu, as a small upright bar: each field on a row after its
@@ -357,7 +360,11 @@ fn group_menu(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<A
                 }
             }
         }
-        Group::Toggles(toggles) => {
+        Group::Toggles(toggles) | Group::Options(toggles) => {
+            let boxed = matches!(g, Group::Options(_));
+            if boxed {
+                ui.label(crate::kit::style::caption(&t!("option_bar.options")));
+            }
             for o in toggles {
                 let OptionValue::Toggle(on) = o.value else { continue };
                 let mut entry = MenuEntry::new(&o.label).selected(on).tip(&o.tip).handle(format!("option:{}", o.key));
@@ -369,10 +376,10 @@ fn group_menu(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<A
                     actions.push(Action::ToolOption(o.key, OptionValue::Toggle(!on)));
                 }
             }
-        }
-        Group::Layers => {
-            let (label, tip) = layers_texts();
-            if MenuEntry::new(&label).tip(&tip).handle(LAYERS.to_owned()).show(ui) {
+            let all = MenuEntry::new(&skraft_i18n::ellipsis(t!("option_bar.all")))
+                .tip(&t!("flat_layers.open_tip"))
+                .handle(MORE_OPTIONS.to_owned());
+            if boxed && all.show(ui) {
                 ui.close();
                 actions.push(Action::FlatLayers);
             }

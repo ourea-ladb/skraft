@@ -7,11 +7,14 @@ code: [crates/kernel/src/projection/, crates/kernel/src/clip.rs, crates/kernel/t
 
 A solid seen flat along a direction: its outline, the regions seen at each depth, and the
 machinings read on them. For the [DXF and SVG files](../io/flat-export.md) of a CNC, nesting and a CAM later. Decision
-record: [0094](../decisions/0094-a-part-projected-its-machinings-read-on-the-final-shape.md).
+records: [0094](../decisions/0094-a-part-projected-its-machinings-read-on-the-final-shape.md),
+[0096](../decisions/0096-machinings-apart-from-the-outline.md).
 
 `Task::Project { solid, projection }` gives an `Output::Projection`; `Solid::project` is the same
 at once. The task holds a **frame** (seen from its Z, laid on its X and Y: a standard view's or a
-picked face's alike), the **overflow** asked for, and the part's **machining bodies**, if any. A
+picked face's alike), the **overflow** asked for, the part's **machining bodies**, if any, which of them are
+**limited** to the part (linked ones), its **blank** when the contour is to be the blanks', and how
+far a cut may **reach** past the part. A
 solid that cannot be projected fails its own output, not the job.
 
 ## What is read
@@ -107,6 +110,33 @@ machining's. It is made of:
   beside a pocket, when each was drawn as a body of its own.
 - **Pocket**: any other, overlapping bores in one shape among them.
 
+### Which bodies are machinings
+
+**A positive body or group is a blank; the first negative met from the part is a machining.**
+(`machinings` and `blank`, `export_flat.rs`.)
+
+- A negative body standing alone in the part is a machining. Negatives grouped are one.
+- A positive group is a blank as it is, the negatives inside it included: grouping a blank with a
+  cut is how to keep that cut in the contour.
+- **A round, a chamfer or a taper is looked through**: it is a node over the bodies it was put on,
+  and putting one on must not turn the machinings under it into the blank's.
+
+**Why** a rule on the tree and no setting on each body: a setting was tried, and
+what it did depended on conditions nobody could guess (a machining not at the edge has nothing to
+choose). Grouping says it, and is seen in the navigator.
+
+### The blanks' contour
+
+With a blank in the task, the projection has a second outline (`Projection::blank`, `contour()`): the
+blanks', within the finished part's own length and width. What the machinings cut right through at
+the edge is then no notch of the outline but a place of its own, open and through, with its cuts
+(`blank.rs`, `cut_away`).
+
+- **Within the part's box**: a blank longer than the part, cut to length by a machining, is not the
+  contour: the part's length is.
+- **What no machining takes away stays the contour's**: a corner rounded, an intersection.
+- A blank that cannot be read gives the finished part's outline, and says so (`Missed::blank`).
+
 ### Its cuts
 
 Beside its **trace** (what is missing in the part), a machining has its **cuts**, what its tool
@@ -119,7 +149,13 @@ Those going deeper count in the comparison but are cuts of the deeper machining 
 
 1. its body's footprint (`Body`), its overflow the one drawn;
 2. when it is drawn flush with the edge, the same with its sides along the edge moved out by the
-   overflow asked for (`Walls`, below): the other bodies of the place stay as drawn.
+   overflow asked for (`Walls`, below): the other bodies of the place stay as drawn;
+3. for a **limited** body that runs past the edge, its footprint cut at the edge, then the same. **Why**: a
+   linked body is another part (a shelf making its groove): its length says nothing of the tool's
+   path. A bore stays whole.
+
+A body is drawn flush or past against the blanks' real edge, not the contour's: one flush with a
+blank longer than the part has no overflow drawn.
 
 **Else by the shape**, the first of these that holds:
 
@@ -131,6 +167,18 @@ Sides are moved out with the walls carried on along their line or circle
 (`profile::offset_sides`); open all round, the whole outline is moved out, what stands in the
 middle spared. Kept only if it runs over nothing more of the part: else the cut stays unmoved,
 `Refused`.
+
+**Over a deeper place, a cut runs by the overflow only** (`spare_deeper`), whether that place is through or
+not, drawn in the same body or apart: the deeper machining clears its own from the top. The cut, by
+the bodies or by the shape, loses what the deeper cuts cover, then its sides against them move over
+them by the overflow, mitred at the corners (`run_over`); it may come out as a ring, or in several pieces.
+A deeper cut lying within it is a hole made in the tiling, without a boolean: a pocket drilled sixty
+times takes 0.25 s, against ten with one for each hole.
+Without an overflow it stays whole, as OpenCutList does. A bore is never cut so: a counterbore stays a
+circle.
+
+**A cut may be stopped** at a distance past the part (`ProjectionTask::reach`, `stop`): on a sheet, where the next
+part may lie. Bores excepted.
 
 **Why** a contour a body: three overlapping bores (a Cabineo) are drilled one by one or milled in
 one go, and only the one drawing knows which. Drawn as three bodies they are three circles; as one
@@ -144,7 +192,7 @@ part is; a body may be shared, moved, or cut by another.
 ## Limits
 
 - A bore leaving no wall is known by its body only; one through the edge is a notch of the
-  outline.
+  outline, unless the blank is given and its body is a machining.
 - Around a face missed, the outline and the machinings may be wrong: a hole through may be seen as
   wide as its rims (`Missed::faces` tells).
 - A free curve shared by a slope and the floor under it (an oval pocket's in a slope) may be split

@@ -7,18 +7,18 @@ fichier change :
 - **DXF** : pour une CNC, une FAO ou un logiciel de DAO ;
 - **SVG** : pour une découpe laser, une CNC portative ou un logiciel de dessin.
 
-Où : onglet « Inspecter », groupe « Exporter ». Pas de raccourci par défaut.
+Où : onglet « Exporter », groupe « Pièce 2D ». Pas de raccourci par défaut.
 
 ## Pas à pas
 
 1. Choisir « Exporter en DXF » ou « Exporter en SVG ».
 
-   ![« Exporter en DXF » et « Exporter en SVG » dans le groupe « Exporter » du ruban](../images/fr/export-flat-01-tool.png)
+   ![« Exporter en DXF » et « Exporter en SVG » dans le groupe « Pièce 2D » du ruban](../images/fr/export-flat-01-tool.png)
 
 2. Viser la face plane d'une pièce : la pièce est vue de ce côté. Le contour et les usinages se
    dessinent sur elle, chacun à sa profondeur, comme ils seront dans le fichier.
 
-   ![Un panneau vu de dessus : son contour en bleu, ses usinages à leur profondeur, leurs débords en tirets](../images/fr/export-flat-02-preview.png)
+   ![Un panneau vu de dessus : son contour en bleu, ses usinages à leur profondeur, le début de leurs débords en tirets](../images/fr/export-flat-02-preview.png)
 
 3. Cliquer : le système demande où enregistrer le fichier. Il porte le nom de la pièce et celui
    du côté, "Pièce#1 - DESSUS.dxf".
@@ -40,20 +40,36 @@ l'autre.
 
 ![Les options des deux outils, numérotées comme ci-dessous](../images/fr/export-flat-03-options.png)
 
-1. **« Origine » : « Coin »** : le zéro du fichier est au coin en bas à gauche du contour.
-2. **« Origine » : « Pièce »** : le zéro du fichier est à l'origine de la pièce. Un SVG y porte en
-   plus un petit triangle rouge, visible aussi sur la pièce : la Shaper Origin y place son origine.
-3. **« Débord calculé »** : de combien prolonger, au-delà du bord, une rainure ou une poche
-   dessinée jusqu'au bord seulement. À 0, elle s'arrête au bord.
-4. **« Calques… »** : choisir ce que le fichier contient, sur quels calques et dans quelles couleurs.
+1. **« Débord calculé »** : de combien prolonger, au-delà du bord, une rainure, une poche ou une
+   découpe dessinée jusqu'au bord seulement. À 0, elle s'arrête au bord.
+2. **« Origine de la pièce »** : le zéro du fichier est à l'origine de la pièce, au lieu du coin en
+   bas à gauche du contour. Un SVG y porte en plus un petit triangle rouge, visible aussi sur la
+   pièce : la Shaper Origin y place son origine.
+3. **« Plus… »** : ouvrir la boîte « Options d'export », qui contient toutes les options, ces deux-là
+   comprises.
+
+### Toutes les options
+
+Le DXF et le SVG ont chacun leurs réglages et leurs préréglages. En plus des options de la carte, la
+boîte règle :
+
+- **« Unité »** : celle des nombres du fichier.
+- **« Profondeurs »**, pour le DXF : « À plat », tout à la même hauteur, ou « En Z », chaque contour à
+  sa profondeur sous le dessus de la pièce.
+- **« Tracé du contour »** : « Avant usinage », le contour suit la pièce avant qu'elle soit usinée, et
+  une entaille dans son bord a son propre tracé, avec son débord ; « Pièce finie », le contour suit la
+  pièce terminée, entailles comprises, comme pour une découpe laser.
+- **« Calques »** : ce que le fichier contient, sur quels calques et dans quelles couleurs.
+
+« Appliquer » garde ces réglages pour tous les documents. Pour passer d'une machine à l'autre, les
+enregistrer dans le menu « Préréglages », en haut de la boîte.
 
 ### Les calques
 
 Chaque machine et chaque logiciel attend ses propres noms de calques, parfois ses propres couleurs.
-« Calques… » ouvre une boîte où les régler, une ligne par sorte de tracé. Le DXF et le SVG ont chacun
-leurs réglages et leurs préréglages.
+La boîte a une ligne par sorte de tracé.
 
-![La boîte « Calques » d'un SVG : l'unité, puis une ligne par sorte de tracé](../images/fr/export-flat-04-layers.png)
+![La boîte « Options d'export » d'un SVG : les réglages du fichier, puis une ligne par sorte de tracé](../images/fr/export-flat-04-layers.png)
 
 | Tracé | Ce que c'est | Calque au départ |
 |---|---|---|
@@ -73,12 +89,6 @@ leurs réglages et leurs préréglages.
 - **« Trait »** : cliquer la pastille pour choisir la couleur, sa croix pour la retirer.
 - **« Remplissage »**, pour le SVG : la couleur de l'intérieur. Certaines machines, comme la Shaper
   Origin, y lisent le type de coupe.
-- **« Unité »** : celle des nombres du fichier.
-- **« Profondeurs »**, pour le DXF : « À plat », tout à la même hauteur, ou « En Z », chaque contour à
-  sa profondeur sous le dessus de la pièce.
-
-« Appliquer » garde ces réglages pour tous les documents. Pour passer d'une machine à l'autre, les
-enregistrer dans le menu « Préréglages », en haut de la boîte.
 
 ## Les touches
 
@@ -86,7 +96,7 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 
 | Étape | Touche | Effet |
 |---|---|---|
-| Visée | Tab | Passer à l'« Origine » suivante |
+| Visée | Tab | Activer ou désactiver « Origine de la pièce » |
 | Visée | Cmd maintenue | Inverser le sens de X |
 | Visée | Maj maintenue | Garder la face visée, et prendre une arête ou une ligne n'importe où pour X |
 
@@ -98,13 +108,21 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 - **Un usinage dessiné donne un contour.** Trois perçages qui se chevauchent sont trois cercles.
   Pour n'en faire qu'une forme, ouvrir la pièce, sélectionner les trois et les
   [grouper](bodies.md).
-- **Un usinage dessiné plus grand que la pièce garde son débord**, en tirets magenta : l'outil
-  passe au-delà du bord, comme il a été dessiné. Un perçage qui déborde reste un cercle entier. Le
-  débord calculé est en tirets orange.
+- **Un usinage dessiné plus grand que la pièce garde son débord** : l'outil passe au-delà du bord,
+  comme il a été dessiné. Un perçage qui déborde reste un cercle entier. Une pièce liée qui creuse sa
+  place dans une autre (une étagère dans sa rainure) est arrêtée au bord, puis prolongée du
+  « Débord calculé ».
+- **Des tirets blancs et noirs** montrent sur la pièce où commence un débord.
+- **Pour garder une entaille dans le contour**, ouvrir la pièce, sélectionner l'entaille et le brut
+  qu'elle creuse, et les [grouper](bodies.md) : le groupe compte comme un brut.
+- **Une poche au-dessus d'un creux plus profond** ne passe sur lui que du « Débord calculé ». À 0, elle
+  le recouvre en entier.
 - « Viser une face plane » : la face visée est courbe.
 - « Cette pièce ne peut pas être projetée de ce côté » : viser une autre de ses faces.
 - « Les faces en rouge ne sont pas lues : le contour peut être faux autour d'elles » : vérifier le
   fichier à ces endroits avant de l'usiner.
+- « Le contour du brut ne peut pas être lu : celui de la pièce finie est écrit » : les entailles du
+  bord sont dans le contour.
 - « Une partie creusée par en dessous est cachée de ce côté » : cet usinage ne se fait pas d'en
   haut, il n'est pas dans le fichier.
 - « Les perçages dans les chants ne se voient pas de ce côté » : ils ne sont pas dans le fichier.

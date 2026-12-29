@@ -10377,6 +10377,16 @@ fn the_move_tool_carries_a_linked_body_in_one_step() {
         let (_, p, _) = e.document().resolve_part(&EntityPath::root(leg)).unwrap();
         (p.child(body).unwrap().placement.translation, p.shape().volume().unwrap())
     };
+    // Its length being the rail's, a flat file limits it at the leg's edge; its link
+    // broken, it is a machining as any other, as drawn.
+    let limited = |doc: &Document| {
+        let (_, p, _) = doc.resolve_part(&EntityPath::root(leg)).unwrap();
+        crate::tools::export_flat::ProjectionPreview::of(p, glam::DAffine3::IDENTITY, 0.0, false).task.limited
+    };
+    assert_eq!(limited(e.document()), [0]);
+    e.apply(Operation::Unlink { part: e.document().resolve_part(&EntityPath::root(leg)).unwrap().0, occurrences: vec![body] }).unwrap();
+    assert!(limited(e.document()).is_empty());
+    e.undo();
     let (before, volume) = mortise(&e);
 
     e.set_tool(ToolKind::Select);
@@ -13911,10 +13921,12 @@ fn export_flat_shows_the_part_from_the_face_aimed_at() {
     assert!(tip.contains("(Dessus)") && tip.contains("600 × 400 × 18") && tip.contains('2'), "{tip}");
     // What runs over the edge is drawn past it.
     assert!(shown.drawing.lines.iter().any(|l| l.a.y < -14.9 && (l.a.x - 300.0).abs() < 5.0));
-    // Its dashes run on along the arc: each chord starts where the one before left them.
-    let arc: Vec<_> =
-        shown.drawing.lines.iter().filter(|l| l.a.y < -0.1 && l.b.y < -0.1 && (l.a.x - 300.0).abs() < 20.0 && l.a.z < 9.0).collect();
-    assert!(arc.len() > 10 && arc.iter().filter(|l| l.phase == 0.0).count() <= 1, "{}", arc.len());
+    // Plain, as within; the part's edge dashed across it, at its depth.
+    let dashed = |l: &&crate::draw::Line| l.pen.color == crate::tools::WHITE.into() && l.pen.stipple == crate::draw::Stipple::LongDashes;
+    let edge: Vec<_> = shown.drawing.lines.iter().filter(dashed).collect();
+    assert!(!edge.is_empty() && edge.iter().all(|l| [l.a, l.b].iter().all(|p| p.y.abs() < 1e-6 && (p.z - 8.0).abs() < 1e-6)));
+    let length: f64 = edge.iter().map(|l| l.a.distance(l.b)).sum();
+    assert!((length - 2.0 * 375.0_f64.sqrt()).abs() < 0.1, "{length}");
     // At its depth, as the bore 10 deep inside.
     let at_depth = |x: f64, y: f64| shown.drawing.lines.iter().any(|l| (l.a - DVec3::new(x, y, 8.0)).length() < 5.0);
     assert!(at_depth(300.0, -15.0) && at_depth(120.0, 100.0));
@@ -13977,6 +13989,48 @@ fn export_flat_asks_again_for_an_overflow_and_refuses_a_curved_face() {
     e.apply(Operation::AddPrimitive { context: root, primitive: ball, placement: glam::DAffine3::IDENTITY, material: None }).unwrap();
     hover(&mut e, DVec3::new(900.0, 0.0, 50.0));
     assert!(e.preview().projection.is_none() && e.preview().tip_kind == crate::tools::TipKind::Error);
+}
+
+/// The first negatives met are the machinings, a round over them or not; a composition is a blank.
+#[test]
+fn export_flat_tells_the_machinings_by_the_tree() {
+    let (mut e, board) = flat_board();
+    let task = |e: &mut Editor| {
+        hover(e, DVec3::new(400.0, 200.0, 18.0));
+        let (asked, p) = seen_flat(e);
+        assert!(!p.missed.blank);
+        (asked.task, p)
+    };
+    let (asked, first) = task(&mut e);
+    assert!(asked.tools.len() == 2 && asked.limited.is_empty() && asked.blank.is_some_and(|b| b.positives.len() == 1));
+    let target = EntityPath::root(board);
+    let ids = |e: &Editor| {
+        let p = e.document().components().filter_map(|c| c.as_part()).find(|p| !p.children.is_empty()).unwrap();
+        p.children.iter().map(|b| b.id).collect::<Vec<_>>()
+    };
+    let bodies = ids(&e);
+    // Machinings grouped: one.
+    let group = |occurrences: Vec<Id>| Operation::GroupBodies { target: target.clone(), occurrences, scope: Scope::All };
+    e.apply(group(bodies[1..].to_vec())).unwrap();
+    assert_eq!(task(&mut e).0.tools.len(), 1);
+    e.undo();
+    // A whole part rounded, at a corner: the same machinings, the corner in the contour.
+    let picks = vec![DVec3::new(600.0, 400.0, 9.0)];
+    let blend = skraft_kernel::names::Blend::Round;
+    e.apply(Operation::Blend { target: target.clone(), occurrences: bodies.clone(), blend, size: 30.0, picks, scope: Scope::All }).unwrap();
+    assert_eq!(ids(&e).len(), 1);
+    let (asked, p) = task(&mut e);
+    assert!(asked.tools.len() == 2 && asked.blank.is_some_and(|b| b.positives.is_empty() && b.nodes.len() == 1));
+    assert_eq!(p.machinings_told(), first.machinings_told());
+    e.undo();
+    // The blank and a bore grouped: a blank of its own.
+    e.apply(group(bodies[..2].to_vec())).unwrap();
+    let (asked, _) = task(&mut e);
+    assert!(asked.tools.len() == 1 && asked.blank.is_some_and(|b| b.positives.len() == 1 && b.nodes.is_empty()));
+    let mut layout = crate::flat_layout(skraft_kernel::flat_file::FlatFormat::Dxf, skraft_kernel::LengthUnit::Millimeter);
+    layout.one_outline = true;
+    e.set_flat_layout(layout);
+    assert_eq!(seen_flat(&mut e).0.task.blank, None);
 }
 
 /// The parts seen hold their solids: let go with the tool, and once the document has changed.
@@ -14080,7 +14134,8 @@ fn export_flat_writes_the_part_clicked() {
     let dxf = String::from_utf8(bytes).unwrap();
     assert!(["CONTOUR", "PERCAGE_40.0_10.0", "CIRCLE"].iter().all(|x| dxf.contains(x)) && !dxf.contains("TRAVERSANT"));
     // Known now: at once, from the part's origin.
-    e.set_tool_option("origin", OptionValue::Choice("part".into()));
+    e.input(ToolInput::Key { key: Key::Tab, mods: Modifiers::default() });
+    assert!(e.take_flat_change().is_some_and(|l| l.from_part) && e.take_flat_change().is_none());
     hover(&mut e, DVec3::new(400.0, 200.0, 18.0));
     seen_flat(&mut e);
     click(&mut e, DVec3::new(400.0, 200.0, 18.0));
@@ -14120,7 +14175,7 @@ fn parts_are_seen_for_a_diagrams_files() {
     let (mut e, _) = flat_board();
     let part = e.document().components().find(|c| c.as_part().is_some_and(|p| p.negatives().count() == 2)).expect("the board").id;
     assert!(!e.awaits_file_parts());
-    e.see_for_files(&[skraft_model::Id(u64::MAX), part, part], PartShapes::Face, 0.0);
+    e.see_for_files(&[skraft_model::Id(u64::MAX), part, part], PartShapes::Face, 0.0, 4.0, false);
     assert!(e.is_exporting() && e.take_file_parts().is_none() && e.awaits_file_parts());
     while e.is_exporting() {
         e.poll();
@@ -14128,9 +14183,9 @@ fn parts_are_seen_for_a_diagrams_files() {
     let seen = e.take_file_parts().expect("come");
     assert!(seen.len() == 1 && seen[&part].as_ref().unwrap().seen.machinings.len() == 2 && !e.awaits_file_parts());
     // By their rectangles: nothing to see, asked for all the same.
-    e.see_for_files(&[part], PartShapes::Rectangle, 0.0);
+    e.see_for_files(&[part], PartShapes::Rectangle, 0.0, 4.0, false);
     assert!(e.awaits_file_parts() && e.take_file_parts().is_some_and(|s| s.is_empty()));
-    e.see_for_files(&[part], PartShapes::Face, 0.0);
+    e.see_for_files(&[part], PartShapes::Face, 0.0, 4.0, false);
     e.open(Document::new());
     assert!(!e.awaits_file_parts() && e.take_file_parts().is_none());
 }

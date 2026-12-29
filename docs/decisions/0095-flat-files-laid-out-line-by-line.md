@@ -5,6 +5,7 @@
   [Presets and action boxes](../ui/presets.md)
 - Makes point 8 of [0094](0094-a-part-projected-its-machinings-read-on-the-final-shape.md) precise:
   the plain table first, its conditions later
+- Amended by [0096](0096-machinings-apart-from-the-outline.md) (2026-12-29)
 
 ## Context
 

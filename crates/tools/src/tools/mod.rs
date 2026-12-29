@@ -249,6 +249,8 @@ pub enum Command {
     Capture(CaptureRequest),
     /// Writes a part seen flat (« Exporter à plat »): the app saves the file.
     ExportFlat(Box<export_flat::FlatExport>),
+    /// How the flat files are laid out, changed in the option bar: the app keeps it.
+    LayFlatFiles(Box<FlatLayout>),
     /// « Capturer »'s free frame as just pulled (half size, points): it comes back so, for the
     /// document's session.
     RememberCaptureFrame(DVec2),
@@ -1868,6 +1870,10 @@ pub trait Tool {
     /// saved options are read as the tool starts.
     fn option_changed(&mut self, _key: &str, _value: &OptionValue, _cx: &Cx<'_>) -> Vec<Command> {
         Vec::new()
+    }
+    /// The toggle Tab turns, for a tool without a choice.
+    fn tab_toggle(&self) -> Option<&'static str> {
+        None
     }
     /// Made the active tool, its saved options read: what it takes from where it starts.
     fn started(&mut self, _cx: &Cx<'_>) {}

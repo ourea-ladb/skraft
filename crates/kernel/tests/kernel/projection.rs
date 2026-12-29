@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_kernel::profile::{Corner, bulge_of, polygon};
-use skraft_kernel::projection::{Bore, Cone, Machining, Projection, ProjectionTask, Slope, ToolSource, loop_bounds, loop_points};
+use skraft_kernel::projection::{Blank, Bore, Cone, Machining, Projection, ProjectionTask, Slope, ToolSource, loop_bounds, loop_points};
 use skraft_kernel::record::{Loop2, Region2, Seg2};
 use skraft_kernel::{BooleanOp, ExportBody, ExportProduct, Job, Output, Solid, StepExport, Task, run};
 
@@ -40,7 +40,7 @@ fn cut(tools: &[Solid]) -> Solid {
 }
 
 fn above() -> ProjectionTask {
-    ProjectionTask { frame: DAffine3::IDENTITY, overflow: Some(5.0), tools: vec![] }
+    ProjectionTask { frame: DAffine3::IDENTITY, overflow: Some(5.0), tools: vec![], limited: vec![], blank: None, reach: None }
 }
 
 fn below() -> ProjectionTask {
@@ -172,7 +172,8 @@ fn a_flush_groove_leaves_the_bore_beside_it_whole() {
     assert_eq!(sources(only(&p)), [0, 1].map(ToolSource::Body));
 }
 
-/// A bore drawn across a shallower pocket's side: each written at its depth, as drawn.
+/// A bore drawn across a shallower pocket's side: each written at its depth, the pocket over the
+/// bore by the overflow only, as drawn without one.
 #[test]
 fn a_deeper_body_is_not_written_twice() {
     let pocket = router(&polygon(&[v(100.0, 100.0), v(160.0, 100.0), v(160.0, 140.0), v(100.0, 140.0)]), 6.0);
@@ -181,9 +182,12 @@ fn a_deeper_body_is_not_written_twice() {
     let task = ProjectionTask { tools: vec![(0, DAffine3::IDENTITY), (1, DAffine3::IDENTITY)], ..above() };
     let p = part.project(&task, &[&pocket, &bore]).unwrap();
     let [a, b] = &p.machinings[..] else { panic!("{:?}", p.machinings) };
-    let bore = bores(b);
-    assert!(sources(a) == [ToolSource::Body(0)] && bore.len() == 1 && (bore[0].radius - 10.0).abs() < 1e-6, "{a:?} {b:?}");
-    assert!((area(&cleared(a)) - 60.0 * 40.0).abs() < 1e-3);
+    let round = bores(b);
+    assert!(sources(a) == [ToolSource::Walls] && round.len() == 1 && (round[0].radius - 10.0).abs() < 1e-6, "{a:?} {b:?}");
+    assert!((area(&cleared(a)) - (60.0 * 40.0 - PI * 5.0 * 5.0 / 2.0)).abs() < 1e-3, "{}", area(&cleared(a)));
+    let p = part.project(&ProjectionTask { overflow: None, ..task }, &[&pocket, &bore]).unwrap();
+    assert_eq!(sources(&p.machinings[0]), [ToolSource::Body(0)]);
+    assert!((area(&cleared(&p.machinings[0])) - 60.0 * 40.0).abs() < 1e-3);
 }
 
 /// The solid written to STEP and read back.
@@ -229,15 +233,18 @@ fn a_machining_body_gives_its_footprint_unless_it_bites() {
     assert_cabineo(&p, 100.0);
 }
 
-/// How far a groove runs over the edge, only its body knows.
+/// How far a groove runs over the edge, its body tells, unless limited: then what is asked for.
 #[test]
-fn an_open_pocket_takes_its_body_s_overflow() {
+fn an_open_pocket_takes_its_body_s_overflow_unless_limited() {
     let groove = router(&polygon(&[v(200.0, -30.0), v(208.0, -30.0), v(208.0, 50.0), v(200.0, 50.0)]), 6.0);
     let part = cut(std::slice::from_ref(&groove));
     let task = ProjectionTask { tools: vec![(0, DAffine3::IDENTITY)], ..above() };
     let p = part.project(&task, &[&groove]).unwrap();
     assert_eq!(sources(only(&p)), [ToolSource::Body(0)]);
     assert!((area(&cleared(only(&p))) - 8.0 * 80.0).abs() < 1e-3);
+    let p = part.project(&ProjectionTask { limited: vec![0], ..task }, &[&groove]).unwrap();
+    assert_eq!(sources(only(&p)), [ToolSource::Walls]);
+    assert!((area(&cleared(only(&p))) - 8.0 * 55.0).abs() < 1e-3);
 }
 
 #[test]
@@ -254,7 +261,7 @@ fn an_open_pocket_s_walls_are_carried_on() {
         let p = seen(&s);
         let m = only(&p);
         assert_eq!((bores(m).len(), sources(m)), (0, vec![ToolSource::Walls]));
-        assert!((area(std::slice::from_ref(&m.trace)) - trace).abs() < 1e-3);
+        assert!((area(&m.trace) - trace).abs() < 1e-3);
         assert!((area(&cleared(m)) - tool).abs() < 1e-3, "{}", area(&cleared(m)));
         // None asked for: the part's trace.
         let p = s.project(&ProjectionTask { overflow: None, ..above() }, &[]).unwrap();
@@ -338,7 +345,7 @@ fn a_piece_in_a_hole_is_kept() {
     assert_eq!(p.outline.len(), 2);
     assert!((area(&p.outline) - (600.0 * 300.0 - gone)).abs() < 1e-3);
     let m = only(&p);
-    assert!(m.through && !m.open && (area(std::slice::from_ref(&m.trace)) - gone).abs() < 1e-3, "{m:?}");
+    assert!(m.through && !m.open && (area(&m.trace) - gone).abs() < 1e-3, "{m:?}");
     assert!(untold(&s).abs() < 1e-3);
 }
 
@@ -413,7 +420,7 @@ fn slopes_in_and_beside_a_pocket() {
     let p = seen(&s);
     assert_eq!((&p.missed, p.slopes.len()), (&Default::default(), 2));
     let m = only(&p);
-    assert!((m.depth - 8.0).abs() < 1e-6 && (area(std::slice::from_ref(&m.trace)) - 8000.0).abs() < 1e-3);
+    assert!((m.depth - 8.0).abs() < 1e-6 && (area(&m.trace) - 8000.0).abs() < 1e-3);
     assert!(untold(&s).abs() < 1e-3);
 }
 
@@ -734,4 +741,341 @@ fn a_body_flush_with_the_edge_leaves_the_overflow_to_compute() {
     assert!(source == ToolSource::Walls && (long - 116.0).abs() < 1e-6, "{source:?} {long}");
     let (source, long) = width(3.0);
     assert!(source == ToolSource::Body(0) && (long - 106.0).abs() < 1e-6, "{source:?} {long}");
+}
+
+/// The board (600 × 300) less `tools`, limited at its edge, seen with its blank.
+fn of_blank(blank: &Solid, part: &Solid, tools: &[&Solid], overflow: Option<f64>) -> Projection {
+    let n = tools.len() as u32;
+    let task = ProjectionTask {
+        overflow,
+        tools: (0..n).map(|i| (i, DAffine3::IDENTITY)).collect(),
+        limited: (0..n).collect(),
+        blank: Some(Blank { positives: vec![(n, DAffine3::IDENTITY)], ..Blank::default() }),
+        ..above()
+    };
+    let bodies: Vec<&Solid> = tools.iter().copied().chain([blank]).collect();
+    part.project(&task, &bodies).unwrap()
+}
+
+fn block(from: [f64; 2], size: [f64; 2]) -> Solid {
+    Solid::new_box(DVec3::new(from[0], from[1], -5.0), DVec3::new(size[0], size[1], T + 10.0)).unwrap()
+}
+
+/// A notch and a bore cut right through at the edge are machinings, the contour the blank's.
+#[test]
+fn what_is_cut_through_at_the_edge_is_apart_from_the_contour() {
+    // The notch's body goes 2 m past the board, as a shelf's would.
+    let (notch, bore) = (block([200.0, -2000.0], [18.0, 2050.0]), drill(400.0, 4.0, 10.0, T + 2.0));
+    let part = cut(&[notch.clone(), bore.clone()]);
+    let p = of_blank(&board_box(), &part, &[&notch, &bore], Some(5.0));
+    assert!(!p.missed.blank);
+    assert!((area(p.contour()) - 600.0 * 300.0).abs() < 1e-3 && area(&p.outline) < area(p.contour()) - 900.0);
+    assert_eq!(p.machinings.len(), 2);
+    assert!(p.machinings.iter().all(|m| m.through && m.open && m.cuts.len() == 1), "{:?}", p.machinings);
+    let bored = p.machinings.iter().find(|m| m.cuts[0].bore.is_some()).unwrap();
+    assert!(bored.cuts[0].source == ToolSource::Body(1) && (area(&cleared(bored)) - 100.0 * PI).abs() < 1e-3);
+    let notched = p.machinings.iter().find(|m| m.cuts[0].bore.is_none()).unwrap();
+    assert!((area(&cleared(notched)) - 18.0 * 55.0).abs() < 1e-3, "{notched:?}");
+    // No overflow: up to the edge.
+    let p = of_blank(&board_box(), &part, &[&notch, &bore], None);
+    assert!(p.machinings.iter().any(|m| (area(&cleared(m)) - 18.0 * 50.0).abs() < 1e-3));
+    // Not asked for: the finished part's contour.
+    let p = seen(&part);
+    assert!(p.machinings.is_empty() && p.blank.is_empty());
+}
+
+/// A blank cut to length has the part's; a notch at the end cut stays a machining.
+#[test]
+fn a_blank_cut_to_length_is_no_machining() {
+    let blank = Solid::new_box(DVec3::ZERO, DVec3::new(620.0, 300.0, T)).unwrap();
+    let (end, notch) = (block([600.0, -10.0], [50.0, 320.0]), block([560.0, -10.0], [100.0, 60.0]));
+    let less = |s: &Solid, t: &Solid| s.boolean(t, BooleanOp::Difference).unwrap();
+    let p = of_blank(&blank, &less(&blank, &end), &[&end], Some(5.0));
+    assert!(!p.missed.blank && p.machinings.is_empty());
+    assert!((area(p.contour()) - 600.0 * 300.0).abs() < 1e-3);
+    let p = of_blank(&blank, &less(&less(&blank, &end), &notch), &[&end, &notch], Some(5.0));
+    assert!((area(p.contour()) - 600.0 * 300.0).abs() < 1e-3);
+    assert!((area(&cleared(only(&p))) - 45.0 * 55.0).abs() < 1e-3, "{:?}", p.machinings);
+}
+
+/// Halved from both sides, no body right through; the blanks limited by an intersection.
+#[test]
+fn a_notch_no_body_cuts_alone_is_told_by_the_shape() {
+    let at = |z: f64| Solid::new_box(DVec3::new(100.0, -10.0, z), DVec3::new(40.0, 60.0, 10.0)).unwrap();
+    let (top, under) = (at(T - 9.0), at(-1.0));
+    let part = cut(&[top.clone(), under.clone()]);
+    let p = of_blank(&board_box(), &part, &[&top, &under], Some(5.0));
+    let m = p.machinings.iter().find(|m| m.through).unwrap();
+    assert!((area(&cleared(m)) - 40.0 * 55.0).abs() < 1e-3, "{:?}", p.machinings);
+
+    let round = Solid::new_cylinder(DVec3::new(300.0, 150.0, -5.0), 140.0, T + 10.0).unwrap();
+    // Off the disc's lowest point: there, it would narrow the part.
+    let notch = block([190.0, 40.0], [30.0, 30.0]);
+    let part = board_box().boolean(&round, BooleanOp::Intersection).unwrap().boolean(&notch, BooleanOp::Difference).unwrap();
+    let task = ProjectionTask {
+        tools: vec![(0, DAffine3::IDENTITY)],
+        limited: vec![0],
+        blank: Some(Blank { positives: vec![(1, DAffine3::IDENTITY)], intersects: vec![(2, DAffine3::IDENTITY)], ..Blank::default() }),
+        ..above()
+    };
+    for frame in [DAffine3::IDENTITY, below().frame, DAffine3::from_rotation_z(0.6)] {
+        let p = part.project(&ProjectionTask { frame, ..task.clone() }, &[&notch, &board_box(), &round]).unwrap();
+        assert!(!p.missed.blank && (area(p.contour()) - 140.0 * 140.0 * PI).abs() < 1e-2, "{}", area(p.contour()));
+        assert!(only(&p).through && only(&p).cuts[0].source == ToolSource::Walls, "{:?}", p.machinings);
+    }
+}
+
+/// A cutter's path drawn round a corner, most of it outside, to round it: written whole.
+#[test]
+fn a_path_drawn_round_a_corner_is_whole() {
+    // Its inner side rounds the board's corner (600, 0), its outer one 50 mm away.
+    let quarter = bulge_of(FRAC_PI_2);
+    let path = [
+        Corner::new(v(500.0, 0.0)),
+        Corner::new(v(500.0, -50.0)),
+        Corner::arc(v(570.0, -50.0), quarter),
+        Corner::new(v(650.0, 30.0)),
+        Corner::new(v(650.0, 100.0)),
+        Corner::new(v(600.0, 100.0)),
+        Corner::arc(v(600.0, 30.0), -quarter),
+        Corner::new(v(570.0, 0.0)),
+    ];
+    let path = Solid::new_prism(DVec3::new(0.0, 0.0, -5.0), &path, T + 10.0).unwrap();
+    let part = cut(std::slice::from_ref(&path));
+    let task = ProjectionTask {
+        tools: vec![(0, DAffine3::IDENTITY)],
+        blank: Some(Blank { positives: vec![(1, DAffine3::IDENTITY)], ..Blank::default() }),
+        ..above()
+    };
+    let p = part.project(&task, &[&path, &board_box()]).unwrap();
+    assert!((area(p.contour()) - 600.0 * 300.0).abs() < 1e-3);
+    let m = only(&p);
+    let whole = 2.0 * 70.0 * 50.0 + PI / 4.0 * (80.0 * 80.0 - 30.0 * 30.0);
+    assert_eq!(sources(m), [ToolSource::Body(0)]);
+    assert!(m.through && (area(&cleared(m)) - whole).abs() < 1e-3, "{} {whole}", area(&cleared(m)));
+}
+
+/// A blank already cut keeps its cuts in the contour, and so does what no machining takes away: a
+/// corner rounded, a notch's mouth.
+#[test]
+fn the_contour_follows_what_no_machining_cuts() {
+    let (with, apart) = (block([100.0, -10.0], [40.0, 60.0]), block([300.0, -10.0], [40.0, 60.0]));
+    let at = |i| (i, DAffine3::IDENTITY);
+    let task = ProjectionTask { tools: vec![at(0)], blank: Some(Blank { positives: vec![at(1)], ..Blank::default() }), ..above() };
+    let own = cut(std::slice::from_ref(&with));
+    let p = cut(&[with, apart.clone()]).project(&task, &[&apart, &own]).unwrap();
+    assert!((area(p.contour()) - (600.0 * 300.0 - 40.0 * 50.0)).abs() < 1e-3);
+    assert_eq!(sources(only(&p)), [ToolSource::Body(0)]);
+
+    // Rounded once cut: 20 mm at two corners, one of them the notch's mouth.
+    let quarter = bulge_of(FRAC_PI_2);
+    let rounded = [
+        Corner::new(v(0.0, 0.0)),
+        Corner::arc(v(280.0, 0.0), quarter),
+        Corner::new(v(300.0, 20.0)),
+        Corner::new(v(300.0, 50.0)),
+        Corner::new(v(340.0, 50.0)),
+        Corner::new(v(340.0, 0.0)),
+        Corner::arc(v(580.0, 0.0), quarter),
+        Corner::new(v(600.0, 20.0)),
+        Corner::new(v(600.0, 300.0)),
+        Corner::new(v(0.0, 300.0)),
+    ];
+    let part = Solid::new_prism(DVec3::ZERO, &rounded, T).unwrap();
+    let node = Blank { positives: vec![at(1)], ..Blank::default() };
+    let task = ProjectionTask { blank: Some(Blank { nodes: vec![node], ..Blank::default() }), ..task };
+    let p = part.project(&task, &[&apart, &board_box()]).unwrap();
+    let corner = (1.0 - PI / 4.0) * 20.0 * 20.0;
+    assert!(!p.missed.blank && (area(p.contour()) - (600.0 * 300.0 - 2.0 * corner)).abs() < 1e-2, "{}", area(p.contour()));
+    let m = only(&p);
+    assert!(m.through && sources(m) == [ToolSource::Body(0)] && (area(&cleared(m)) - 40.0 * 60.0).abs() < 1e-3, "{m:?}");
+}
+
+/// Relief bores in the corners of a notch the contour follows: whole, though the notch leaves two
+/// pieces of each; alone or in one body, right through or not.
+#[test]
+fn a_bore_round_a_notch_s_corner_is_whole() {
+    let notch = block([200.0, -10.0], [60.0, 60.0]);
+    let own = cut(std::slice::from_ref(&notch));
+    // The corners (200, 50) and (260, 50) stand 0.24 mm out of their circles.
+    for depth in [T + 2.0, 8.0] {
+        let (left, right) = (drill(203.0, 47.0, 4.0, depth), drill(257.0, 47.0, 4.0, depth));
+        let both = left.boolean(&right, BooleanOp::Union).unwrap();
+        let at = |i| (i, DAffine3::IDENTITY);
+        for tools in [vec![&left, &right], vec![&both]] {
+            let n = tools.len() as u32;
+            let part = tools.iter().fold(own.clone(), |s, t| s.boolean(t, BooleanOp::Difference).unwrap());
+            let blank = Some(Blank { positives: vec![at(n)], ..Blank::default() });
+            let task = ProjectionTask { tools: (0..n).map(at).collect(), blank, ..above() };
+            let p = part.project(&task, &tools.iter().copied().chain([&own]).collect::<Vec<_>>()).unwrap();
+            assert!(!p.missed.blank && (area(p.contour()) - (600.0 * 300.0 - 60.0 * 50.0)).abs() < 1e-2);
+            assert_eq!(p.machinings.len(), 2, "{:?}", p.machinings);
+            for m in &p.machinings {
+                assert!(m.open && m.trace.len() == 2 && m.cuts.len() == 1, "{m:?}");
+                assert!(m.cuts[0].bore.is_some_and(|b| (b.radius - 4.0).abs() < 1e-6));
+                assert!((area(&cleared(m)) - 16.0 * PI).abs() < 1e-3);
+            }
+        }
+    }
+}
+
+/// Flared bodies tell no cutter's run, but what they cut at the edge is no contour either.
+#[test]
+fn a_flared_cut_at_the_edge_is_apart_from_the_contour() {
+    let flared = Solid::new_cone(DVec3::new(400.0, 4.0, -5.0), 8.0, 14.0, T + 10.0).unwrap();
+    let p = of_blank(&board_box(), &cut(std::slice::from_ref(&flared)), &[&flared], Some(5.0));
+    assert!(!p.missed.blank && (area(p.contour()) - 600.0 * 300.0).abs() < 1e-2, "{}", area(p.contour()));
+    assert!(p.machinings.iter().any(|m| m.through && m.open));
+}
+
+/// A notch taking the blank's tip away, its body flush with the blank: past the contour, which
+/// stops at the part's length, but not past the blank's edge: its overflow is computed.
+#[test]
+fn a_body_flush_with_a_tip_cut_away_runs_over_as_asked() {
+    let tip = [v(0.0, 0.0), v(300.0, 0.0), v(400.0, 100.0), v(300.0, 200.0), v(0.0, 200.0)].map(Corner::new);
+    let square = |by: f64| {
+        let corners = [v(370.0, 100.0), v(385.0 + by / 2.0, 85.0 - by / 2.0), v(400.0 + by, 100.0), v(385.0 + by / 2.0, 115.0 + by / 2.0)];
+        Solid::new_prism(DVec3::ZERO, &corners.map(Corner::new), T).unwrap()
+    };
+    let blank = Solid::new_prism(DVec3::ZERO, &tip, T).unwrap();
+    let at = |i| (i, DAffine3::IDENTITY);
+    let task = ProjectionTask { tools: vec![at(0)], blank: Some(Blank { positives: vec![at(1)], ..Blank::default() }), ..above() };
+    let side = 15.0 * 2.0_f64.sqrt();
+    for (by, source, cleared_side) in [(0.0, ToolSource::Walls, side + 5.0), (6.0, ToolSource::Body(0), side + 3.0 * 2.0_f64.sqrt())] {
+        let notch = square(by);
+        let p = blank.boolean(&notch, BooleanOp::Difference).unwrap().project(&task, &[&notch, &blank]).unwrap();
+        assert!(!p.missed.blank && (p.bounds().unwrap().1.x - 385.0).abs() < 4.0);
+        assert_eq!(sources(only(&p)), [source]);
+        assert!((area(&cleared(only(&p))) - cleared_side * cleared_side).abs() < 1e-2, "{} {p:?}", area(&cleared(only(&p))));
+    }
+}
+
+/// Beside another part, what is drawn past the spacing is left out, straight or round; a bore
+/// stays whole, and so does what stops before it.
+#[test]
+fn a_cut_stops_where_the_next_part_may_lie() {
+    let block = |x: f64, y: f64, w: f64, h: f64, z: f64| Solid::new_box(DVec3::new(x, y, z), DVec3::new(w, h, T)).unwrap();
+    let arch = {
+        let outer = Solid::new_cylinder(DVec3::new(300.0, 0.0, 10.0), 80.0, T).unwrap();
+        outer.boolean(&Solid::new_cylinder(DVec3::new(300.0, 0.0, 0.0), 60.0, 3.0 * T).unwrap(), BooleanOp::Difference).unwrap()
+    };
+    let bore = Solid::new_cylinder(DVec3::new(0.0, 50.0, 10.0), 10.0, T).unwrap();
+    let board = block(0.0, 0.0, 400.0, 200.0, 0.0);
+    let at = |i| (i, DAffine3::IDENTITY);
+    // Both sides; just short of it; a ring coming back outside.
+    for (tool, reach, size, stopped) in [
+        (&block(100.0, -100.0, 20.0, 400.0, 10.0), 4.0, Some(20.0 * 208.0), true),
+        (&block(100.0, -100.0, 20.0, 400.0, 10.0), 0.0, Some(20.0 * 200.0), true),
+        (&block(100.0, -4.0, 20.0, 208.0, 10.0), 4.0, Some(20.0 * 208.0), false),
+        (&arch, 4.0, None, true),
+        (&bore, 4.0, Some(100.0 * PI), false),
+    ] {
+        let task = ProjectionTask {
+            tools: vec![at(0)],
+            blank: Some(Blank { positives: vec![at(1)], ..Blank::default() }),
+            reach: Some(reach),
+            ..above()
+        };
+        let p = board.boolean(tool, BooleanOp::Difference).unwrap().project(&task, &[tool, &board]).unwrap();
+        let m = only(&p);
+        assert_eq!(m.stopped, stopped, "{m:?}");
+        let (lo, _) = m
+            .cuts
+            .iter()
+            .map(|c| loop_bounds(&c.region.outer))
+            .fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |a, b| (a.0.min(b.0), a.1.max(b.1)));
+        assert!(m.cuts[0].bore.is_some() || lo.y >= -reach - 1e-6, "{lo}");
+        if let Some(size) = size {
+            assert!((area(&cleared(m)) - size).abs() < 1e-2, "{}", area(&cleared(m)));
+        }
+    }
+}
+
+/// Drawn as one body, a pocket beside a hole through: with an overflow it runs over the hole by as
+/// much, whole over it without. The same round it, beside a narrower one, and for a round hole.
+#[test]
+fn a_pocket_runs_over_a_deeper_place_by_the_overflow() {
+    let rectangle = |x0: f64, y0: f64, x1: f64, y1: f64, depth| router(&polygon(&[v(x0, y0), v(x1, y0), v(x1, y1), v(x0, y1)]), depth);
+    let pocket = rectangle(100.0, 100.0, 200.0, 160.0, 6.0);
+    let through = |s: Solid| {
+        s.boolean(&Solid::new_box(DVec3::new(0.0, 0.0, -50.0), DVec3::new(600.0, 300.0, 50.0)).unwrap(), BooleanOp::Difference).unwrap()
+    };
+    let hole = |x0, y0, x1, y1| through(rectangle(x0, y0, x1, y1, T));
+    let whole = 100.0 * 60.0;
+    for (hole, over_it) in [
+        (hole(60.0, 100.0, 100.0, 160.0), [whole + 5.0 * 60.0, whole + 40.0 * 60.0]),
+        (hole(60.0, 120.0, 100.0, 140.0), [whole + 5.0 * 20.0, whole + 40.0 * 20.0]),
+        // In its midst: a ring; an L about a corner of it, mitred.
+        (hole(130.0, 110.0, 170.0, 150.0), [whole - 30.0 * 30.0, whole]),
+        (hole(150.0, 130.0, 200.0, 160.0), [whole - 45.0 * 25.0, whole]),
+        (through(drill(150.0, 130.0, 20.0, T)), [whole - PI * 15.0 * 15.0, whole]),
+        // Too small for one not to reach the other side.
+        (hole(150.0, 130.0, 156.0, 136.0), [whole, whole]),
+        // From side to side: two.
+        (hole(140.0, 100.0, 160.0, 160.0), [whole - 10.0 * 60.0, whole]),
+    ] {
+        let one = pocket.boolean(&hole, BooleanOp::Union).unwrap();
+        let part = cut(std::slice::from_ref(&one));
+        for (overflow, expected) in [Some(5.0), None].into_iter().zip(over_it) {
+            let task = ProjectionTask { overflow, tools: vec![(0, DAffine3::IDENTITY)], ..above() };
+            let p = part.project(&task, &[&one]).unwrap();
+            let m = p.machinings.iter().find(|m| !m.through).unwrap();
+            assert!((area(&cleared(m)) - expected).abs() < 1e-2, "{overflow:?} {} {expected}", area(&cleared(m)));
+        }
+    }
+}
+
+/// Bodies apart, a deeper one not through: the pocket runs over it by the overflow, whether drawn
+/// over it or flush with it; what it is drawn past the part's edge stays; a counterbore is whole.
+#[test]
+fn a_body_runs_over_a_deeper_one_by_the_overflow() {
+    let rectangle = |x0: f64, y0: f64, x1: f64, y1: f64, depth| router(&polygon(&[v(x0, y0), v(x1, y0), v(x1, y1), v(x0, y1)]), depth);
+    let shallow = |bodies: &[Solid], overflow| {
+        let board = board_box();
+        let placed = (0..bodies.len() as u32).map(|i| (i, DAffine3::IDENTITY)).collect();
+        // The blank asked for: a place cut through at the edge is a machining.
+        let blank = Some(Blank { positives: vec![(bodies.len() as u32, DAffine3::IDENTITY)], ..Default::default() });
+        let all: Vec<&Solid> = bodies.iter().chain([&board]).collect();
+        let p = cut(bodies).project(&ProjectionTask { overflow, tools: placed, blank, ..above() }, &all).unwrap();
+        area(&cleared(&p.machinings[0]))
+    };
+    let pocket = rectangle(100.0, 100.0, 200.0, 160.0, 6.0);
+    let whole = 100.0 * 60.0;
+    for depth in [12.0, T] {
+        for (deeper, with, without) in [
+            // Over half of it, flush with its side, in its midst.
+            (rectangle(100.0, 100.0, 150.0, 160.0, depth), 55.0 * 60.0, whole),
+            (rectangle(60.0, 100.0, 100.0, 160.0, depth), 105.0 * 60.0, whole),
+            (rectangle(130.0, 110.0, 170.0, 150.0, depth), whole - 30.0 * 30.0, whole),
+        ] {
+            let both = [pocket.clone(), deeper];
+            for (overflow, expected) in [(Some(5.0), with), (None, without), (Some(0.0), without)] {
+                let got = shallow(&both, overflow);
+                assert!((got - expected).abs() < 1e-2, "{depth} {overflow:?} {got} {expected}");
+            }
+        }
+        // Drawn 30 past the edge, over a deeper one drawn as far.
+        let got = shallow(&[rectangle(100.0, -30.0, 200.0, 50.0, 6.0), rectangle(100.0, -30.0, 140.0, 50.0, depth)], Some(5.0));
+        assert!((got - 65.0 * 80.0).abs() < 1e-2, "{depth} {got}");
+        let got = shallow(&[drill(100.0, 100.0, 20.0, 5.0), drill(100.0, 100.0, 10.0, depth)], Some(5.0));
+        assert!((got - PI * 400.0).abs() < 1e-2, "{depth} {got}");
+    }
+    // Three depths, nested: each over the next.
+    let three = [pocket, rectangle(110.0, 110.0, 190.0, 150.0, 10.0), rectangle(125.0, 120.0, 175.0, 140.0, 14.0)];
+    let got = shallow(&three, Some(5.0));
+    assert!((got - (whole - 70.0 * 30.0)).abs() < 1e-2, "{got}");
+}
+
+/// Drilled sixty times, a pocket keeps a ring of its floor round each hole: without a boolean for
+/// each, which took ten seconds.
+#[test]
+fn a_pocket_drilled_all_over_spares_each_hole() {
+    let mut bodies = vec![router(&polygon(&[v(20.0, 20.0), v(580.0, 20.0), v(580.0, 280.0), v(20.0, 280.0)]), 6.0)];
+    bodies.extend((0..60).map(|i| drill(50.0 + 50.0 * f64::from(i % 10), 50.0 + 40.0 * f64::from(i / 10), 8.0, T)));
+    let tools = (0..61).map(|i| (i, DAffine3::IDENTITY)).collect();
+    let task = ProjectionTask { overflow: Some(3.0), tools, ..above() };
+    let p = cut(&bodies).project(&task, &bodies.iter().collect::<Vec<_>>()).unwrap();
+    let [cut] = &p.machinings[0].cuts[..] else { panic!("{:?}", p.machinings[0]) };
+    assert_eq!(cut.region.holes.len(), 60);
+    assert!((area(&cleared(&p.machinings[0])) - (560.0 * 260.0 - 60.0 * PI * 25.0)).abs() < 1e-2);
 }

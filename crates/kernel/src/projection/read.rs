@@ -11,9 +11,9 @@ use solidcore_record::{Plane, Region2, Seg2, Vec3};
 
 use super::curved::{curved, straight_cone};
 use super::flat::{at, side, v};
-use super::machinings::{Depth, Tool, machinings};
+use super::machinings::{Depth, Tool, machinings, stop};
 use super::slanted::{Height, LEAN, Laying, slanted};
-use super::tiling::{Tiling, area, bounds, facets, inside, polygons, slack};
+use super::tiling::{Cover, Tiling, area, bounds, facets, inside, polygons, slack};
 use super::{Cone, CrossBore, Level, Missed, Projection, ProjectionTask, Round, Slope};
 use crate::clip::{self, Paths};
 use crate::engine::guarded;
@@ -32,7 +32,7 @@ fn err(message: impl std::fmt::Display) -> Error {
     Error::Kernel { call: CALL.into(), message: message.to_string() }
 }
 
-fn unclosed() -> Error {
+pub(super) fn unclosed() -> Error {
     err("a border does not close")
 }
 
@@ -178,14 +178,24 @@ fn uncovered(faces: Vec<Face>) -> Result<(Vec<Face>, f64)> {
     Ok((out, hidden))
 }
 
-/// The region less the others: exactly by SolidCore, but by polygons (to their grid, a nanometre)
-/// when all is straight.
+/// The region less the others.
 fn less(region: &Region2, others: &[Region2]) -> Result<Vec<Region2>> {
+    combined(std::slice::from_ref(region), others, BooleanOp::Subtract)
+}
+
+/// The regions less the others, or what they share: exactly by SolidCore, but by polygons (to
+/// their grid, a nanometre) when all is straight.
+pub(super) fn combined(regions: &[Region2], others: &[Region2], op: BooleanOp) -> Result<Vec<Region2>> {
     let straight = |r: &Region2| r.loops().flat_map(|l| &l.segs).all(|s| matches!(s, Seg2::Line { .. }));
-    if !straight(region) || !others.iter().all(straight) {
-        return planar_regions_boolean(std::slice::from_ref(region), others, BooleanOp::Subtract, 1e-6).map_err(err);
+    if !regions.iter().chain(others).all(straight) {
+        return planar_regions_boolean(regions, others, op, 1e-6).map_err(err);
     }
-    let left = clip::difference(clip::Fill::NonZero, &polygons([region]), &polygons(others));
+    let (a, b) = (polygons(regions), polygons(others));
+    let left = match op {
+        BooleanOp::Intersect => clip::intersection(clip::Fill::NonZero, &a, &b),
+        BooleanOp::Subtract => clip::difference(clip::Fill::NonZero, &a, &b),
+        _ => return planar_regions_boolean(regions, others, op, 1e-6).map_err(err),
+    };
     if left.is_empty() {
         return Ok(vec![]);
     }
@@ -196,8 +206,9 @@ fn less(region: &Region2, others: &[Region2]) -> Result<Vec<Region2>> {
     Tiling::sorted(loops.collect()).ok_or_else(unclosed)
 }
 
-/// A machining body's footprint, when it is a plain prism along the view.
-fn tool(rank: u32, solid: &Solid, placed: &DAffine3, frame: &DAffine3) -> Result<Option<Tool>> {
+/// A machining body along the view, by its pieces; none when it is not read. Only a plain
+/// prism's tell what a tool runs over ([`Tool::prism`]).
+fn tool(rank: u32, solid: &Solid, placed: &DAffine3, frame: &DAffine3) -> Result<Option<Vec<Tool>>> {
     let turned;
     // A mirrored placement is no frame: the body itself is mirrored.
     let (solid, frame) = if placed.matrix3.determinant() > 0.0 {
@@ -208,27 +219,80 @@ fn tool(rank: u32, solid: &Solid, placed: &DAffine3, frame: &DAffine3) -> Result
     };
     // One without a flat face turned to the view, or not read, leaves no trace of its own.
     let Ok(s) = seen(solid, &frame) else { return Ok(None) };
-    if !s.other.is_empty() || s.hidden > 0.0 || s.faces.iter().any(|f| !f.height.is_flat()) {
+    if !s.other.is_empty() {
         return Ok(None);
     }
+    let prism = s.hidden <= 0.0 && s.faces.iter().all(|f| f.height.is_flat());
     let regions: Vec<Region2> = s.faces.into_iter().map(|f| f.region).collect();
     let tiling = Tiling::new(&regions);
     let Some(cover) = tiling.cover(&vec![true; tiling.regions]) else { return Ok(None) };
-    Ok(Some(Tool { rank, top: s.top, bottom: s.bottom, footprint: cover.into_iter().map(|c| c.region).collect() }))
+    let piece = |c: Cover| Tool { rank, top: s.top, bottom: s.bottom, footprint: c.region, limited: false, prism };
+    Ok(Some(cover.into_iter().map(piece).collect()))
 }
 
 impl Solid {
     /// This solid seen flat, and its machinings (docs/model/projection.md); `tools`, the task's
-    /// machining bodies, in its order.
+    /// bodies, in its order ([`ProjectionTask::bodies`]).
     ///
     /// # Errors
     /// A solid without a planar face turned to the view, or one the kernel cannot read.
     pub fn project(&self, task: &ProjectionTask, tools: &[&Solid]) -> Result<Projection> {
         guarded(CALL, || {
             let s = seen(self, &task.frame)?;
-            let regions: Vec<Region2> = s.faces.iter().map(|f| f.region.clone()).collect();
+            let mut regions: Vec<Region2> = s.faces.iter().map(|f| f.region.clone()).collect();
             let mut tiling = Tiling::new(&regions);
-            let holes = tiling.fill_holes().ok_or_else(unclosed)?;
+            let mut holes = tiling.fill_holes().ok_or_else(unclosed)?;
+            // The machining bodies, and are they all read?
+            let read_bodies = || -> Result<(Vec<Tool>, bool)> {
+                let (mut out, mut read) = (Vec::new(), true);
+                for ((_, placed), (rank, solid)) in task.tools.iter().zip(tools.iter().enumerate()) {
+                    let limited = task.limited.contains(&(rank as u32));
+                    let pieces = tool(rank as u32, solid, placed, &task.frame)?;
+                    read &= pieces.is_some();
+                    out.extend(pieces.into_iter().flatten().map(|t| Tool { limited, ..t }));
+                }
+                Ok((out, read))
+            };
+            // Read once, for the blank and for the machinings.
+            let kept = std::cell::OnceCell::new();
+            let bodies = || -> Result<&(Vec<Tool>, bool)> {
+                match kept.get() {
+                    Some(b) => Ok(b),
+                    None => read_bodies().map(|b| kept.get_or_init(|| b)),
+                }
+            };
+            // What the blanks had past the part's edge: tiles too, cut right through as a hole is.
+            let mut cut_away = 0;
+            let mut unread = false;
+            let mut blank_outline = Vec::new();
+            if let Some(asked) = &task.blank {
+                let filled = tiling.cover(&vec![true; tiling.regions]).ok_or_else(unclosed)?;
+                let filled: Vec<Region2> = filled.into_iter().map(|c| c.region).collect();
+                // Beside a face not read, the edge may be wrong: nothing is told of it.
+                let away = if s.other.is_empty() {
+                    bodies().and_then(|(machined, read)| {
+                        let blanks = tools.get(task.tools.len()..).unwrap_or_default();
+                        super::blank::cut_away(self, &filled, asked, blanks, machined, *read, &task.frame)
+                    })
+                } else {
+                    Err(unclosed())
+                };
+                let with = away.and_then(|(away, own)| {
+                    let all: Vec<Region2> = regions.iter().cloned().chain(away.iter().cloned()).collect();
+                    let mut tiling = Tiling::new(&all);
+                    let holes = tiling.fill_holes().ok_or_else(unclosed)?;
+                    // Its borders are the part's: else some run twice.
+                    let whole = tiling.cover(&vec![true; tiling.regions]).ok_or_else(unclosed)?;
+                    let sum = |r: &[Region2]| area(&polygons(r));
+                    let covers = area(&polygons(whole.iter().map(|c| &c.region)));
+                    let apart = (sum(&filled) + sum(&away) - covers).abs() > slack(&polygons(&all));
+                    if apart { Err(unclosed()) } else { Ok((away.len(), own, all, tiling, holes)) }
+                });
+                match with {
+                    Ok(with) => (cut_away, blank_outline, regions, tiling, holes) = with,
+                    Err(_) => unread = true,
+                }
+            }
             let thickness = s.top - s.bottom;
             let mut depths: Vec<Depth> = s.faces.iter().map(|f| depth(f, s.top)).collect();
             // A round starting at a floor, or at the top, is there: its mesh is only near.
@@ -238,6 +302,7 @@ impl Solid {
                     d.from = *floor;
                 }
             }
+            depths.extend(std::iter::repeat_n(Depth { from: thickness, floor: true }, cut_away));
             for hole in regions.len()..regions.len() + holes {
                 // Something of the solid under it: a face not projected hides there.
                 let alone: Vec<bool> = (0..tiling.regions).map(|i| i == hole).collect();
@@ -249,15 +314,12 @@ impl Solid {
             let through = |d: &Depth| d.floor && d.from >= thickness - LEVEL;
             let covered: Vec<bool> = depths.iter().map(|d| !through(d)).collect();
             let outline = tiling.cover(&covered).ok_or_else(unclosed)?.into_iter().map(|c| c.region).collect();
+            let filled = tiling.cover(&vec![true; tiling.regions]).ok_or_else(unclosed)?;
+            let filled: Vec<Region2> = filled.into_iter().map(|c| c.region).collect();
 
-            let bodies = || -> Result<Vec<Tool>> {
-                let mut out = Vec::new();
-                for ((_, placed), (rank, solid)) in task.tools.iter().zip(tools.iter().enumerate()) {
-                    out.extend(tool(rank as u32, solid, placed, &task.frame)?);
-                }
-                Ok(out)
-            };
-            let machinings = machinings(&tiling, &depths, thickness, s.top, task.overflow, bodies)?.ok_or_else(unclosed)?;
+            let prisms = || Ok(bodies()?.0.iter().filter(|t| t.prism).cloned().collect());
+            let machinings =
+                machinings(&tiling, &filled, &blank_outline, &depths, thickness, s.top, task.overflow, prisms)?.ok_or_else(unclosed)?;
 
             let mut levels: Vec<Level> = Vec::new();
             let (mut slopes, mut cones, mut rounds) = (Vec::new(), Vec::new(), Vec::new());
@@ -284,8 +346,25 @@ impl Solid {
                     _ => levels.push(Level { depth, regions: vec![region] }),
                 }
             }
-            let missed = Missed { faces: s.other, hidden: s.hidden };
-            Ok(Projection { outline, top: s.top, thickness, levels, slopes, cones, rounds, machinings, cross_bores: s.cross_bores, missed })
+            let missed = Missed { faces: s.other, hidden: s.hidden, blank: unread };
+            let blank = if cut_away > 0 { filled } else { Vec::new() };
+            let mut seen = Projection {
+                outline,
+                blank,
+                top: s.top,
+                thickness,
+                levels,
+                slopes,
+                cones,
+                rounds,
+                machinings,
+                cross_bores: s.cross_bores,
+                missed,
+            };
+            if let (Some(reach), Some(bounds)) = (task.reach, seen.bounds()) {
+                stop(&mut seen.machinings, bounds, reach);
+            }
+            Ok(seen)
         })
     }
 }
