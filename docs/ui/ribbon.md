@@ -60,7 +60,11 @@ Each tab a list of groups, each group a list of commands of the registry
   « Remodeler » (Reorient, Stretch; Round, Chamfer, Taper; Slice, Trim, Paneling; Union,
   Difference, Intersection; Stretch, Round, Chamfer, Union and Difference pinned), Appearance (Paint,
   « Prélever »);
-- **Compose** « Composer »: Components (Group, Ungroup, Make unique, Imprint) — the manipulating tools stay in Build only;
+- **Compose** « Composer »: Components (Group, Ungroup, Make unique), Joints « Assembler »
+  (Imprint) — the manipulating tools stay in Build only. **Why** a group for Imprint alone:
+  Components says what holds what, while Imprint cuts one part to fit another and keeps the link,
+  as a joint does ([0074](../decisions/0074-modules.md) keeps the word for it); the English is
+  « Joints », since « Assemble » would suggest an assembly and « Join » a union;
 - **Inspect** « Inspecter »: Measure (Tape measure, Delete guides; Tape measure pinned), Section
   (Section plane, Clear section; Section plane pinned), View (Zoom extents, the standard views,
   Capture — [Capture](capture.md); Zoom extents and Capture pinned);

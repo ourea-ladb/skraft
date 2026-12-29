@@ -226,7 +226,7 @@ Link     { id, source: path, receiver: path, body, seat: T }
   through a mirrored receiver, one stretch of the source is another change in that receiver's
   axes; one whose source is not where the body lies reads off. Decided without the solids the
   operation makes, stand-ins while its job is recorded.
-- **« Empreindre »** (`edit.imprint`, Composer › Composants; `ToolKind::Imprint`,
+- **« Empreindre »** (`edit.imprint`, Composer › Assembler; `ToolKind::Imprint`,
   `crates/tools/src/tools/imprint.rs`): a tool picking, as « Soustraire » does, **A the parts
   gone through, then B the sources** that go into them: a click takes one part and goes on,
   Shift gathers several, Enter goes on. The selection is ignored: the tool always starts at A;

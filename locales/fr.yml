@@ -263,6 +263,7 @@ ribbon:
     reshape: "Remodeler"
     appearance: "Apparence"
     components: "Composants"
+    joints: "Assembler"
     presentation: "Présentation"
     arrange: "Organiser"
     style: "Style"

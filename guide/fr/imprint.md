@@ -7,9 +7,9 @@ une rainure ou une mortaise qui reste juste. La pièce **A** est celle qu'on cre
 
 Ici, une tablette qui entre de 10 dans un montant.
 
-1. Dans l'onglet « Composer », groupe « Composants », choisir « Empreindre ».
+1. Dans l'onglet « Composer », groupe « Assembler », choisir « Empreindre ».
 
-   ![« Empreindre » dans le groupe « Composants » du ruban](../images/fr/imprint-01-tool.png)
+   ![« Empreindre » dans le groupe « Assembler » du ruban](../images/fr/imprint-01-tool.png)
 
 2. Cliquer la pièce A traversée : le montant.
 3. Cliquer la pièce B qui empreint sa forme : la tablette.
