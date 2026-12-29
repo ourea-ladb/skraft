@@ -434,9 +434,15 @@ impl Editor {
             self.run(c);
         }
         if self.open_composition.last() == Some(&node) {
-            self.exit();
-            self.switch_tool(ToolKind::Select);
+            self.close_node();
         }
+    }
+
+    /// The node its tool edits left as it is in the document, what the tool changed given up:
+    /// Select on.
+    pub(super) fn close_node(&mut self) {
+        self.exit();
+        self.switch_tool(ToolKind::Select);
     }
 
     /// Closes the menu (a click elsewhere, Esc).

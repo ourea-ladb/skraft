@@ -9561,9 +9561,9 @@ fn round_tool_picks_a_node_s_edges_again_in_it() {
     e.edit_blend(node);
     assert_eq!(e.open_composition(), &[node]);
     assert_eq!(e.tool_kind(), ToolKind::Round);
-    // Its edges as they are: nothing to validate yet.
+    // Its edges as they are: ✓ and ✗ there already, to leave it by.
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 50.0, 20.0)) });
-    assert!(!e.tool_awaits_validation());
+    assert!(e.tool_awaits_validation());
     click(&mut e, DVec3::new(200.0, 50.0, 20.0));
     let preview = e.preview().blend.expect("the node changed, previewed");
     assert!(matches!(&preview.op, Operation::SetBlend { picks, size, .. } if picks.len() == 2 && *size == 5.0), "{:?}", preview.op);
@@ -9763,6 +9763,45 @@ fn a_click_off_the_box_validates_a_node_s_tool_and_leaves_it() {
     click(&mut e, DVec3::new(-500.0, -500.0, 0.0));
     assert_eq!(e.tool_kind(), ToolKind::Select);
     assert!(e.open_node().is_none());
+}
+
+/// Esc in a node its tool edits gives the changes up and leaves it, changed or not; Enter leaves
+/// it too with nothing changed (docs/tools/interaction.md#editing-what-was-made).
+#[test]
+fn escape_leaves_a_node_its_tool_edits() {
+    for (change, by) in [(false, Key::Escape), (true, Key::Escape), (false, Key::Enter)] {
+        let mut e = top_editor(Document::new());
+        let (a, node) = notched_round(&mut e);
+        let path = EntityPath::root(a);
+        let op = |e: &Editor| {
+            let (_, p, _) = e.document().resolve_part(&path).unwrap();
+            p.body_of(p.child(node).unwrap()).op().unwrap().clone()
+        };
+        let before = op(&e);
+        e.set_tool(ToolKind::Select);
+        e.enter(a);
+        e.edit_blend(node);
+        if change {
+            click(&mut e, DVec3::new(100.0, 0.0, 20.0));
+            assert!(e.preview().blend.is_some());
+            e.set_tool_option("size", crate::tools::OptionValue::Length(1.0));
+        }
+        while e.busy() || e.meshing() || e.blend_job.is_some() {
+            e.poll();
+        }
+        let undo = e.can_undo();
+        key(&mut e, by);
+        // Enter waits for the preview being computed.
+        while e.busy() || e.meshing() || e.blend_job.is_some() {
+            e.poll();
+        }
+        assert!(e.open_node().is_none(), "left, changed: {change}, by {by:?}");
+        assert!(e.open_part_path().is_some(), "its part still open");
+        assert_eq!(e.tool_kind(), ToolKind::Select);
+        assert!(!e.tool_awaits_validation() && e.preview().blend.is_none());
+        assert_eq!(op(&e), before, "given up");
+        assert_eq!(e.can_undo(), undo);
+    }
 }
 
 /// A U standing on its base, its two arms' ends at the same height (z = 60): one body.
@@ -9985,7 +10024,7 @@ fn round_tool_keeps_a_node_s_edges_between_children_when_one_is_added() {
     e.edit_blend(node);
     e.poll();
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 50.0, 20.0)) });
-    assert!(!e.tool_awaits_validation(), "its edges as they are");
+    assert!(e.tool_awaits_validation(), "its edges as they are");
     // One more, along y = 0: the two of the notch stay.
     click(&mut e, DVec3::new(100.0, 0.0, 20.0));
     let preview = e.preview().blend.expect("the node changed, previewed");
@@ -11383,8 +11422,16 @@ fn letting_go_of_a_taper_node_s_faces_undoes_it() {
     }
     assert_eq!(e.tool_kind(), ToolKind::Taper);
     e.input(ToolInput::Hover { px: top });
-    assert!(!e.tool_awaits_validation(), "its faces as they are");
-    // Its fixed face let go, its faces with it: ✓ is offered, and takes the node away.
+    assert!(e.tool_awaits_validation(), "its faces as they are");
+    // Esc leaves it as it is; opened again.
+    key(&mut e, Key::Escape);
+    assert!(e.open_node().is_none() && e.tool_kind() == ToolKind::Select);
+    e.edit_blend(node);
+    while e.busy() || e.meshing() {
+        e.poll();
+    }
+    e.input(ToolInput::Hover { px: top });
+    // Its fixed face let go, its faces with it: ✓ takes the node away.
     e.input(ToolInput::Click { px: top, mods: Modifiers::default() });
     assert!(e.tool_awaits_validation());
     key(&mut e, Key::Enter);
@@ -11605,6 +11652,56 @@ fn open_trimming(e: &mut Editor, at: DVec3) {
     }
     e.pick_node_menu(true);
     assert!(e.open_generator().is_some(), "{}", e.status());
+}
+
+/// A trimming open: at rest ✓ and ✗ are there, Esc gives its changes up and leaves, Enter applies
+/// them; a plane being placed is a gesture, which Esc drops first
+/// (docs/tools/interaction.md#editing-what-was-made).
+#[test]
+fn a_trimming_open_is_validated_or_given_up() {
+    let at = DVec3::new(800.0, 100.0, 20.0);
+    for (key_pressed, length) in [(Key::Escape, 750.0), (Key::Enter, 600.0)] {
+        let mut e = top_editor(Document::new());
+        draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+        trim_at_250(&mut e);
+        open_trimming(&mut e, at);
+        assert!(e.tool_awaits_validation(), "at rest");
+        e.input(ToolInput::Vcb("400".into()));
+        assert!(e.generator_pending() && e.tool_awaits_validation());
+        // Another reference: its plane follows the cursor, dropped by Esc, the change kept.
+        key(&mut e, Key::Right);
+        assert!(!e.tool_awaits_validation(), "a plane being placed");
+        key(&mut e, Key::Escape);
+        assert!(e.generator_pending() && e.tool_awaits_validation(), "back at rest");
+        key(&mut e, key_pressed);
+        e.poll();
+        assert!(e.open_generator().is_none());
+        assert_eq!(e.tool_kind(), ToolKind::Select);
+        assert!(!e.tool_awaits_validation());
+        let (_, lengths) = sliced_lengths(&e);
+        assert!(near_all(&lengths, &[length]), "{key_pressed:?} {lengths:?} {}", e.status());
+    }
+}
+
+/// The reference by three points in the generator open: Esc takes a point back, then goes back to
+/// rest, then leaves.
+#[test]
+fn escape_steps_back_from_the_points_of_a_trimming_open() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    trim_at_250(&mut e);
+    e.set_tool_option("slice_reference", crate::tools::OptionValue::Choice("points".into()));
+    open_trimming(&mut e, DVec3::new(800.0, 100.0, 20.0));
+    click(&mut e, DVec3::new(900.0, 100.0, 20.0));
+    assert!(!e.tool_awaits_validation(), "a point placed");
+    for _ in 0..2 {
+        assert!(!e.tool_awaits_validation());
+        key(&mut e, Key::Escape);
+        assert!(e.open_generator().is_some());
+    }
+    assert!(e.tool_awaits_validation(), "at rest");
+    key(&mut e, Key::Escape);
+    assert!(e.open_generator().is_none());
 }
 
 fn trim_at_250(e: &mut Editor) {
@@ -11834,15 +11931,13 @@ fn a_slicing_is_edited_from_its_menu() {
     assert!(e.open_generator().is_none());
     assert_eq!(e.tool_kind(), ToolKind::Select);
     assert!(e.preview().hides.is_empty());
-    // Open again: at the plane, no pick step; Esc back to the reference, Esc again leaves.
+    // Open again: at the plane, no pick step.
     e.edit_generator(slab);
     assert!(e.open_generator().is_some());
     assert_eq!(e.tool_steps().map(|s| (s.index, s.count)), Some((1, 2)));
-    // A change pending, given up: Esc back to the reference, Esc again leaves it.
+    // A change pending: Esc gives it up and leaves.
     e.input(ToolInput::Vcb("/5".into()));
-    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
-    assert!(e.open_generator().is_some());
-    assert_eq!(e.tool_steps().map(|s| s.index), Some(0));
+    assert!(e.tool_awaits_validation());
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     assert!(e.open_generator().is_none() && e.tool_kind() == ToolKind::Select);
     assert_eq!(sliced_lengths(&e).1.len(), 3, "given up");

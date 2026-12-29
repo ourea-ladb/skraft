@@ -1876,7 +1876,7 @@ impl Editor {
                 self.previous = None;
                 // A tool at its first step stays active (only Space goes back to Select): Esc
                 // only drops the locks.
-                if self.tool.busy() {
+                if self.tool.steps_back() {
                     self.tool.back();
                     // Back at its first step, a tool the quick tools started hands back; one
                     // that picks first lets the selection go, and picks again (docs/tools/selection.md).
@@ -1894,6 +1894,10 @@ impl Editor {
                 } else if !self.stack.is_empty() {
                     // At its first step, a tool over another hands back (docs/tools/interaction.md#tool-stack).
                     self.pop_tool(false);
+                    self.rehover();
+                } else if self.tool.edits_node() {
+                    // The node its tool edits left, its changes given up, as a generator's.
+                    self.close_node();
                     self.rehover();
                 } else if self.tool.picks_first() && self.anything_selected() {
                     // What the tool would act on let go: it picks again (docs/tools/selection.md).

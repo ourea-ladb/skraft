@@ -25,7 +25,8 @@ Toutes les arêtes choisies doivent être d'une même pièce, ou d'un même corp
 ouverte. L'arrondi reste modifiable : on le retrouve en ouvrant la pièce, où son rayon se
 change dans les infos sur l'entité, et « Modifier » en reprend le choix des arêtes. Un
 double-clic sur lui propose aussi « Modifier l'arrondi », ou « Éditer le corps » pour
-atteindre ce qu'il arrondit.
+atteindre ce qu'il arrondit. Pendant la modification, un clic hors du cadre
+pointillé, ou Entrée, applique les changements et referme l'arrondi ; Échap les abandonne.
 
 Pour revenir aux arêtes vives : pièce ouverte, faire un clic droit sur l'arrondi et choisir
 « Retirer l'arrondi ». Le corps retrouve sa forme d'avant, dans tous ses exemplaires de la pièce.
@@ -63,6 +64,8 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 | Choix des arêtes | Cmd, appui bref | Basculer la « Portée » : « Celui-ci » |
 | Choix des arêtes | Entrée | Appliquer l'arrondi |
 | Choix des arêtes | Échap | Retirer toutes les arêtes choisies |
+| Arrondi modifié | Entrée, clic hors du cadre | Appliquer les changements |
+| Arrondi modifié | Échap | Abandonner les changements |
 
 ## Bon à savoir
 

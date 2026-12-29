@@ -429,8 +429,9 @@ module holding the occurrence that stands for it.
   not of a tool, as a node open. Only its kind's tool works in it, at its last step (Slice: its
   planes); its source shown, the parts it made hidden, the rest of the model faded, the grey box
   around the source. Changes are **pending**: a click off the grey box or Enter applies them in
-  one step (`SetGenerator`) and leaves it; Esc, at the tool's first step, or another tool gives
-  them up. So does an undo, and only that, while changes are pending (`generator_pending`, the
+  one step (`SetGenerator`) and leaves it; Esc with no gesture under way, or another tool, gives
+  them up ([Editing what was made](../tools/interaction.md#editing-what-was-made)).
+  So does an undo, and only that, while changes are pending (`generator_pending`, the
   history untouched, its tool started again on it): a second undo undoes the last step. An undo
   or a redo of a step (`Editor::settle_generator_edit`) gives up changes pending too, the
   generator staying open while the part made it was opened on still stands for it, its source

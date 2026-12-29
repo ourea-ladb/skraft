@@ -2437,8 +2437,10 @@ tool:
       fixed: "Cliquer la face fixe, plane : son contour garde sa taille, la pente part d'elle · double-clic : avec tout son tour · %{value}"
       faces: "Cliquer les points des faces à incliner, ou glisser de l'un à l'autre · double-clic : les faces qui bordent la face fixe · %{value} · clic sur le point magenta : changer de face fixe"
       validate: "Tirer le point bleu pour la pente, ou %{value} · cliquer d'autres points, ou un pris pour le retirer · clic sur le point magenta : changer de face fixe · Entrée : valider · Échap : retirer les faces"
+      edit: "Tirer le point bleu pour la pente, ou %{value} · cliquer d'autres points, ou un pris pour le retirer · clic sur le point magenta : changer de face fixe · cliquer hors de la pièce ou Entrée pour valider, Échap pour abandonner"
       # The slope grip hovered or held (docs/tools/taper.md#the-slope-grip).
-      grip: "Tirer le point bleu pour la pente, il s'arrête à la plus forte qui se construit · ou %{value} · Échap : la pente d'avant"
+      grip: "Tirer le point bleu pour la pente, il s'arrête à la plus forte qui se construit · ou %{value}"
+      grip_held: "Tirer le point bleu pour la pente, il s'arrête à la plus forte qui se construit · ou %{value} · Échap : la pente d'avant"
       # The value typed, in the hints above.
       angle: "taper l'angle"
       inset: "taper le retrait"
@@ -2456,6 +2458,7 @@ tool:
       edges: "Choisir les arêtes"
     hint:
       validate: "Cliquer d'autres arêtes du même corps ou de la même pièce, ou une choisie pour la retirer · taper la taille · Entrée : valider · Échap : tout retirer"
+      edit: "Cliquer d'autres arêtes pour les ajouter, ou une choisie pour la retirer · taper la taille · cliquer hors de la pièce ou Entrée pour valider, Échap pour abandonner"
   profile:
     name: "Profil"
     hint:
@@ -2639,7 +2642,7 @@ tool:
       reference: "Cliquer la face de référence, n'importe où dans le modèle · ←↑→ : trancher perpendiculairement à un axe depuis l'extrémité de la sélection"
       slice: "Cliquer pour trancher les pièces, ou taper une distance · x5 : 5 plans, /5 : 5 morceaux, 600%{list} : espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : changer d'axe, ↓ : revenir au plan choisi · %{alt_key} : cette pièce ou toutes"
       # The generator open (decision 0078), at rest.
-      rest: "Cliquer le plan pour le déplacer, ou une face de la pièce pour une autre référence · taper une distance, x5, /5 ou des espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : depuis le bout le long d'un axe · cliquer hors de la pièce ou Échap pour sortir"
+      rest: "Cliquer le plan pour le déplacer, ou une face de la pièce pour une autre référence · taper une distance, x5, /5 ou des espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : depuis le bout le long d'un axe · cliquer hors de la pièce ou Entrée pour valider, Échap pour abandonner"
       distribute: "Cliquer pour trancher les pièces en %{count} morceaux, ou taper des espacements · Maj + / − : un plan de plus ou de moins"
       again: "Taper une autre distance, x5, /5 ou des espacements (600%{list}) pour refaire la tranche"
     step:
@@ -2663,7 +2666,7 @@ tool:
       reference: "Cliquer la face de référence, n'importe où dans le modèle · ←↑→ : rogner perpendiculairement à un axe depuis l'extrémité de la sélection"
       plane: "Cliquer pour placer le plan de coupe, ou taper une distance · Maj : reprendre la dernière mesure · ←↑→ : changer d'axe, ↓ : revenir au plan choisi · %{alt_key} : cette pièce ou toutes"
       side: "Cliquer du côté de la partie à conserver"
-      rest: "Cliquer le plan pour le déplacer, ou une face de la pièce pour une autre référence · taper une distance · ←↑→ : depuis le bout le long d'un axe · cliquer hors de la pièce ou Échap pour sortir"
+      rest: "Cliquer le plan pour le déplacer, ou une face de la pièce pour une autre référence · taper une distance · ←↑→ : depuis le bout le long d'un axe · cliquer hors de la pièce ou Entrée pour valider, Échap pour abandonner"
       again: "Taper une autre distance pour refaire la coupe, du même côté"
     step:
       pick: "Sélectionner les pièces à rogner"

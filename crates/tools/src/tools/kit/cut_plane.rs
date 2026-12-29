@@ -467,15 +467,11 @@ impl CutPlane {
         }
     }
 
-    /// Esc, past the pick: in the generator open, from the plane at rest to the reference
-    /// (then Esc leaves it), from a plane placed back to rest; else from the plane to the
+    /// Esc, past the pick: in the generator open, from the reference or a plane being placed back
+    /// to rest (where Esc leaves it), a point taken back; else from the plane to the
     /// reference, a point taken back, the pick.
     pub fn back(&mut self) {
         match self.stage {
-            Stage::Rest if self.editing => {
-                self.stage = Stage::Reference;
-                self.reference = None;
-            }
             Stage::Rest => {}
             Stage::Reference if !self.points.is_empty() => {
                 self.points.pop();
@@ -491,10 +487,15 @@ impl CutPlane {
         }
     }
 
-    /// Something to step back from (Esc): in the generator open, past its reference only.
+    /// An operation under way: the generator open all along.
     pub fn busy(&self) -> bool {
-        let past = self.stage != Stage::Reference || !self.points.is_empty();
-        if self.editing { past } else { self.picker.busy() || past }
+        self.editing || self.picker.busy() || self.stage != Stage::Reference || !self.points.is_empty()
+    }
+
+    /// In the generator open, at rest: no gesture under way, what it makes waits to be validated
+    /// or given up.
+    pub fn resting(&self) -> bool {
+        self.editing && self.stage == Stage::Rest
     }
 
     /// The cursor of a cut tool whose own is `own`: the picker's while picking, none at the
@@ -689,6 +690,14 @@ macro_rules! cut_tool {
     () => {
         fn busy(&self) -> bool {
             self.plane.busy()
+        }
+
+        fn steps_back(&self) -> bool {
+            self.plane.busy() && !self.plane.resting()
+        }
+
+        fn awaits_validation(&self) -> bool {
+            self.plane.resting()
         }
 
         fn picks_first(&self) -> bool {

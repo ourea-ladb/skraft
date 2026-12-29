@@ -23,7 +23,8 @@ Toutes les arêtes choisies doivent être d'une même pièce, ou d'un même corp
 ouverte. Le chanfrein reste modifiable : on le retrouve en ouvrant la pièce, où sa distance se
 change dans les infos sur l'entité, et « Modifier » en reprend le choix des arêtes. Un
 double-clic sur lui propose aussi « Modifier le chanfrein », ou « Éditer le corps » pour
-atteindre ce qu'il chanfreine.
+atteindre ce qu'il chanfreine. Pendant la modification, un clic hors du cadre
+pointillé, ou Entrée, applique les changements et referme le chanfrein ; Échap les abandonne.
 
 Pour revenir aux arêtes vives : pièce ouverte, faire un clic droit sur le chanfrein et choisir
 « Retirer le chanfrein ». Le corps retrouve sa forme d'avant, dans tous ses exemplaires de la
@@ -62,6 +63,8 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 | Choix des arêtes | Cmd, appui bref | Basculer la « Portée » : « Celui-ci » |
 | Choix des arêtes | Entrée | Appliquer le chanfrein |
 | Choix des arêtes | Échap | Retirer toutes les arêtes choisies |
+| Chanfrein modifié | Entrée, clic hors du cadre | Appliquer les changements |
+| Chanfrein modifié | Échap | Abandonner les changements |
 
 ## Bon à savoir
 

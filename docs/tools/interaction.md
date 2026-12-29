@@ -166,7 +166,8 @@ drag.
 - **Esc** goes back one step of the active tool; at its first step, it does nothing more for a
   tool other than Select (the tool stays: only Space — the `tool.select` command — goes back
   to Select), and clears the selection with Select. Tools that pick first let the selection go
-  instead ([Select first](selection.md#select-first)).
+  instead ([Select first](selection.md#select-first)). In something made before, open to be
+  edited, it leaves ([Editing what was made](#editing-what-was-made)).
 - **Rectangle**: dragging draws a selection rectangle: left to right (solid line, "window"),
   it takes the entities it fully contains; right to left (dashed, "crossing"), those it
   touches; Shift adds/removes. The test is done on screen, on the projected vertices and
@@ -182,6 +183,29 @@ drag.
   [Edit levels](../model/bodies.md#edit-levels)).
 - The selection scope « Parts » (parts at any depth) and the tools' picking phase:
   [Select first, and a selection scope](selection.md).
+
+## Editing what was made
+
+A generator open (« Modifier le rognage », « le tranchage », « le panneautage ») and a body node
+open with its tool (« Modifier l'arrondi », « le chanfrein », « l'effilement ») are left the same
+way, whichever the tool:
+
+- **A click off the grey box, Enter or ✓** applies the changes in one step and leaves. With
+  nothing changed, it only leaves.
+- **Esc or ✗** first drops the gesture under way, if there is one: a plane or a point being
+  placed, a grip held, a drag over the dots. The changes made before that gesture are kept. With
+  no gesture under way, Esc gives the changes up and leaves.
+- **✓ and ✗** are there from the start, changed or not. They go while a plane is being placed:
+  the click places it, and there is nothing to validate yet.
+- The status bar says both ways out, in the same words for every tool.
+
+`Tool::steps_back` says whether Esc has a gesture to drop. It is not `Tool::busy`, which also
+keeps the menus, Delete and the quick tools away while changes wait. The editor does the leaving
+(`Editor::leave_generator`, `Editor::close_node`).
+
+**Why** (issue #56): Esc went back to the reference in « Rogner » and « Trancher », took a node's
+edges back as they were in « Arrondir », and left in « Panneauter ». The status bar gave Esc and
+the click off as two ways to do the same thing, while one gives up and the other applies.
 
 ## Hiding
 

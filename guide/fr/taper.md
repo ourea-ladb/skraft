@@ -74,8 +74,8 @@ On le tire pour changer la pente :
 L'effilement reste modifiable : on le retrouve en ouvrant la pièce, où son angle ou son
 retrait se change dans les infos sur l'entité, et « Modifier » en reprend le choix des faces.
 Un double-clic sur lui propose aussi « Modifier l'effilement », ou « Éditer le corps » pour
-atteindre ce qu'il incline. Pendant la modification, un clic dans le vide hors du cadre
-pointillé valide et referme l'effilement.
+atteindre ce qu'il incline. Pendant la modification, un clic hors du cadre
+pointillé, ou Entrée, applique les changements et referme l'effilement ; Échap les abandonne.
 
 Pour revenir aux faces droites : pièce ouverte, faire un clic droit sur l'effilement et choisir
 « Retirer l'effilement ». Le corps retrouve sa forme d'avant, dans tous ses exemplaires de la
@@ -128,6 +128,8 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 | Choix des faces | Cmd, appui bref | Basculer la « Portée » : « Celui-ci » |
 | Choix des faces | Entrée | Appliquer l'effilement |
 | Choix des faces | Échap | Retirer les faces choisies, puis la face fixe |
+| Effilement modifié | Entrée, clic hors du cadre | Appliquer les changements |
+| Effilement modifié | Échap | Abandonner les changements |
 
 ## Bon à savoir
 
