@@ -27,9 +27,6 @@ pub enum Ran {
 pub fn enabled(d: &Doc, id: &str, sheet_clip: bool) -> Option<bool> {
     let e = &d.editor;
     let on_sheet = d.workspace.stage == Stage::Sheet;
-    if held_by_framing(d, id) {
-        return Some(false);
-    }
     let shown = || d.sheet.shown(e.document().drawing()).is_some();
     Some(match id {
         "drawing.frame_view" => sheet::selected_view(e, &d.sheet).is_some(),
@@ -50,16 +47,10 @@ pub fn enabled(d: &Doc, id: &str, sheet_clip: bool) -> Option<bool> {
     })
 }
 
-/// While a view is framed, nothing else changes the document or the sheet: is `id` held by it?
-fn held_by_framing(d: &Doc, id: &str) -> bool {
-    d.workspace.stage == Stage::Sheet && d.sheet.framer.is_some() && ["drawing.", "edit.", "tool."].iter().any(|p| id.starts_with(p))
-}
-
 /// Why `id` cannot run on `d`, when the drawing is why (none: for the app to say).
 pub fn why_off(d: &Doc, id: &str) -> Option<String> {
     let no_sheet = || d.sheet.shown(d.editor.document().drawing()).is_none();
     match id {
-        id if held_by_framing(d, id) => Some(t!("command_off.framing")),
         "drawing.frame_view" | "drawing.add_marks" | "drawing.add_parts_table" => Some(t!("command_off.view")),
         // The 3D selection's, never the sheet's (docs/ui/navigation-styles.md#zoom-selection).
         "view.zoom_selection" if d.workspace.stage == Stage::Sheet => Some(t!("command_off.view_3d")),

@@ -11,7 +11,7 @@ use skraft_tools::Editor;
 
 use crate::commands::Action;
 use crate::kit::style::Tip;
-use crate::kit::widgets::{Field, OPTION_HEIGHT, framed_field};
+use crate::kit::widgets::{Field, OPTION_HEIGHT, Reset, framed_field, listed_field};
 use crate::workspaces::common::cards::{field_label, info_field_width, info_grid, info_label_width, text_field};
 
 /// What the rows of the drawing's entity info read.
@@ -199,7 +199,7 @@ fn hung_on_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, view: Id, st: &mut crate::w
     ui.label(t!("panel.entity_info.of_view"));
     ui.label(cx.d.view(view).map_or("—", |v| v.name.as_str()));
     ui.end_row();
-    let base = crate::workspaces::drawing::dialogs::view_framer::base_of(cx.editor, view);
+    let base = crate::workspaces::drawing::sheet::framer::base_of(cx.editor, view);
     if let Some((base, View { kind: ViewKind::Base { subject, .. }, .. })) = base.and_then(|b| Some((b, cx.d.view(b)?))) {
         view_subject_row(ui, cx.doc, st, base, subject, cx.field);
     }
@@ -570,6 +570,9 @@ fn view_rows(
     actions: &mut Vec<Action>,
 ) {
     let DrawingCx { d, field, .. } = cx;
+    // As the gesture under way over it shows it.
+    let tried = st.framer.as_ref().and_then(|f| f.view_under_way(id));
+    let view = tried.as_ref().unwrap_or(view);
     let set = |v: View| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::View(v) });
     ui.label(t!("panel.entity_info.type"));
     ui.label(match view.kind {
@@ -589,7 +592,10 @@ fn view_rows(
     if let ViewKind::Base { look, .. } = &view.kind {
         explode_row(ui, id, view, field, st, actions);
         ui.label(t!("panel.entity_info.view_frame"));
-        let automatic = view.crop.is_none() && look.frame().1.is_none();
+        let automatic = match look.frame().1 {
+            None => view.crop.is_none(),
+            Some(_) => crate::workspaces::drawing::sheet::framer::is_automatic(cx.editor, id),
+        };
         ui.label(if automatic { t!("drawing.frame_auto") } else { t!("drawing.frame_free") });
         ui.end_row();
     }
@@ -724,7 +730,7 @@ fn base_view_rows(
                 let (lo, hi) = crate::workspaces::drawing::sheet::view_frame(editor, &r);
                 (hi - lo).max(glam::DVec2::splat(10.0))
             });
-            let look = crate::workspaces::drawing::dialogs::view_framer::camera_look(doc, subject, &editor.camera, size);
+            let look = crate::workspaces::drawing::sheet::framer::camera_look(doc, subject, &editor.camera, size);
             actions.push(set(base(look, *scale)));
         }
     });
@@ -735,16 +741,15 @@ fn base_view_rows(
         ui.end_row();
     } else {
         field_label(ui, t!("panel.entity_info.scale"));
-        crate::kit::widgets::ChoiceList::new(("drawing_scale", id.0), crate::workspaces::drawing::sheet::scale_label(*scale))
-            .width(field)
-            .handle("drawing_scale")
-            .show(ui, |list| {
-                for s in crate::workspaces::drawing::sheet::SCALES {
-                    if list.item((s - scale).abs() < 1e-12, crate::workspaces::drawing::sheet::scale_label(*s)) {
-                        actions.push(set(base(look.clone(), *s)));
-                    }
-                }
-            });
+        // Any scale typed, the standard ones listed.
+        use crate::workspaces::drawing::sheet::{SCALES, parse_scale, scale_label};
+        let standard: Vec<String> = SCALES.iter().map(|s| scale_label(*s)).collect();
+        let shown = scale_label(*scale);
+        let look_of = Field { handle: Some("drawing_scale".into()), reset: Reset::None, ..Field::text(field) };
+        let typed = listed_field(ui, egui::Id::unique(("drawing_scale", id.0)), &shown, &standard, look_of);
+        if let Some(s) = typed.and_then(|text| parse_scale(&text)) {
+            actions.push(set(base(look.clone(), s)));
+        }
         ui.end_row();
     }
 }

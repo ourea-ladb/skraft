@@ -367,7 +367,7 @@ command_about:
     print: "Imprimer la présentation affichée."
     add_view: "Poser sur la feuille une vue du modèle entier ou de pièces choisies."
     project_view: "Poser une vue projetée de la vue sélectionnée, alignée sur elle."
-    frame_view: "Montrer ce que la vue voit derrière son cadre, pour la cadrer ou la tourner."
+    frame_view: "Tourner la vue, la zoomer ou glisser ce qu'elle montre, à sa place sur la feuille."
     add_marks: "Repérer les pièces d'une vue par leur numéro dans la liste des pièces."
     add_parts_table: "Poser sur la feuille la liste des pièces que montre une vue, avec leurs numéros."
     tool_text: "Écrire un texte sur la feuille."
@@ -869,7 +869,6 @@ command_off:
   view: "Demande une vue sélectionnée."
   parallel_view: "Demande une vue parallèle sélectionnée."
   composition: "Demande une composition sélectionnée."
-  framing: "Attend la fin du cadrage de la vue."
 
 # The command palette (Cmd/Ctrl+K).
 palette:
@@ -1207,14 +1206,14 @@ drawing:
   sheet_name: "Feuille %{n}"
   # The status bar on a sheet, per tool and step.
   hint:
-    select: "Cliquer pour sélectionner · Glisser : rectangle (→ contenu, ← touché), ou déplacer la sélection · Maj : ajouter/retirer · Bouton du milieu ou droit : déplacer la vue · Double-clic : cadrer"
+    select: "Cliquer pour sélectionner · Glisser : rectangle (→ contenu, ← touché), ou déplacer la sélection · Maj : ajouter/retirer · Bouton du milieu ou droit : déplacer la vue · Double-clic : régler une vue, cadrer la feuille"
     select_open: "Dans la composition : cliquer pour sélectionner · Glisser : rectangle ou déplacer · Clic hors du cadre ou Échap : en sortir"
     moving: "Relâcher pour poser la sélection · Échap : annuler"
     grip: "Relâcher pour finir · Maj : garder les proportions · Échap : annuler"
     project: "Cliquer d'un côté de la vue de base pour poser la vue projetée · Espace : terminer"
     place_view: "Cliquer sur la feuille pour poser la vue · Échap : annuler"
     place_parts_table: "Cliquer pour poser la nomenclature de la vue : son coin haut gauche · Échap : annuler"
-    frame_view: "Glisser : tourner · Maj + glisser : changer le point de vue · Molette : zoomer · Autres gestes : comme dans la vue 3D · Entrée : valider"
+    frame_view: "Glisser : tourner · Maj + glisser : changer le point de vue · Molette : zoomer · Autres gestes : comme dans la vue 3D · Cliquer à côté : terminer"
     text: "Cliquer pour poser un texte, à écrire dans les infos sur l'entité · Espace : terminer"
     rect: "Cliquer le premier coin du rectangle (ou glisser) · Espace : terminer"
     rect_second: "Cliquer le coin opposé, ou taper ses dimensions · Échap : annuler"
@@ -1308,7 +1307,6 @@ drawing:
   frame_auto: "Automatique"
   frame_free: "Libre"
   framer:
-    ok: "Valider"
     empty: "Cette vue ne montre rien"
     show_all: "Tout montrer"
     fit_frame: "Ajuster le cadre"

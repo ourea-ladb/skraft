@@ -129,12 +129,6 @@ pub(super) fn resized(min: DVec2, max: DVec2, sx: i8, sy: i8, p: DVec2, keep: bo
     (lo.min(hi), lo.max(hi))
 }
 
-/// The standard scale nearest `s` (as a ratio: their logarithms).
-pub(crate) fn nearest_scale(s: f64) -> f64 {
-    let s = s.max(1e-9);
-    SCALES.iter().copied().min_by(|a, b| (a.ln() - s.ln()).abs().total_cmp(&(b.ln() - s.ln()).abs())).unwrap_or(1.0)
-}
-
 /// The least side a perspective view's frame is cropped to (paper millimetres).
 const MIN_VIEW_MM: f64 = 5.0;
 
@@ -158,13 +152,12 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
         (ElementKind::Circle { center, .. }, Handle::Round(..)) => {
             ElementKind::Circle { center: *center, radius: center.distance(p).max(MIN_RADIUS) }
         }
-        // With Shift, a parallel view's scale: as far out as the pointer is from its middle, the
-        // nearest standard one.
+        // With Shift, a parallel view's scale: as far out as the pointer is from its middle.
         (ElementKind::View(v), Handle::Scale(sx, sy)) => match &v.kind {
             ViewKind::Base { subject, look, scale, at } if shift && look.frame().1.is_none() => {
                 let (half, middle) = (((g.hi - g.lo) / 2.0).max(DVec2::splat(1e-9)), (g.lo + g.hi) / 2.0);
                 let k = ((p.x - middle.x).abs() / half.x).max((p.y - middle.y).abs() / half.y);
-                let new = nearest_scale(scale * k);
+                let new = round_scale(scale * k);
                 let kind = ViewKind::Base { subject: subject.clone(), look: look.clone(), scale: new, at: *at };
                 ElementKind::View(View { kind, crop: v.crop.map(|c| c.scaled(new / scale)), ..v.clone() })
             }
@@ -328,7 +321,7 @@ pub(super) fn measure_of(g: &Grip) -> Option<Measure> {
 }
 
 /// A scale typed: `1:20`, `2:1`, `1/20` or a ratio (`0.05`).
-pub(super) fn parse_scale(text: &str) -> Option<f64> {
+pub(crate) fn parse_scale(text: &str) -> Option<f64> {
     let t = text.trim().replace(',', ".");
     let ratio = match t.split_once([':', '/']) {
         Some((a, b)) => a.trim().parse::<f64>().ok()? / b.trim().parse::<f64>().ok()?,

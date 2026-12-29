@@ -182,10 +182,6 @@ pub fn ui(
     let aids = Aids::of(theme);
     ui.painter().rect_filled(rect, 0.0, crate::kit::style::color(theme.ui.view));
     crate::kit::handles::publish(|| "sheet".into(), rect);
-    if st.framer.is_some() {
-        let room = fit.filter(|r| r.width() >= MIN_FIT_ROOM && r.height() >= MIN_FIT_ROOM).unwrap_or(rect);
-        return crate::workspaces::drawing::dialogs::view_framer::ui(ui, room, e, st, ready, nav);
-    }
     let paper_room = rect;
     let centre = paper_room.center();
     if let Some(ask) = st.asked.take() {
@@ -204,6 +200,10 @@ pub fn ui(
     let active = st.shown(e.document().drawing()).map(|s| s.id);
     follow_active(st, &board, active);
     apply_framing(st, &board, fit.is_some(), fit_room, paper_room);
+    // Two fingers over the view active are its own.
+    let on_view = |p: &crate::kit::touch::Pinch| st.framer.as_ref().is_some_and(|f| f.window.contains(p.center));
+    let (view_pinch, pinch) = if pinch.as_ref().is_some_and(on_view) { (pinch, None) } else { (None, pinch) };
+    let hand = framer::Hand { nav, fingers, pinch: view_pinch };
     move_camera(ui, &response, st, centre, pinch, nav.zoom_reversed());
     // A click that made another sheet active, or framed it, is not the tool's.
     let taken = activate(&response, st, &board, centre, active);
@@ -213,12 +213,26 @@ pub fn ui(
     let marked = st.presentation(e.document().drawing()).map(|p| p.id);
     // What the other sheets ask for, after what the active one does.
     let mut others = Vec::new();
-    let stage =
-        Stage { painter: &painter, response: &response, board: &board, theme, aids, ready, title, paper_room, centre, clicked, double };
+    let stage = Stage {
+        painter: &painter,
+        response: &response,
+        board: &board,
+        theme,
+        aids,
+        ready,
+        title,
+        paper_room,
+        fit_room,
+        hand,
+        centre,
+        clicked,
+        double,
+    };
     if let Some((id, paper)) = shown {
         let mut out = Asks { lines: &mut *lines, wanted: &mut wanted, others: &mut others };
         active_sheet(ui, e, st, stage, (id, paper), &mut out);
     } else {
+        framer::close(e, st);
         let view = Paperview::new(centre, st.pan, st.zoom);
         draw_other_sheets(&painter, view, &board, aids, None, e, e.document().drawing(), title, ready, lines, &mut st.views, &mut others);
         carry_composition(ui, e, st, paper_room, &board, view, None);
@@ -260,6 +274,10 @@ struct Stage<'a> {
     ready: &'a HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
     title: &'a str,
     paper_room: egui::Rect,
+    /// What the panels leave of it.
+    fit_room: egui::Rect,
+    /// The gestures, for the view active.
+    hand: framer::Hand<'a>,
     centre: egui::Pos2,
     /// A click or a double click that is the tool's (not one that made a sheet active).
     clicked: bool,
@@ -318,6 +336,7 @@ fn active_sheet(ui: &mut egui::Ui, e: &mut Editor, st: &mut SheetState, stage: S
     let pv = Paperview::new(centre, st.pan, st.zoom).at(origin);
     // In the axes of the level open: what is picked, moved and drawn there.
     let lv = pv.placed(place);
+    framer::steer(ui, e, st, lv, paper_room, stage.fit_room, stage.hand);
     // A press with Select on an element drags the selection (it alone when it was not in
     // it), elsewhere draws a selection rectangle; with Rectangle, Circle or Line it starts
     // the shape. The middle or right button's drag pans.
@@ -332,7 +351,7 @@ fn active_sheet(ui: &mut egui::Ui, e: &mut Editor, st: &mut SheetState, stage: S
     let (drop_on, offset, move_aim) = drag_offset(ui, e, st, &s);
     end_drags(ui, e, st, &s, aim, (drop_on, offset));
     finish_sketch(e, st, &s, aim);
-    escape_step(ui, st);
+    escape_step(ui, e, st);
     let page = pv.rect(DVec2::ZERO, paper.size());
     draw_paper(painter, page, Some(aids.board));
     // Its grid, faint, while its lines are 6 points apart at least (not printed).
@@ -509,7 +528,7 @@ fn measure_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Option
             Some(sketch_grip(st.tool, from, st.sketch_to.unwrap_or(from)))
         }
         (_, Some(g), Some(p)) => Some(Grip { kind: regrip(g, s.grip_to(aim, g, p), shift), ..g.clone() }),
-        _ => st.amend.clone(),
+        _ => st.amend.clone().or_else(|| st.framer.as_ref().map(|f| f.grip())),
     };
     let units = e.document().settings().units.clone();
     st.measure = measured.as_ref().and_then(measure_of).map(|m| match m {
@@ -661,7 +680,7 @@ fn finish_sketch(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Opti
     }
 }
 
-fn escape_step(ui: &egui::Ui, st: &mut SheetState) {
+fn escape_step(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState) {
     // Esc goes back one step of the tool: the shape or rectangle drawn dropped, the picks;
     // with Select the selection cleared; a tool stays (Space, `tool.select`, ends it), as in
     // the 3D view (docs/tools/interaction.md#selection). Not while a field is typed in.
@@ -670,6 +689,8 @@ fn escape_step(ui: &egui::Ui, st: &mut SheetState) {
     } else if esc {
         st.amend = None;
         if st.sketch.take().is_some() || st.marquee.take().is_some() || st.moving.take().is_some() || st.grip.take().is_some() {
+        } else if st.framer.is_some() {
+            framer::close(e, st);
         } else if !st.picks.is_empty() {
             st.picks.clear();
         } else if matches!(st.tool, SheetTool::Place | SheetTool::PartsTable { .. }) {
@@ -714,7 +735,7 @@ fn previewed(e: &Editor, st: &SheetState, s: &OnSheet<'_>, aim: Option<Aim>, off
         _ => None,
     };
     match st.moving {
-        _ if let Some((id, kind)) = gripped.or_else(|| st.trying.clone()) => {
+        _ if let Some((id, kind)) = gripped.or_else(|| st.tried()) => {
             let mut d = e.document().drawing().clone();
             if let Some(el) = d.element_mut(id) {
                 el.kind = kind;
@@ -833,9 +854,9 @@ fn select_tool(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, preview: &O
         let occurrence = hit.filter(|v| drawing.element(*v).is_some_and(|el| el.kind.occurrence().is_some()));
         match (occurrence, hit) {
             (Some(i), _) => st.enter(i),
-            // A view: its point of view (decision 0051).
+            // A view: active, adjusted where it is (decision 0098).
             (None, Some(v)) if drawing.element(v).is_some_and(|el| matches!(el.kind, ElementKind::View(_))) => {
-                if let Err(why) = crate::workspaces::drawing::dialogs::view_framer::open(e, st, v) {
+                if let Err(why) = framer::open(e, st, v) {
                     e.refuse(why);
                 }
             }

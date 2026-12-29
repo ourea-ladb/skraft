@@ -144,8 +144,8 @@ pub struct SheetState {
     pub picker: Option<ViewPicker>,
     /// The view being placed by [`SheetTool::Place`].
     placing: Option<Placing>,
-    /// The view being framed (« Cadrer la vue »), over the stage.
-    pub framer: Option<crate::workspaces::drawing::dialogs::view_framer::ViewFramer>,
+    /// The view active (« Cadrer la vue »): the gestures over it are its own.
+    pub framer: Option<framer::ViewFramer>,
     /// What the entity info shows while nothing is picked.
     pub info: InfoOn,
     /// What each view shows, for the document's revision and the meshes' generation.
@@ -567,6 +567,11 @@ impl SheetState {
         self.boxes.get(&id).copied()
     }
 
+    /// An element as a gesture or a setting under way shows it, not in the document yet.
+    pub fn tried(&self) -> Option<(Id, ElementKind)> {
+        self.framer.as_ref().and_then(|f| f.under_way()).or_else(|| self.trying.clone())
+    }
+
     /// The presentation shown: the sheet's, else the one last shown, else the first.
     pub fn presentation<'a>(&self, d: &'a Drawing) -> Option<&'a skraft_model::Presentation> {
         self.current
@@ -726,7 +731,7 @@ impl SheetState {
     /// The status bar's hint on the sheet (docs/ui/drawing.md#placing-views): what the tool
     /// does at its step.
     pub fn status(&self) -> String {
-        if self.framer.is_some() {
+        if self.framer.is_some() && self.grip.is_none() {
             return t!("drawing.hint.frame_view");
         }
         let back = || t!("drawing.hint.back");
@@ -954,7 +959,7 @@ pub fn selected_view<'a>(e: &'a Editor, st: &SheetState) -> Option<(Id, &'a View
 /// « Cadrer la vue » on the view picked.
 pub fn frame_view(e: &Editor, st: &mut SheetState) -> Result<(), String> {
     let id = selected_view(e, st).map(|(id, _)| id).ok_or_else(|| t!("drawing.no_view_selected"))?;
-    crate::workspaces::drawing::dialogs::view_framer::open(e, st, id)
+    framer::open(e, st, id)
 }
 
 /// Can a view be projected from the view picked (a parallel one)?
@@ -1028,9 +1033,30 @@ pub fn set_style(e: &mut Editor, st: &SheetState, style: ViewStyle) -> Result<()
     }
 }
 
-/// « 1:10 », « 2:1 ».
+/// The scales a gesture stays within (paper over model).
+const SCALE_RANGE: (f64, f64) = (1e-5, 100.0);
+
+/// `s` with three significant digits as it is written (« 1:3.74 », « 2.35:1 »): what is measured on
+/// the paper with the scale written is exact.
+pub fn round_scale(s: f64) -> f64 {
+    let three = |v: f64| {
+        let step = 10f64.powi(v.log10().floor() as i32 - 2);
+        // Multiplied by a whole number, or divided by one: no digit of its own added.
+        if step < 1.0 { (v / step).round() / (1.0 / step).round() } else { (v / step).round() * step }
+    };
+    let s = s.clamp(SCALE_RANGE.0, SCALE_RANGE.1);
+    if s >= 1.0 { three(s) } else { 1.0 / three(1.0 / s) }
+}
+
+/// The largest scale of three significant digits not above `s`.
+fn round_scale_down(s: f64) -> f64 {
+    let r = round_scale(s);
+    if r <= s * (1.0 + 1e-12) { r } else { round_scale(s * (1.0 - 0.006)) }
+}
+
+/// « 1:10 », « 2:1 », « 1:3,74 ».
 pub fn scale_label(scale: f64) -> String {
-    let n = |v: f64| if (v - v.round()).abs() < 1e-9 { format!("{}", v.round()) } else { format!("{v:.3}") };
+    let n = |v: f64| skraft_i18n::number(format!("{v:.3}").trim_end_matches('0').trim_end_matches('.'));
     if scale >= 1.0 { format!("{}:1", n(scale)) } else { format!("1:{}", n(1.0 / scale)) }
 }
 
@@ -2183,10 +2209,12 @@ mod tests {
     }
 
     #[test]
-    fn a_view_handle_takes_the_nearest_standard_scale() {
-        assert_eq!(nearest_scale(0.11), 0.1);
-        assert_eq!(nearest_scale(0.03), 1.0 / 25.0);
-        assert_eq!(nearest_scale(100.0), 10.0);
+    fn a_scale_is_the_one_written() {
+        for (s, written) in [(1.0 / 3.738, "1:3,74"), (0.1, "1:10"), (0.0004321, "1:2310"), (2.3456, "2,35:1"), (0.5003, "1:2")] {
+            let r = round_scale(s);
+            assert_eq!(skraft_i18n::with_separators(',', None, || scale_label(r)), written);
+            assert_eq!(parse_scale(written), Some(r), "read back the same");
+        }
     }
 
     #[test]
@@ -2295,6 +2323,7 @@ mod board;
 mod compositions;
 mod dimensions;
 mod fields;
+pub(crate) mod framer;
 mod grips;
 mod lay_out;
 pub(crate) mod lines;

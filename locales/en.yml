@@ -327,7 +327,7 @@ command_about:
     print: "Print the current presentation."
     add_view: "Place a view of the whole model or of selected parts on the sheet."
     project_view: "Place a view projected from the selected view and aligned with it."
-    frame_view: "Show the model beyond the frame of the view, to adjust the framing or turn the view."
+    frame_view: "Turn the view, zoom it or slide what it shows, in place on the sheet."
     add_marks: "Mark the parts of a view with their numbers from the parts list."
     add_parts_table: "Place on the sheet the list of the parts a view shows, with their numbers."
     tool_text: "Add text to the sheet."
@@ -793,7 +793,6 @@ command_off:
   view: "Needs a selected view."
   parallel_view: "Needs a selected parallel view."
   composition: "Needs a selected composition."
-  framing: "Waits until the view is framed."
 
 palette:
   hint: "Command"
@@ -1090,14 +1089,14 @@ drawing:
   sheet_name: "Sheet %{n}"
   # The status bar on a sheet, per tool and step.
   hint:
-    select: "Click to select · Drag: rectangle (→ inside, ← touching), or move the selection · Shift: add/remove · Middle or right button: pan the view · Double-click: adjust the framing"
+    select: "Click to select · Drag: rectangle (→ inside, ← touching), or move the selection · Shift: add/remove · Middle or right button: pan the view · Double-click: adjust a view, fit the sheet"
     select_open: "In the composition: click to select · Drag: rectangle or move · Click outside its box or press Esc: exit"
     moving: "Release to place the selection · Esc: cancel"
     grip: "Release to finish · Shift: keep the proportions · Esc: cancel"
     project: "Click on one side of the base view to place the projected view · Space: done"
     place_view: "Click on the sheet to place the view · Esc: cancel"
     place_parts_table: "Click to place the view's parts list: its top left corner · Esc: cancel"
-    frame_view: "Drag: turn · Shift + drag: move the viewpoint · Wheel: zoom · Other gestures: as in the 3D view · Enter: confirm"
+    frame_view: "Drag: turn · Shift + drag: move the viewpoint · Wheel: zoom · Other gestures: as in the 3D view · Click elsewhere: finish"
     text: "Click to place a text, then type it in the entity info · Space: done"
     rect: "Click the first corner of the rectangle (or drag) · Space: done"
     rect_second: "Click the opposite corner, or type the size · Esc: cancel"
@@ -1191,7 +1190,6 @@ drawing:
   frame_auto: "Automatic"
   frame_free: "Free"
   framer:
-    ok: "Confirm"
     empty: "There is nothing in this view"
     show_all: "Show All"
     fit_frame: "Fit Frame"
