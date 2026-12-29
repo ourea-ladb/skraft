@@ -446,8 +446,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   Preferences to its gestures, « Empreindre »'s tenon to its clearances; **`overlay::arrow`**,
   an arrow, its open head drawn with its line's stroke: a texture's grain in the material box.
 - **`option_button`** and **`segmented`**, the option bar's toggles and choices; a few values
-  side by side elsewhere too (the theme in the preferences, the view framer's directions and
-  lens). A segment can be disabled (`Segment::enabled`): dimmed, its tip saying why.
+  side by side elsewhere too (the theme in the preferences, the directions of a view being
+  adjusted). A segment can be disabled (`Segment::enabled`): dimmed, its tip saying why.
 - **A block of a list of groups** (`block.rs`): **`band_block`**, square cornered, framed on the cards' ground, a
   band of a colour, if any, down its left edge (a group's category), its title row on a fainter ground
   closed by a line in the outline's colour, then its body, as wide as the frame (a table in it keeps its cell margin on its edges, `edge_margin`, so that its rows' hover and selection fills reach the frame: `egui_extras` paints none outside the table); its `BlockLook`: `Plain`, `Dimmed` (a group hidden: half opaque, its title
@@ -597,7 +597,7 @@ egui layer itself (`kit/guard.rs` checks it):
 | Role | egui layer | What |
 |---|---|---|
 | `MARKS` | `Background` | where a dragged card or pin would land |
-| `FURNITURE` | `Middle` | the cards, docked or floating, the windows (the Preferences, the journal…), the steps bar and the validation, the view framer's bar |
+| `FURNITURE` | `Middle` | the cards, docked or floating, the windows (the Preferences, the journal…), the steps bar and the validation, the bar of a view being adjusted |
 | `TRANSIENT` | `Foreground` | the modal boxes, the command palette, the menus and popups, the keypad, the loupe, the toasts |
 | `TIPS` | `Tooltip` | the tips, a dragged row's ghost, the zoom label, a dropped file's mark |
 

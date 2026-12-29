@@ -111,7 +111,7 @@ pub const COMMANDS: &[Command] = &[
     c("drawing.add_view", || t!("menu.drawing.add_view"), M::Edit, None),
     // Views projected from the view picked, placed on the side the pointer is.
     c("drawing.project_view", || t!("menu.drawing.project_view"), M::Edit, None),
-    // The view picked turned from the sheet (docs/ui/drawing.md#framing-a-view).
+    // The view picked adjusted where it is (docs/ui/drawing.md#adjusting-a-view).
     c("drawing.frame_view", || t!("menu.drawing.frame_view"), M::Edit, None),
     // The parts a view shows (docs/ui/drawing.md#parts-lists).
     c("drawing.add_marks", || t!("menu.drawing.add_marks"), M::Edit, None),

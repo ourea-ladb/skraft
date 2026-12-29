@@ -153,7 +153,7 @@ pub enum NavAction { Orbit, FreeOrbit, Pan, ZoomDrag, ZoomWindow, Recentre, Zoom
 ## Small views
 
 A component's preview ([Parts list](parts-list.md)) and a view being framed
-([Drawing](drawing.md#framing-a-view)) have no tool of their own, and read the same gestures
+([Drawing](drawing.md#adjusting-a-view)) have no tool of their own, and read the same gestures
 through `kit::navigate::moves`:
 
 - the left button orbits, and with Shift does what the view says: a pan, or the eye moved;
