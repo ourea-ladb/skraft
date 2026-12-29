@@ -51,5 +51,7 @@ Pour creuser une forme une fois pour toutes, sans lien, utiliser plutôt
 
 ## Bon à savoir
 
+- Le « Jeu de profondeur » ne s'ajoute que dans le sens où la pièce B entre. Si l'empreinte
+  débouche aussi sur un chant, le bout opposé à ce chant reçoit le « Jeu d'ouverture ».
 - « Empreindre » prend des pièces entières : l'outil n'est pas disponible dans une pièce
   ouverte, dont on ne prend que les corps.

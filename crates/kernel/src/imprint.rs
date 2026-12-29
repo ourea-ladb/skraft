@@ -1,7 +1,8 @@
 //! The tool an imprint cuts (docs/decisions/0055-linked-bodies-through-imprints.md): the source's
 //! whole final solid, however it was built. Only its faces standing as walls inside the receiver
-//! are moved: the one facing an opening is the **bottom**, made deeper; the others are **cheeks**,
-//! given the clearance. Everything else of the source cuts nothing where it is.
+//! are moved: the source goes in one way, and the wall facing that entry is the **bottom**, made
+//! deeper; the others are **cheeks**, given the clearance. Everything else of the source cuts
+//! nothing where it is.
 
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +28,7 @@ mod build {
     use solidcore_record::brep::{Curve, Loop, Shell, Surface};
 
     use super::Clearance;
+    use crate::disjoint::DisjointSets;
     use crate::engine::{guarded, kernel};
     use crate::profile::{self, Corner};
     use crate::{BooleanOp, Error, Primitive, Result, Solid};
@@ -37,6 +39,7 @@ mod build {
     /// Less material than this in common is no contact (mm³): faces merely touching.
     const NO_CONTACT: f64 = 1e-6;
 
+    #[allow(clippy::needless_pass_by_value, reason = "`map_err` hands the error over")]
     fn refused(message: impl ToString) -> Error {
         Error::Kernel { call: CALL.into(), message: message.to_string() }
     }
@@ -90,21 +93,26 @@ mod build {
         }
     }
 
-    /// The walls of `contact`: its faces with `receiver`'s material past them, each lying on the
-    /// source. One whose way across the contact ends on an opening is the bottom.
-    fn walls_of(contact: &Solid, receiver: &Solid) -> Result<Vec<Wall>> {
+    /// The walls of `contact`: its faces with `receiver`'s material past them, each lying on
+    /// `source` (placed by `placed`). Those facing the way in are the bottom ([`bottoms`]).
+    fn walls_of(contact: &Solid, receiver: &Solid, source: &Solid, placed: &DAffine3) -> Result<Vec<Wall>> {
         let (body, order) = Body::from_record(contact.record(), true).map_err(refused)?;
         let mesh = contact.mesh()?;
         let count = contact.record().faces.len();
         // On each face, its largest triangle's centre and normal: a point well inside it.
         let mut best: Vec<Option<(f64, DVec3, DVec3)>> = vec![None; count];
+        let mut areas = vec![0.0; count];
+        // Just past each of its triangles.
+        let mut beyond: Vec<Vec<DVec3>> = vec![Vec::new(); count];
         for (tri, &f) in mesh.indices.chunks_exact(3).zip(&mesh.tri_face) {
             let at = |k: usize| mesh.origin + DVec3::from_array(mesh.positions[tri[k] as usize].map(f64::from));
             let normal = |k: usize| DVec3::from_array(mesh.normals[tri[k] as usize].map(f64::from));
             let (a, b, c) = (at(0), at(1), at(2));
             let area = (b - a).cross(c - a).length();
+            let n = (normal(0) + normal(1) + normal(2)).normalize_or_zero();
+            areas[f as usize] += area / 2.0;
+            beyond[f as usize].push((a + b + c) / 3.0 + n * STEP);
             if best[f as usize].is_none_or(|(most, ..)| area > most) {
-                let n = (normal(0) + normal(1) + normal(2)).normalize_or_zero();
                 best[f as usize] = Some((area, (a + b + c) / 3.0, n));
             }
         }
@@ -125,14 +133,115 @@ mod build {
         let classes = other.classify_points(&past).map_err(refused)?;
         let inside: Vec<bool> = classes.into_iter().map(|c| matches!(c, Ok(PointClass::Inside))).collect();
         let mut walls = Vec::new();
+        let mut facing = Vec::new();
         for (&(at, normal), _) in samples.iter().zip(&inside).filter(|(_, wall)| **wall) {
-            let kind = match hit(at - normal * STEP, -normal)? {
-                Some(across) if across.face < inside.len() && !inside[across.face] => Kind::Bottom,
-                _ => Kind::Cheek,
-            };
-            walls.push(Wall { at, normal, kind, face: None });
+            let across = hit(at - normal * STEP, -normal)?.map(|h| h.face);
+            if let Some(opening) = across.filter(|&f| f < count && !inside[f]) {
+                facing.push(Facing { wall: walls.len(), normal, opening, piece: 0 });
+            }
+            walls.push(Wall { at, normal, kind: Kind::Cheek, face: None });
+        }
+        if facing.is_empty() {
+            return Ok(walls);
+        }
+        let mut pieces = pieces_of(contact);
+        facing.iter_mut().for_each(|f| f.piece = pieces.find(f.opening));
+        let (source, _) = Body::from_record(source.record(), true).map_err(refused)?;
+        let back = placed.inverse();
+        let mut openings: Vec<Option<Opening>> = vec![None; count];
+        for f in &facing {
+            if openings[f.opening].is_none() {
+                let past: Vec<[f64; 3]> = beyond[f.opening].iter().map(|p| back.transform_point3(*p).to_array()).collect();
+                let classes = source.classify_points(&past).map_err(refused)?;
+                let goes_on = classes.into_iter().any(|c| matches!(c, Ok(PointClass::Inside)));
+                openings[f.opening] = Some(Opening { normal: samples[f.opening].1, area: areas[f.opening], goes_on });
+            }
+        }
+        for wall in bottoms(&facing, &openings, &back) {
+            walls[wall].kind = Kind::Bottom;
         }
         Ok(walls)
+    }
+
+    /// A wall whose way across the contact ends on an opening, in one piece of the contact.
+    struct Facing {
+        wall: usize,
+        normal: DVec3,
+        opening: usize,
+        piece: usize,
+    }
+
+    /// A face of the contact with no material of the receiver past it.
+    #[derive(Clone, Copy)]
+    struct Opening {
+        normal: DVec3,
+        area: f64,
+        /// The source goes on past it.
+        goes_on: bool,
+    }
+
+    /// The pieces of `contact`, its faces joined by their edges.
+    fn pieces_of(contact: &Solid) -> DisjointSets {
+        let r = contact.record();
+        let mut pieces = DisjointSets::new(r.faces.len());
+        for e in &r.edges {
+            for w in e.uses.windows(2) {
+                pieces.union(w[0].face as usize, w[1].face as usize);
+            }
+        }
+        pieces
+    }
+
+    /// The walls that are the bottom: a source goes into each piece of the contact **one way**.
+    /// Walls facing one opening, or turned one way, share theirs (a pointed end, a stepped one).
+    /// Of several ways in, the one the source goes on through, as a tenon from its rail; then the
+    /// largest; then, all equal, one that depends on the source's axes (`back`) only.
+    fn bottoms(facing: &[Facing], openings: &[Option<Opening>], back: &DAffine3) -> Vec<usize> {
+        const ALIKE: f64 = 1e-6;
+        let along = |a: DVec3, b: DVec3| a.dot(b) >= 1.0 - ALIKE;
+        let opening = |f: &Facing| openings[f.opening].expect("each opening faced is measured");
+        let mut ways = DisjointSets::new(facing.len());
+        for (i, a) in facing.iter().enumerate() {
+            for (j, b) in facing.iter().enumerate().take(i) {
+                if a.piece == b.piece && (along(a.normal, b.normal) || along(opening(a).normal, opening(b).normal)) {
+                    ways.union(i, j);
+                }
+            }
+        }
+        struct Way {
+            walls: Vec<usize>,
+            piece: usize,
+            goes_on: bool,
+            area: f64,
+            /// The way its walls are turned, in the source's axes: the first in order.
+            turned: [i64; 3],
+        }
+        let turned = |f: &Facing| back.transform_vector3(f.normal).normalize().to_array().map(|x| (x / ALIKE).round() as i64);
+        let way = |group: Vec<usize>| {
+            let members = || group.iter().map(|&i| &facing[i]);
+            let mut faces: Vec<usize> = members().map(|f| f.opening).collect();
+            faces.sort_unstable();
+            faces.dedup();
+            Way {
+                piece: facing[group[0]].piece,
+                goes_on: members().any(|f| opening(f).goes_on),
+                area: faces.iter().filter_map(|&f| openings[f]).map(|o| o.area).sum(),
+                turned: members().map(turned).min().unwrap_or_default(),
+                walls: members().map(|f| f.wall).collect(),
+            }
+        };
+        let found: Vec<Way> = ways.groups().into_iter().map(way).collect();
+        let better = |a: &Way, b: &Way| {
+            if a.goes_on != b.goes_on {
+                a.goes_on
+            } else if (a.area - b.area).abs() > ALIKE * a.area.max(b.area) {
+                a.area > b.area
+            } else {
+                a.turned < b.turned
+            }
+        };
+        let kept = |w: &&Way| !found.iter().any(|o| o.piece == w.piece && better(o, w));
+        found.iter().filter(kept).flat_map(|w| w.walls.iter().copied()).collect()
     }
 
     /// `walls`, in the source's axes, one per face of `source` (its bottom first: a face that is
@@ -315,7 +424,7 @@ mod build {
         // SolidCore's fixes are switched on with its first kernel.
         drop(kernel());
         guarded(CALL, || {
-            let walls = on_source(source, &walls_of(contact, receiver)?, placed)?;
+            let walls = on_source(source, &walls_of(contact, receiver, source, placed)?, placed)?;
             if let Some(tool) = as_box(source, &walls, c) {
                 return tool.build();
             }
@@ -336,7 +445,7 @@ mod build {
 
         fn walls(receiver: &Solid, source: &Solid) -> Vec<Wall> {
             let contact = receiver.contact_of(source, &DAffine3::IDENTITY).unwrap();
-            on_source(source, &walls_of(&contact, receiver).unwrap(), &DAffine3::IDENTITY).unwrap()
+            on_source(source, &walls_of(&contact, receiver, source, &DAffine3::IDENTITY).unwrap(), &DAffine3::IDENTITY).unwrap()
         }
 
         fn prism(points: &[[f64; 2]], fillet: f64, at: DVec3, height: f64) -> Solid {

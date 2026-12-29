@@ -122,13 +122,21 @@ Link     { id, source: path, receiver: path, body, seat: T }
 
 - **The tool is the source's whole final solid**, however it was built (`Task::Imprint`,
   `crates/kernel/src/imprint.rs`), in the source's axes: a part may be its own tenon. Only its
-  faces standing as **walls** inside the receiver are moved: the one whose way across the contact
-  ends on an opening is the **bottom** (`deep`), the others are **cheeks** (`around`). A box stays
+  faces standing as **walls** inside the receiver are moved: the one facing the way in is the
+  **bottom** (`deep`), the others are **cheeks** (`around`). A box stays
   a box; a right prism whose sides are all cheeks (a dowel, a filleted tenon) is its end's
   outline offset by the profile and extruded again, the bottom end deeper; anything else has
   those faces offset by SolidCore (`offset_faces`, seconds on round faces where the profile takes
   milliseconds). A clearance that cannot be built is refused, never reduced. Without clearance
   the tool is the source's solid.
+- **One way in** for each separate piece of the contact (`bottoms`), among the openings with a
+  wall across from them: the one the source goes on through, as a tenon from its rail; of
+  several or none, the largest; all equal, one that depends on the source's axes only, so that it
+  stays the same when computed again. Walls that face one opening or are turned one way go
+  together: a pointed or stepped end is deeper on all its faces. *Why:* a tongue flush with the
+  receiver's edge opens it on two sides, and only its depth wants the clearance. *Limit:* a hinge
+  leaf let in flush, its knuckle standing out of the edge, has the geometry of a thin tenon: the
+  edge is taken as its way in, not its face.
 - **The linked body** (`BodySource::Linked`, sign `−`) holds that tool as a cache, with its
   `ImprintRecipe { clearance }` (`Body::imprint`). One place in the copies of a receiver is one
   body, of one source part.

@@ -15,6 +15,7 @@ use solidcore_record::brep::{Brep as Record, Loop, Surface};
 use crate::Primitive;
 use crate::profile::{self, SideName};
 use crate::snaps::is_planar;
+use crate::topo::faces_of_edge;
 
 /// A face of a leaf as its recipe names it, or a face a node made.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -553,22 +554,9 @@ fn vertices_of(r: &Record, i: usize) -> impl Iterator<Item = DVec3> + '_ {
 /// The record edges of `r`, a node's children's result (`map`: its face map), that `name`
 /// names: where a node's edges lie, of one child or between two.
 pub fn edges_named(r: &Record, map: &FaceMap, name: &EdgeName) -> Vec<u32> {
-    let mut faces_of: Vec<Vec<usize>> = vec![Vec::new(); r.edges.len()];
-    for (fi, f) in r.faces.iter().enumerate() {
-        for l in &f.loops {
-            if let Loop::Edges { edges } = l {
-                for e in edges {
-                    let list = &mut faces_of[e.edge as usize];
-                    if !list.contains(&fi) {
-                        list.push(fi);
-                    }
-                }
-            }
-        }
-    }
     (0..r.edges.len() as u32)
-        .filter(|&e| match faces_of[e as usize].as_slice() {
-            [x, y] => map.get(*x).zip(map.get(*y)).is_some_and(|(a, b)| name.matches(a, b)),
+        .filter(|&e| match faces_of_edge(&r.edges[e as usize]).as_slice() {
+            [x, y] => map.get(*x as usize).zip(map.get(*y as usize)).is_some_and(|(a, b)| name.matches(a, b)),
             _ => false,
         })
         .collect()

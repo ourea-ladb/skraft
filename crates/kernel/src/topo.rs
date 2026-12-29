@@ -6,7 +6,7 @@
 use std::f64::consts::TAU;
 
 use glam::{DAffine3, DVec3};
-use solidcore_record::brep::{Brep as Record, Curve, Loop, Surface};
+use solidcore_record::brep::{Brep as Record, Curve, Edge, Loop, Surface};
 
 use crate::Solid;
 use crate::snaps::plane_of;
@@ -158,6 +158,15 @@ const PARALLEL: f64 = 1e-6;
 /// A cone's half angle under which it is a cylinder (radians).
 pub(crate) const CONE_FLAT: f64 = 1e-9;
 
+/// The faces `edge` of a record lies between, ascending, each once: two for a manifold edge, one
+/// for a seam or a sheet's border.
+pub(crate) fn faces_of_edge(edge: &Edge) -> Vec<u32> {
+    let mut out: Vec<u32> = edge.uses.iter().map(|u| u.face).collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
 impl Solid {
     /// Its vertices' places.
     pub fn vertex_points(&self) -> Vec<DVec3> {
@@ -180,10 +189,7 @@ impl Solid {
 
     /// The faces edge `e` lies between (two for a manifold edge).
     pub fn edge_faces(&self, e: u32) -> Vec<u32> {
-        let mut out: Vec<u32> = self.record.edges.get(e as usize).map_or_else(Vec::new, |e| e.uses.iter().map(|u| u.face).collect());
-        out.sort_unstable();
-        out.dedup();
-        out
+        self.record.edges.get(e as usize).map_or_else(Vec::new, faces_of_edge)
     }
 
     /// The radius of a cylinder beside straight edge `e` whose axis runs along it: a round's
