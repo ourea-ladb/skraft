@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, crates/tools/src/editor/flat_parts.rs, apps/skraft/src/workspaces/common/dialogs/component.rs]
+code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, crates/tools/src/editor/flat_parts.rs, apps/skraft/src/workspaces/common/dialogs/component.rs, apps/skraft/src/workspaces/common/parts_table.rs, apps/skraft/src/workspaces/parts/dialogs/lay_out.rs, apps/skraft/src/workspaces/drawing/sheet/lay_out.rs]
 ---
 
 # Parts list
