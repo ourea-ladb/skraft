@@ -226,6 +226,7 @@ ribbon:
     reshape: "Reshape"
     appearance: "Appearance"
     components: "Components"
+    joints: "Joints"
     presentation: "Presentation"
     arrange: "Arrange"
     style: "Style"

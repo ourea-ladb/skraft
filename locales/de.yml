@@ -225,6 +225,7 @@ ribbon:
     reshape: "Umgestalten"
     appearance: "Darstellung"
     components: "Komponenten"
+    joints: "Verbinden"
     presentation: "Präsentation"
     arrange: "Anordnen"
     style: "Stil"
