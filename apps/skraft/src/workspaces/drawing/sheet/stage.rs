@@ -420,11 +420,16 @@ fn start_drag(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
         && let Some(p) = ui.input(|i| i.pointer.press_origin()).or(response.interact_pointer_pos())
     {
         // A handle of the element picked alone first.
-        let grip = if st.tool == SheetTool::Select { handle_at(e, st, &lv, p) } else { None };
+        let select = st.tool == SheetTool::Select;
+        // A bubble is dragged alone, its marks picked with it.
+        let grip = if select { handle_at(e, st, &lv, p).or_else(|| mark_at(e, st, &lv, p).filter(|_| !shift)) } else { None };
         match st.tool {
             SheetTool::Select if let Some(g) = grip => {
                 let g = g.with_true_text_top(painter);
                 let line = dim_line(e, st, id, &g);
+                if g.mark.is_some() {
+                    st.selected = vec![g.element];
+                }
                 st.grip = Some(Grip { line, ..g });
             }
             SheetTool::Select => match st.frame_at(p) {
@@ -604,8 +609,15 @@ fn end_drags(
     {
         let r = egui::Rect::from_two_pos(from, p);
         let window = p.x >= from.x;
-        let hit: Vec<Id> =
-            st.frames.iter().filter(|(_, f)| if window { r.contains_rect(*f) } else { r.intersects(*f) }).map(|(id, _)| *id).collect();
+        // Marks have a frame a bubble: all of them in the window, one touched.
+        let mut hit: Vec<Id> = Vec::new();
+        for (id, _) in &st.frames {
+            let mut own = st.frames.iter().filter(|(i, _)| i == id).map(|(_, f)| f);
+            let held = if window { own.all(|f| r.contains_rect(*f)) } else { own.any(|f| r.intersects(*f)) };
+            if held && !hit.contains(id) {
+                hit.push(*id);
+            }
+        }
         if shift {
             for id in hit {
                 match st.selected.iter().position(|x| *x == id) {
@@ -735,6 +747,12 @@ fn draw_aids(ui: &egui::Ui, e: &Editor, st: &mut SheetState, s: &OnSheet<'_>, dr
             }),
             None => picked_handles(e, st).map(|(_, _, hs)| hs),
         };
+        let held = st.grip.as_ref().map(|g| g.mark.is_some());
+        if let Some(p) = pointer
+            && held.unwrap_or_else(|| mark_at(e, st, &lv, p).is_some())
+        {
+            ui.ctx().set_cursor_icon(Handle::Mark.cursor());
+        }
         let stroke = egui::Stroke::new(1.0, aids.paper);
         for (h, q) in shown.unwrap_or_default() {
             let at = lv.to_screen(q);

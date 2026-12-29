@@ -326,6 +326,19 @@ pub(super) fn draw_elements(
             ElementKind::View(v) => draw_view(&ink, &mut pictures, &pv, shown, v, mark),
             ElementKind::Dimension(dim) => draw_dimension(&ink, pictures.views, &pv, shown, dim, mark),
             ElementKind::PartsTable(t) => Some(draw_parts_table(&ink, pictures.views, &pv, shown, t, mark)),
+            ElementKind::Marks(m) => {
+                let bubbles = draw_marks(&ink, pictures.views, &pv, shown, m, mark);
+                // Each bubble picks them, not what is between them.
+                if alone {
+                    boxes.extend(bubbles.iter().map(|(r, _)| (el.id, *r)));
+                    if let Some(b) = bubbles.into_iter().map(|(_, b)| b).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))) {
+                        out.boxes.insert(el.id, b);
+                    }
+                    None
+                } else {
+                    bubbles.into_iter().reduce(|(r, a), (q, b)| (r.union(q), (a.0.min(b.0), a.1.max(b.1))))
+                }
+            }
             // `placed` goes through them.
             ElementKind::Occurrence(_) => None,
             other => Some(draw_figure(&ink, &pv, shown, other, mark)),
@@ -634,6 +647,40 @@ fn draw_parts_table(
     (r, (lo, hi))
 }
 
+/// A view's part marks: each bubble's box, on screen and in its axes; picked, the bubbles
+/// outlined.
+fn draw_marks(
+    k: &Ink<'_>,
+    views: &mut ViewsCache,
+    pv: &Paperview,
+    shown: &skraft_model::Placed<'_>,
+    m: &skraft_model::Marks,
+    Mark { alone, picked, hovered }: Mark,
+) -> Vec<(egui::Rect, (DVec2, DVec2))> {
+    let Ink { painter, e, d, accent, .. } = *k;
+    let Some(marks) = views.marks(e, d, m, shown.projection) else { return Vec::new() };
+    marks.draw(&mut SheetCanvas { painter, pv: *pv, at: marks.origin, scale: marks.scale() }, e);
+    let mut out = Vec::new();
+    for (n, x) in marks.marks.iter().enumerate() {
+        let (at, half) = (marks.origin + x.at, x.size / 2.0);
+        let b = (at - half, at + half);
+        let r = pv.rect(b.0, b.1);
+        if picked || hovered {
+            let stroke = if picked { accent } else { egui::Stroke::new(1.0, accent.color) };
+            if x.round {
+                painter.circle_stroke(pv.to_screen(at), (half.x * pv.zoom) as f32, stroke);
+            } else {
+                stroke_box(painter, pv, pv.quad(b.0, b.1), stroke);
+            }
+        }
+        if alone {
+            crate::kit::handles::publish(|| format!("sheet_mark:{}:{n}", shown.element.id.0), r);
+        }
+        out.push((r, b));
+    }
+    out
+}
+
 /// A text, a line, a rectangle, a circle, an image (its frame for now); picked, outlined on
 /// its box as a view's frame.
 fn draw_figure(
@@ -674,7 +721,13 @@ fn draw_figure(
             painter.line_segment([quad[3], quad[1]], thin);
             (egui::Rect::from_points(&quad), (*min, *max))
         }
-        ElementKind::View(_) | ElementKind::Dimension(_) | ElementKind::PartsTable(_) | ElementKind::Occurrence(_) => unreachable!(),
+        ElementKind::View(_)
+        | ElementKind::Dimension(_)
+        | ElementKind::PartsTable(_)
+        | ElementKind::Marks(_)
+        | ElementKind::Occurrence(_) => {
+            unreachable!()
+        }
     };
     if picked {
         stroke_box(painter, pv, pv.quad(b.0, b.1), accent);

@@ -1215,3 +1215,44 @@ fn a_view_counts_its_parts_under_the_whole_models_numbers() {
     let own = rows(&Subject::Component(of(side)));
     assert_eq!(own.iter().map(|r| (r.1, r.2.clone())).collect::<Vec<_>>(), [(1, number(side))]);
 }
+
+#[test]
+fn each_part_a_view_shows_has_its_mark() {
+    let (mut h, s, view, [shelf, copy, side]) = shelves();
+    let id = add(&mut h, s, ElementKind::Marks(Marks::new(view))).unwrap();
+    let marks = |h: &History, m: &Marks| {
+        let doc = h.document();
+        let bounds = |s: &std::sync::Arc<kernel::Solid>| s.vertex_bounds();
+        let options = cutlist::PartsOptions::default();
+        let whole = cutlist::whole(doc, cutlist::rows(doc, bounds), &options);
+        let r = doc.drawing().resolve(view).unwrap();
+        let groups = cutlist::shown(doc, r.subject, &options, &whole, bounds);
+        let placed = doc.subject_parts(r.subject);
+        // The whole seen from the front: 800 by 900, at 1:10.
+        let half = DVec2::new(40.0, 45.0);
+        let frame = (r.at - half, r.at + half);
+        let mut out = drawing::marks::marks(&r, DVec2::new(400.0, 450.0), frame, &placed, &groups, m, |p| p.shape.vertex_bounds());
+        m.put(&mut out);
+        out
+    };
+    let m = Marks::new(view);
+    let all = marks(&h, &m);
+    let of = |id: Id| all.iter().find(|x| x.of == EntityPath::root(id)).unwrap();
+    assert_eq!(all.len(), 3, "one an occurrence");
+    assert_eq!(of(shelf).text, of(copy).text, "one part, one number");
+    assert_ne!(of(shelf).text, of(side).text);
+    assert!(near(of(shelf).anchor, DVec2::new(0.0, -44.1)), "the middle of the part, from where the view stands: {:?}", of(shelf));
+    assert!(all.iter().all(|x| x.at.x.abs() > 40.0 || x.at.y.abs() > 45.0), "off the view");
+    assert_eq!(marks(&h, &Marks { one_per_part: true, ..m.clone() }).len(), 2);
+    let named = marks(&h, &Marks { named: true, ..m.clone() });
+    assert!(named.iter().all(|x| !x.round && x.text.contains(" · ")));
+    // One put by hand stays, the others where they were; kept by the file.
+    let put = m.with_moved(of(copy), DVec2::new(70.0, 5.0));
+    let after = marks(&h, &put);
+    for (a, b) in all.iter().zip(&after) {
+        assert_eq!(b.at, if a.of == EntityPath::root(copy) { DVec2::new(70.0, 5.0) } else { a.at });
+    }
+    h.apply(Operation::SetElement { element: id, kind: ElementKind::Marks(put.clone()) }).unwrap();
+    let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
+    assert_eq!(back.drawing().element(id).unwrap().kind, ElementKind::Marks(put));
+}

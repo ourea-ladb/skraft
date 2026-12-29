@@ -5,6 +5,7 @@
 
 mod clipboard;
 pub mod dims;
+pub mod marks;
 mod ops;
 mod parts;
 mod template;
@@ -15,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use glam::{DAffine2, DVec2};
 use serde::{Deserialize, Serialize};
 
+pub use marks::{MARK_TEXT_MM, Marks, MovedMark, PartMark};
 pub use ops::FieldOn;
 pub use parts::{PartsTable, TABLE_TEXT_MM, TableColumn};
 pub use view::{Crop, Direction, Frame, Look, Perspective, Projection, Side, Subject, View, ViewKind, ViewStyle};
@@ -211,6 +213,8 @@ pub enum ElementKind {
     Dimension(crate::Dimension),
     /// The parts a view shows, as a table (docs/ui/drawing.md#parts-lists).
     PartsTable(PartsTable),
+    /// The parts a view shows, each marked with its number (docs/ui/drawing.md#part-marks).
+    Marks(Marks),
     /// A composition placed.
     Occurrence(Occurrence),
 }
@@ -512,7 +516,8 @@ impl Drawing {
     }
 
     /// What hangs on view `id`, at any depth: the views projected from it, the dimensions
-    /// measured through them, their parts lists. They are all in its container.
+    /// measured through them, their parts
+    /// lists and marks. They are all in its container.
     pub fn projections_of(&self, id: Id) -> Vec<Id> {
         let Some(list) = self.container_of(id).and_then(|c| self.elements_in(c)) else { return Vec::new() };
         let views: Vec<(Id, Id)> = list.iter().filter_map(|e| e.kind.hung_on().map(|base| (e.id, base))).collect();
@@ -722,6 +727,7 @@ impl ElementKind {
             ElementKind::View(View { kind: ViewKind::Projected { base, .. }, .. }) => Some(*base),
             ElementKind::Dimension(d) => Some(d.view),
             ElementKind::PartsTable(t) => Some(t.view),
+            ElementKind::Marks(m) => Some(m.view),
             _ => None,
         }
     }
@@ -738,6 +744,7 @@ impl ElementKind {
             ElementKind::View(View { kind: ViewKind::Projected { base, .. }, .. }) => Some(base),
             ElementKind::Dimension(d) => Some(&mut d.view),
             ElementKind::PartsTable(t) => Some(&mut t.view),
+            ElementKind::Marks(m) => Some(&mut m.view),
             _ => None,
         }
     }
@@ -790,6 +797,8 @@ impl ElementKind {
                 ElementKind::Dimension(Dimension { kind, ..dim.clone() })
             }
             ElementKind::PartsTable(t) => ElementKind::PartsTable(PartsTable { at: t.at + offset, ..t.clone() }),
+            // Around their view, each bubble moved by itself.
+            ElementKind::Marks(m) => ElementKind::Marks(m.clone()),
             ElementKind::Occurrence(i) => {
                 let mut i = i.clone();
                 i.place.at += offset;
@@ -813,7 +822,7 @@ impl ElementKind {
                 i.place.at = t.transform_point2(i.place.at);
                 i.place.rotation += rotation;
             }
-            ElementKind::View(_) | ElementKind::Dimension(_) => {}
+            ElementKind::View(_) | ElementKind::Dimension(_) | ElementKind::Marks(_) => {}
         }
         out
     }

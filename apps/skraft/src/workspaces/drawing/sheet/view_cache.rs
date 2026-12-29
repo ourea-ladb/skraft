@@ -5,7 +5,7 @@ use super::*;
 /// What each view shows (its parts, its box, what its lines are computed from), kept while
 /// the document and its meshes stay as they are: a sheet drawn again computes none of it.
 #[derive(Clone, Debug, Default)]
-pub(super) struct ViewsCache {
+pub struct ViewsCache {
     pub(super) key: (u64, u64),
     /// By view and the direction it looks along: a composition's projected view looks its
     /// presentation's way (docs/ui/drawing.md#compositions).

@@ -16,7 +16,7 @@ use skraft_tools::Editor;
 use skraft_model::drawing::dims::{LINE_STEP_EM, text_width};
 
 use crate::kit::paper::{PdfCanvas, PdfFonts};
-use crate::workspaces::drawing::sheet::{DIM_MM, Fields, PartsCache, THIN_MM, Wanted, hidden_dash};
+use crate::workspaces::drawing::sheet::{DIM_MM, Fields, THIN_MM, ViewsCache, Wanted, hidden_dash};
 
 /// The pictures' resolution, dots per inch.
 pub const DPI: f64 = 200.0;
@@ -47,7 +47,7 @@ pub fn drawing_pdf(
     }
     let font = Font::new(Data::from(crate::kit::style::PLEX_SANS.to_vec()), 0).ok_or("font")?;
     let fonts = PdfFonts::new()?;
-    let mut parts = PartsCache::default();
+    let mut views = ViewsCache::default();
     let mut document = Document::new();
     for sheet in sheets {
         let (w, h) = (sheet.paper.width, sheet.paper.height);
@@ -126,9 +126,15 @@ pub fn drawing_pdf(
                         surface.pop();
                     }
                     ElementKind::PartsTable(t) => {
-                        let laid = parts.table(ctx, e, d, t);
+                        let laid = views.table(ctx, e, d, t);
                         push_paper_points(&mut surface, at(t.at), laid.scale);
                         laid.draw(&mut PdfCanvas { surface: &mut surface, fonts: &fonts, ctx });
+                        surface.pop();
+                    }
+                    ElementKind::Marks(m) => {
+                        let Some(marks) = views.marks(e, d, m, shown.projection) else { break 'element };
+                        push_paper_points(&mut surface, at(marks.origin), marks.scale());
+                        marks.draw(&mut PdfCanvas { surface: &mut surface, fonts: &fonts, ctx }, e);
                         surface.pop();
                     }
                     // Never one: `placed` goes through them.
@@ -488,8 +494,12 @@ mod tests {
         e.apply(Operation::AddElement { to: Container::Sheet(sheet), element: ElementKind::PartsTable(table) }).unwrap();
         let bytes = super::drawing_pdf(&ctx, &e, "T", presentation, |_| None).unwrap();
         assert!(bytes.len() > plain.len(), "{} {}", bytes.len(), plain.len());
+        let marks = ElementKind::Marks(skraft_model::Marks { coloured: true, ..skraft_model::Marks::new(view) });
+        e.apply(Operation::AddElement { to: Container::Sheet(sheet), element: marks }).unwrap();
+        let marked = super::drawing_pdf(&ctx, &e, "T", presentation, |_| None).unwrap();
+        assert!(marked.len() > bytes.len(), "{} {}", marked.len(), bytes.len());
         if let Ok(out) = std::env::var("DRAW_OUT") {
-            std::fs::write(std::path::Path::new(&out).join("parts_table.pdf"), &bytes).unwrap();
+            std::fs::write(std::path::Path::new(&out).join("parts_table.pdf"), &marked).unwrap();
         }
     }
 

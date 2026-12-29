@@ -41,9 +41,9 @@ pub use document::{
     Rated, Rates, RawCache, RawCell, Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, name_base,
 };
 pub use drawing::{
-    Border, Container, Corner, Crop, Direction, Drawing, Element, ElementComposition, ElementKind, FieldOn, Frame, Look, Paper, PartsTable,
-    Perspective, Place, Placed, Presentation, Projection, Resolved, Sheet, Side, Subject, TABLE_TEXT_MM, TableColumn, View, ViewKind,
-    ViewStyle, field_key, text_fields,
+    Border, Container, Corner, Crop, Direction, Drawing, Element, ElementComposition, ElementKind, FieldOn, Frame, Look, MARK_TEXT_MM,
+    Marks, MovedMark, Paper, PartMark, PartsTable, Perspective, Place, Placed, Presentation, Projection, Resolved, Sheet, Side, Subject,
+    TABLE_TEXT_MM, TableColumn, View, ViewKind, ViewStyle, field_key, text_fields,
 };
 pub use generators::{
     Generator, GeneratorKind, GeneratorOutput, MadeTurn, OutputKey, Paneling, Slice, SourceStretched, frame_across, own_names, slab_names,

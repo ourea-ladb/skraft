@@ -100,6 +100,7 @@ fn element_type(kind: &ElementKind) -> String {
         ElementKind::Circle { .. } => t!("panel.entity_info.type_circle"),
         ElementKind::Dimension(dim) => dim_kind_name(&dim.kind),
         ElementKind::PartsTable(_) => t!("panel.entity_info.type_parts_table"),
+        ElementKind::Marks(_) => t!("panel.entity_info.type_marks"),
         ElementKind::Occurrence(_) => t!("panel.entity_info.type_occurrence"),
         _ => t!("panel.entity_info.type_image"),
     }
@@ -141,6 +142,9 @@ fn element_rows(
     }
     if let ElementKind::PartsTable(t) = &el.kind {
         parts_table_rows(ui, cx, id, t, st, actions);
+    }
+    if let ElementKind::Marks(m) = &el.kind {
+        marks_rows(ui, cx, id, m, st, actions);
     }
     if let ElementKind::Text { at, text, size } = &el.kind {
         text_rows(ui, cx, id, (at, text, size), actions);
@@ -194,6 +198,93 @@ fn hung_on_row(ui: &mut egui::Ui, d: &Drawing, view: Id) {
     ui.end_row();
 }
 
+/// Parts of view `view` under one number, those of several groups numbered each from its first:
+/// said, with what numbers them all in a row.
+fn alike_row(
+    ui: &mut egui::Ui,
+    cx: DrawingCx<'_>,
+    view: Id,
+    st: &mut crate::workspaces::drawing::sheet::SheetState,
+    actions: &mut Vec<Action>,
+) {
+    let groups = st.shown_parts(cx.editor, view);
+    let mut numbers: Vec<u32> = groups.iter().flat_map(|g| &g.rows).map(|r| r.number as u32).collect();
+    let all = numbers.len();
+    numbers.sort_unstable();
+    numbers.dedup();
+    if numbers.len() == all {
+        return;
+    }
+    field_label(ui, t!("drawing.marks.numbers"));
+    let action = (crate::kit::icons::SORT_ASCENDING, t!("drawing.marks.number_through"));
+    let through = crate::kit::widgets::warning_flag(ui, &t!("drawing.marks.alike"), Some(action));
+    if let Some(r) = through {
+        crate::kit::handles::publish(|| "number_through".into(), r.rect);
+        if r.clicked() {
+            let mut options = cx.doc.parts_options().cloned().unwrap_or_default();
+            options.numbering.continuous = true;
+            actions.push(Action::Apply(Operation::SetPartsOptions(options)));
+        }
+    }
+    ui.end_row();
+}
+
+/// A view's part marks: their view, their text, what they show, back where they stand by
+/// themselves (docs/ui/drawing.md#part-marks).
+fn marks_rows(
+    ui: &mut egui::Ui,
+    cx: DrawingCx<'_>,
+    id: Id,
+    m: &skraft_model::Marks,
+    st: &mut crate::workspaces::drawing::sheet::SheetState,
+    actions: &mut Vec<Action>,
+) {
+    use skraft_model::Marks;
+    let set = |m: Marks| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::Marks(m) });
+    hung_on_row(ui, cx.d, m.view);
+    alike_row(ui, cx, m.view, st, actions);
+    let default = t!("drawing.parts_table.text_default", size = mm(skraft_model::MARK_TEXT_MM));
+    if let Some(text) = text_height_row(ui, cx, id, m.text, default) {
+        actions.push(set(Marks { text, ..m.clone() }));
+    }
+    field_label(ui, t!("panel.entity_info.text"));
+    let label = |named: bool| if named { t!("drawing.marks.number_and_name") } else { t!("drawing.marks.number") };
+    crate::kit::widgets::ChoiceList::new(("marks_text", id.0), label(m.named)).width(cx.field).handle("marks_text").show(ui, |list| {
+        for named in [false, true] {
+            if list.item(m.named == named, label(named)) && m.named != named {
+                actions.push(set(Marks { named, ..m.clone() }));
+            }
+        }
+    });
+    ui.end_row();
+    let mut check = |ui: &mut egui::Ui, label: String, tip: Option<String>, handle: &str, now: bool, to: &dyn Fn(bool) -> Marks| {
+        field_label(ui, label);
+        let mut on = now;
+        let mut check = ui.checkbox(&mut on, "");
+        if let Some(tip) = tip {
+            check = check.tip(tip);
+        }
+        crate::kit::handles::publish(|| handle.to_owned(), check.rect);
+        if check.changed() {
+            actions.push(set(to(on)));
+        }
+        ui.end_row();
+    };
+    check(ui, t!("drawing.marks.one_per_part"), None, "marks_one_per_part", m.one_per_part, &|on| Marks { one_per_part: on, ..m.clone() });
+    let tip = Some(t!("drawing.marks.coloured_tip"));
+    check(ui, t!("drawing.marks.coloured"), tip, "marks_coloured", m.coloured, &|on| Marks { coloured: on, ..m.clone() });
+    if !m.moved.is_empty() {
+        ui.label("");
+        let size = egui::vec2(cx.field, ui.spacing().interact_size.y);
+        let back = crate::kit::widgets::TextButton::new(t!("drawing.marks.lay_out")).size(size).show(ui);
+        crate::kit::handles::publish(|| "marks_lay_out".into(), back.rect);
+        if back.tip(t!("drawing.marks.lay_out_tip")).clicked() {
+            actions.push(set(Marks { moved: Vec::new(), ..m.clone() }));
+        }
+        ui.end_row();
+    }
+}
+
 /// A view's parts list: its view, its text, how it is split, whose parts, its columns
 /// (docs/ui/drawing.md#parts-lists).
 fn parts_table_rows(
@@ -209,6 +300,7 @@ fn parts_table_rows(
     let DrawingCx { editor, d, field, .. } = cx;
     let set = |t: PartsTable| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::PartsTable(t) });
     hung_on_row(ui, d, t.view);
+    alike_row(ui, cx, t.view, st, actions);
     let default = t!("drawing.parts_table.text_default", size = mm(skraft_model::TABLE_TEXT_MM));
     if let Some(text) = text_height_row(ui, cx, id, t.text, default) {
         actions.push(set(PartsTable { text, ..t.clone() }));

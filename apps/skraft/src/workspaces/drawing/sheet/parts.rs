@@ -5,11 +5,14 @@ use std::sync::Arc;
 
 use egui::{Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use skraft_model::cutlist::{self, Group, GroupKind};
-use skraft_model::{PartsTable, TableColumn};
+use skraft_model::{Marks, PartMark, PartsTable, TableColumn};
 
 use super::*;
 use crate::kit::paper::{self, Canvas, Edges, Table, Title};
 use crate::workspaces::common::parts_table::{Column, chip, table_of, title, title_text};
+
+/// What marks are laid out from: what they show, how their view looks and its scale.
+type MarksKey = (Marks, [u64; 19], u64);
 
 /// What the parts list says of the document and of what its views show, kept while the document
 /// and its meshes stay as they are.
@@ -20,6 +23,8 @@ pub struct PartsCache {
     shown: HashMap<Id, Arc<Vec<Group>>>,
     /// By what the table is, its place apart.
     tables: Vec<(PartsTable, Arc<LaidTable>)>,
+    /// By what they are and how their view looks, before any is put by hand.
+    marks: Vec<(MarksKey, Arc<Vec<PartMark>>)>,
 }
 
 impl PartsCache {
@@ -203,6 +208,103 @@ impl Canvas for SheetCanvas<'_> {
         let galley = self.painter.layout_job(job);
         self.painter.add(egui::epaint::TextShape::new(self.point(at), galley, color).with_angle(angle + self.pv.angle()));
     }
+}
+
+/// The marks of a view, from where it stands ([`PartMark`]).
+#[derive(Clone, Debug)]
+pub struct ShownMarks {
+    pub origin: DVec2,
+    pub marks: Vec<PartMark>,
+    /// Paper millimetres per point they are drawn in.
+    scale: f64,
+}
+
+impl ViewsCache {
+    /// Table `t` of `d` laid out ([`PartsCache::table`]).
+    pub fn table(&mut self, ctx: &egui::Context, e: &Editor, d: &Drawing, t: &PartsTable) -> Arc<LaidTable> {
+        self.parts.table(ctx, e, d, t)
+    }
+
+    /// Marks `m` of `d`, as its view shows its parts now.
+    pub fn marks(&mut self, e: &Editor, d: &Drawing, m: &Marks, projection: Projection) -> Option<ShownMarks> {
+        let r = d.resolve_as(m.view, projection)?;
+        let data = self.get(e, m.view, &r);
+        let groups = self.parts.shown(e, d, m.view);
+        let key = (Marks { moved: Vec::new(), ..m.clone() }, e_key(&r), r.scale.to_bits());
+        let kept = self.parts.marks.iter().find(|(k, _)| *k == key).map(|(_, l)| l.clone());
+        let laid = match kept {
+            Some(laid) => laid,
+            None => {
+                let frame = frame_of(&r, data.bx3.map(|(lo, hi)| (lo.truncate(), hi.truncate())));
+                let bounds = |p: &skraft_model::PlacedPart| e.scene().bounds_of(&p.shape).or_else(|| p.shape.vertex_bounds());
+                let laid = Arc::new(skraft_model::drawing::marks::marks(&r, data.centre()?, frame, &data.placed, &groups, m, bounds));
+                self.parts.marks.push((key, laid.clone()));
+                laid
+            }
+        };
+        let mut marks = (*laid).clone();
+        m.put(&mut marks);
+        Some(ShownMarks { origin: r.at, marks, scale: m.text_mm() / paper::TABLE_FONT as f64 })
+    }
+}
+
+/// A leader's and a bubble's line, and the dot on the part (paper millimetres).
+const MARK_LINE_MM: f64 = 0.18;
+const MARK_DOT_MM: f64 = 0.5;
+
+impl ShownMarks {
+    /// Their box on the sheet; none without a mark.
+    pub fn bounds(&self) -> Option<(DVec2, DVec2)> {
+        let boxes = self.marks.iter().map(|m| (m.anchor.min(m.at - m.size / 2.0), m.anchor.max(m.at + m.size / 2.0)));
+        boxes.reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).map(|(lo, hi)| (lo + self.origin, hi + self.origin))
+    }
+
+    /// What they are drawn in on the page: its scale (millimetres a point).
+    pub fn scale(&self) -> f64 {
+        self.scale
+    }
+
+    /// Draws them on `c`, whose origin is where their view stands: the leaders first, under every
+    /// bubble.
+    pub fn draw(&self, c: &mut dyn Canvas, e: &Editor) {
+        let ink = paper::Inks::PAPER.ink;
+        let mm = |v: f64| (v / self.scale) as f32;
+        let at = |p: DVec2| pos2(mm(p.x), mm(-p.y));
+        let line = Stroke::new(mm(MARK_LINE_MM), ink);
+        for m in &self.marks {
+            if let Some(start) = m.leader_start() {
+                c.line(&[at(start), at(m.anchor)], line);
+                c.circle(at(m.anchor), mm(MARK_DOT_MM), ink, Stroke::NONE);
+            }
+        }
+        for m in &self.marks {
+            let color = m.material.and_then(|m| e.document().material(m).ok()).map(|m| m.color);
+            let fill = color.map_or(Color32::WHITE, |[r, g, b]| Color32::from_rgb(r, g, b));
+            if m.round {
+                c.circle(at(m.at), mm(m.size.x / 2.0), fill, line);
+            } else {
+                c.rect(Rect::from_center_size(at(m.at), vec2(mm(m.size.x), mm(m.size.y))), fill, line);
+            }
+            let font = crate::kit::style::semibold(paper::TABLE_FONT);
+            paper::text(c, at(m.at), egui::Align2::CENTER_CENTER, &m.text, font, crate::kit::style::ink_on(fill));
+        }
+    }
+}
+
+/// « Repères »: the marks of a view's parts, picked when it has them already.
+pub fn add_marks(e: &mut Editor, st: &mut SheetState) -> Result<(), String> {
+    let view = view_for_parts(e, st).ok_or_else(|| t!("drawing.no_view_selected"))?;
+    let d = e.document().drawing();
+    let to = d.container_of(view).ok_or_else(|| t!("drawing.no_view_selected"))?;
+    let there = d.elements_in(to).unwrap_or(&[]).iter().find(|el| matches!(&el.kind, ElementKind::Marks(m) if m.view == view));
+    let id = match there {
+        Some(el) if el.hidden || el.locked => return Err(t!("drawing.marks.there")),
+        Some(el) => Some(el.id),
+        None => e.apply(add_numbered(e, to, ElementKind::Marks(Marks::new(view)), &st.parts_defaults))?.and_then(|o| o.element),
+    };
+    st.set_tool(SheetTool::Select);
+    st.selected = id.into_iter().collect();
+    Ok(())
 }
 
 impl SheetState {

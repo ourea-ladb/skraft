@@ -725,7 +725,7 @@ pub(crate) fn option_button(
         ui.painter().rect(rect, visuals.corner_radius, visuals.weak_bg_fill.gamma_multiply(alpha), stroke, egui::StrokeKind::Inside);
     }
     let ink = match swatch {
-        Some(fill) => ink_on(fill),
+        Some(fill) => crate::kit::style::ink_on(fill),
         None if selected => visuals.text_color(),
         None => ui.visuals().text_color(),
     };
@@ -738,14 +738,6 @@ pub(crate) fn option_button(
 pub(super) fn faded(mut stroke: egui::Stroke, alpha: f32) -> egui::Stroke {
     stroke.color = stroke.color.gamma_multiply(alpha);
     stroke
-}
-
-/// The ink readable on `fill`: black on a light colour, white on a dark one (OCL's
-/// `ColorUtils.color_is_dark?`).
-fn ink_on(fill: egui::Color32) -> egui::Color32 {
-    let l = egui::Rgba::from(fill);
-    let luminance = 0.2126 * l.r() + 0.7152 * l.g() + 0.0722 * l.b();
-    if luminance > 0.18 { egui::Color32::BLACK } else { egui::Color32::WHITE }
 }
 
 /// How far apart a [`warning_flag`]'s icon and text are, and how wide its action's part is

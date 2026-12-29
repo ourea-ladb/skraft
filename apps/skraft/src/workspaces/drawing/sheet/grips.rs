@@ -24,6 +24,8 @@ pub(super) enum Handle {
     Size,
     /// A dimension's line (linear) or text (radius, diameter) or arc (angle).
     Dim,
+    /// A part mark's bubble ([`Grip::mark`]).
+    Mark,
 }
 
 impl Handle {
@@ -36,7 +38,7 @@ impl Handle {
             Handle::Side(x, y) | Handle::Scale(x, y) if x == y => C::ResizeNeSw,
             Handle::Side(..) | Handle::Scale(..) => C::ResizeNwSe,
             Handle::Size => C::ResizeVertical,
-            Handle::End(_) | Handle::Dim => C::Move,
+            Handle::End(_) | Handle::Dim | Handle::Mark => C::Move,
         }
     }
 }
@@ -53,6 +55,8 @@ pub(super) struct Grip {
     pub(super) lo: DVec2,
     pub(super) hi: DVec2,
     pub(super) line: Option<DimLine>,
+    /// The bubble taken, and where its view stands.
+    pub(super) mark: Option<(skraft_model::PartMark, DVec2)>,
 }
 
 /// The handles of element `el` (`frame`: its box on the sheet as last drawn), on the sheet.
@@ -194,6 +198,7 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
             ElementKind::Dimension(Dimension { kind, ..dim.clone() })
         }
         (kind @ ElementKind::Dimension(_), Handle::Dim) => kind.dragged(p - g.start),
+        (ElementKind::Marks(m), Handle::Mark) if let Some((mark, origin)) = &g.mark => ElementKind::Marks(m.with_moved(mark, p - *origin)),
         (kind, _) => kind.clone(),
     }
 }
@@ -221,7 +226,21 @@ pub(super) fn handle_at(e: &Editor, st: &mut SheetState, pv: &Paperview, p: egui
         .map(|(h, q)| (h, q, pv.to_screen(q).distance(p)))
         .filter(|(_, _, dist)| *dist <= GRIP_PT)
         .min_by(|a, b| a.2.total_cmp(&b.2))?;
-    Some(Grip { element: el.id, handle, start, from: pv.to_sheet(p), kind: el.kind, lo, hi, line: None })
+    Some(Grip { element: el.id, handle, start, from: pv.to_sheet(p), kind: el.kind, lo, hi, line: None, mark: None })
+}
+
+/// The bubble of part marks under `p` (screen points), theirs picked or not.
+pub(super) fn mark_at(e: &Editor, st: &mut SheetState, pv: &Paperview, p: egui::Pos2) -> Option<Grip> {
+    let element = st.frame_at(p)?;
+    let d = e.document().drawing();
+    let ElementKind::Marks(m) = &d.element(element)?.kind else { return None };
+    let projection = st.projection(d);
+    let shown = st.views.marks(e, d, m, projection)?;
+    let from = pv.to_sheet(p);
+    let mark = shown.marks.into_iter().rev().find(|x| x.holds(from - shown.origin))?;
+    let start = shown.origin + mark.at;
+    let kind = ElementKind::Marks(m.clone());
+    Some(Grip { element, handle: Handle::Mark, start, from, kind, lo: start, hi: start, line: None, mark: Some((mark, shown.origin)) })
 }
 
 impl Grip {
@@ -423,5 +442,5 @@ pub(super) fn sketch_grip(tool: SheetTool, from: DVec2, to: DVec2) -> Grip {
         SheetTool::Circle => (ElementKind::Circle { center: from, radius: from.distance(to) }, Handle::Round(1, 0)),
         _ => (ElementKind::Line { from, to }, Handle::End(1)),
     };
-    Grip { element: Id(0), handle, start: to, from: to, kind, lo: from.min(to), hi: from.max(to), line: None }
+    Grip { element: Id(0), handle, start: to, from: to, kind, lo: from.min(to), hi: from.max(to), line: None, mark: None }
 }

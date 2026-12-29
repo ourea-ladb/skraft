@@ -238,6 +238,7 @@ fn element_box(ctx: &egui::Context, e: &Editor, el: &skraft_model::Element, proj
         ElementKind::View(_) => view_frame(e, &e.document().drawing().resolve_as(el.id, projection)?),
         ElementKind::Dimension(dim) => dim_shape(e, dim, projection)?.bounds(),
         ElementKind::PartsTable(t) => PartsCache::default().table(ctx, e, e.document().drawing(), t).bounds(t.at),
+        ElementKind::Marks(m) => ViewsCache::default().marks(e, e.document().drawing(), m, projection)?.bounds()?,
         ElementKind::Occurrence(_) => return None,
     })
 }
@@ -290,7 +291,7 @@ pub fn sketch_of(ctx: &egui::Context, e: &Editor, id: Id, projection: Projection
                 };
                 s.segments.extend((0..SIDES).map(|k| (on(k), on(k + 1))));
             }
-            ElementKind::Dimension(_) => {}
+            ElementKind::Dimension(_) | ElementKind::Marks(_) => {}
             _ => s.segments.extend((0..4).map(|k| (corners[k], corners[(k + 1) % 4]))),
         }
     }
@@ -443,7 +444,9 @@ fn follows(d: &Drawing, id: Id, others: &[Id], on: fn(&ElementKind) -> Option<Id
 
 /// The elements of `moved` that move themselves, and what they become moved by `offset`.
 fn moves(d: &Drawing, moved: &[Id], offset: DVec2) -> Vec<(Id, ElementKind)> {
-    moved.iter().filter(|id| !carried(d, **id, moved)).filter_map(|id| d.element(*id).map(|el| (*id, el.kind.dragged(offset)))).collect()
+    let own = moved.iter().filter(|id| !carried(d, **id, moved)).filter_map(|id| d.element(*id));
+    // Marks go by themselves nowhere.
+    own.map(|el| (el.id, el, el.kind.dragged(offset))).filter(|(_, el, kind)| el.kind != *kind).map(|(id, _, kind)| (id, kind)).collect()
 }
 
 /// What is asked of the stage for its next frame.
@@ -2037,6 +2040,7 @@ mod tests {
             lo: DVec2::ZERO,
             hi: DVec2::ONE,
             line: None,
+            mark: None,
         };
         assert_eq!(typed_kind(&g, "100", &units).unwrap(), ElementKind::Rect { min: DVec2::new(-60.0, 0.0), max: DVec2::new(40.0, 20.0) });
     }
@@ -2095,6 +2099,7 @@ mod tests {
             lo: DVec2::ZERO,
             hi: DVec2::ZERO,
             line: Some(slanted),
+            mark: None,
         };
         let ElementKind::Dimension(Dimension { kind: DimKind::Linear { offset, .. }, .. }) = regrip(&g, a.at, false) else { panic!() };
         assert!((offset - 10.0).abs() < 1e-9);
@@ -2112,6 +2117,7 @@ mod tests {
             lo: DVec2::new(10.0, 10.0),
             hi: DVec2::new(20.0, 15.0),
             line: None,
+            mark: None,
         };
         // The box 5 mm high for 3.5: its top at 20, twice as high.
         assert_eq!(

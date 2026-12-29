@@ -130,6 +130,7 @@ menu:
     add_view: "New View"
     project_view: "Projected View"
     frame_view: "Frame View"
+    add_marks: "Part Marks"
     add_parts_table: "Parts List"
     tool_text: "Text"
     tool_rect: "Rectangle"
@@ -327,6 +328,7 @@ command_about:
     add_view: "Place a view of the whole model or of selected parts on the sheet."
     project_view: "Place a view projected from the selected view and aligned with it."
     frame_view: "Show the model beyond the frame of the view, to adjust the framing or turn the view."
+    add_marks: "Mark the parts of a view with their numbers from the parts list."
     add_parts_table: "Place on the sheet the list of the parts a view shows, with their numbers."
     tool_text: "Add text to the sheet."
     tool_rect: "Draw a rectangle on the sheet."
@@ -1145,6 +1147,19 @@ drawing:
     arrows_auto: "Automatic"
     arrows_inside: "Inside"
     arrows_outside: "Outside"
+  # The marks of the parts of a view (docs/ui/drawing.md#part-marks).
+  marks:
+    there: "This view already has its marks, hidden or locked"
+    number: "Number"
+    number_and_name: "Number and name"
+    one_per_part: "One per part"
+    coloured: "Color"
+    coloured_tip: "Fill the bubbles with the color of the parts' material"
+    lay_out: "Reposition"
+    lay_out_tip: "Put the marks moved by hand back in their automatic positions"
+    numbers: "Numbers"
+    alike: "Duplicates"
+    number_through: "Number the parts continuously through the whole list: one number per part"
   # The parts list of a view (docs/ui/drawing.md#parts-lists).
   parts_table:
     text_default: "Automatic (%{size})"
@@ -1378,6 +1393,7 @@ panel:
     type_guide: "Guide"
     type_view: "View"
     type_projected_view: "Projected view"
+    type_marks: "$t(menu.drawing.add_marks)"
     type_parts_table: "$t(menu.drawing.add_parts_table)"
     of_view: "Of view"
     type_sheet: "Sheet"

@@ -155,6 +155,7 @@ menu:
     add_view: "Nouvelle vue"
     project_view: "Vue projetée"
     frame_view: "Cadrer la vue"
+    add_marks: "Repères"
     add_parts_table: "Nomenclature"
     tool_text: "Texte"
     tool_rect: "Rectangle"
@@ -367,6 +368,7 @@ command_about:
     add_view: "Poser sur la feuille une vue du modèle entier ou de pièces choisies."
     project_view: "Poser une vue projetée de la vue sélectionnée, alignée sur elle."
     frame_view: "Montrer ce que la vue voit derrière son cadre, pour la cadrer ou la tourner."
+    add_marks: "Repérer les pièces d'une vue par leur numéro dans la liste des pièces."
     add_parts_table: "Poser sur la feuille la liste des pièces que montre une vue, avec leurs numéros."
     tool_text: "Écrire un texte sur la feuille."
     tool_rect: "Tracer un rectangle sur la feuille."
@@ -1262,6 +1264,19 @@ drawing:
     arrows_auto: "Automatiques"
     arrows_inside: "Intérieures"
     arrows_outside: "Extérieures"
+  # The marks of the parts of a view (docs/ui/drawing.md#part-marks).
+  marks:
+    there: "Cette vue a déjà ses repères, masqués ou verrouillés"
+    number: "Numéro"
+    number_and_name: "Numéro et nom"
+    one_per_part: "Un par pièce"
+    coloured: "Couleur"
+    coloured_tip: "Remplir les bulles de la couleur du matériau des pièces"
+    lay_out: "Replacer"
+    lay_out_tip: "Remettre à leur place automatique les repères déplacés à la main"
+    numbers: "Numéros"
+    alike: "En double"
+    number_through: "Numéroter les pièces à la suite dans toute la liste : un numéro par pièce"
   # The parts list of a view (docs/ui/drawing.md#parts-lists).
   parts_table:
     text_default: "Automatique (%{size})"
@@ -1496,6 +1511,7 @@ panel:
     type_guide: "Guide"
     type_view: "Vue"
     type_projected_view: "Vue projetée"
+    type_marks: "$t(menu.drawing.add_marks)"
     type_parts_table: "$t(menu.drawing.add_parts_table)"
     of_view: "De la vue"
     type_sheet: "Feuille"

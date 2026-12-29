@@ -232,6 +232,7 @@ fn icon_of(el: &Element) -> ImageSource<'static> {
             DimKind::Chamfer { .. } => icons::DIM_CHAMFER,
         },
         ElementKind::PartsTable(_) => icons::PARTS_TABLE,
+        ElementKind::Marks(_) => icons::PART_MARKS,
         ElementKind::Occurrence(_) => icons::COMPOSITION,
     }
 }
@@ -248,6 +249,7 @@ fn name_of(d: &Drawing, el: &Element) -> String {
         ElementKind::Image { .. } => t!("panel.entity_info.type_image"),
         ElementKind::Dimension(dim) => super::info::dim_kind_name(&dim.kind),
         ElementKind::PartsTable(_) => t!("panel.entity_info.type_parts_table"),
+        ElementKind::Marks(_) => t!("panel.entity_info.type_marks"),
         ElementKind::Occurrence(i) => d.composition(i.composition).map_or_else(String::new, |b| b.name.clone()),
     }
 }

@@ -288,6 +288,10 @@ impl Document {
                 // A material gone leaves it empty, to be set to another.
                 finite(t.at) && t.text.is_none_or(|h| crate::DIM_TEXT_RANGE.contains(&h))
             }
+            ElementKind::Marks(m) => {
+                self.check_hung(m.view, container)?;
+                m.text.is_none_or(|h| crate::DIM_TEXT_RANGE.contains(&h)) && m.moved.iter().all(|x| finite(x.at))
+            }
             ElementKind::Occurrence(i) => {
                 self.drawing.composition(i.composition).ok_or(Error::NotFound(i.composition))?;
                 if let Container::Composition(b) = container {
