@@ -24,10 +24,11 @@ Als Beispiel dient eine 600 mm lange Traverse mit einem Loch nahe jedem Ende.
 <!-- src: 6ad85ca62eee -->
    ![“Strecken” in der Gruppe “Umgestalten” des Menübands](../images/de/stretch-02-tool.png)
 
-<!-- src: 1b180e96cf40 -->
+<!-- src: f2dd8150069f -->
 2. Das Teil anklicken. Sind bereits Teile ausgewählt, übernimmt das Werkzeug diese Auswahl. Auf
-   jeder Seite des Rahmens um das Teil erscheint ein Griff in der Farbe der Achse. Eine Trennebene
-   verläuft mitten durch das Teil: An dieser Stelle wird das Material länger.
+   jeder Seite des Rahmens um das Teil erscheint ein Griff. Den Mauszeiger kurz auf einem Griff
+   ruhen lassen, um dessen Achse zu wählen. Die Achse wird farbig, und eine Trennebene verläuft
+   mitten durch das Teil. An dieser Stelle wird das Material länger.
 
 <!-- src: 9a363465e470 -->
    ![Der rote Griff am rechten Ende unter dem Mauszeiger und die Trennebene](../images/de/stretch-03-grips.png)
@@ -45,12 +46,45 @@ Als Beispiel dient eine 600 mm lange Traverse mit einem Loch nahe jedem Ende.
 <!-- src: 3d0b8301ca28 -->
    ![Die auf 800 mm gestreckte Traverse: Jedes Loch ist weiterhin 50 mm von seinem Ende entfernt](../images/de/stretch-04-stretched.png)
 
-<!-- src: 66ca43a3641c -->
+<!-- src: 6bd5d9ca8a0c -->
 Die Trennebenen teilen das Teil in Abschnitte. Je weiter ein Abschnitt vom festen Ende entfernt ist,
 desto weiter verschiebt er sich. Länger wird nur das Material, durch das eine Ebene verläuft. Eine
 Ebene lässt sich durch Ziehen verschieben. Ein Klick bei gedrückter Kopiertaste fügt eine Ebene
-hinzu, ein Klick bei gedrückter anderer Taste entfernt eine. Ein Griff zwischen zwei Ebenen
-verschiebt das Material, das zwischen ihnen liegt, und die Gesamtlänge bleibt gleich.
+hinzu, ein Klick bei gedrückter anderer Taste entfernt eine.
+
+<!-- src: 196e272fb41d -->
+Auch ein Abschnitt lässt sich verschieben. Dafür kann er an jeder Stelle entlang der Achse angeklickt
+werden. Unter dem Mauszeiger erscheint er fett, mit einem Pfeil an jedem Ende. Liegt der Abschnitt
+zwischen zwei Ebenen, bleibt die Gesamtlänge beim Verschieben gleich. Liegt er am Ende des Teils,
+verschiebt er dieses Ende wie der Griff, aber von einem frei gewählten Punkt aus.
+
+<!-- src: 2a5fbfda2f30 -->
+### Einen Punkt des Teils ausrichten
+
+<!-- src: 05a184efd0c0 -->
+Der Griff bringt die Stirnfläche an den angeklickten Punkt. Soll ein anderer Punkt dorthin, zum
+Beispiel ein Absatz oder ein Loch, wird stattdessen der Abschnitt am Ende verschoben. Im Beispiel
+soll der Absatz der Ausklinkung mit dem Ende des hinteren Teils fluchten.
+
+<!-- src: 3f42f013bd08 -->
+1. Den Mauszeiger kurz auf dem roten Griff am Ende ruhen lassen und dann auf den Abschnitt zwischen
+   Griff und Trennebene bewegen.
+2. Bei gedrückter Umschalttaste den Startpunkt anklicken, hier die Ecke des Absatzes.
+
+<!-- src: a467e7af0fa2 -->
+   ![Der Abschnitt am Ende, fett dargestellt, mit dem Startpunkt am Absatz](../images/de/stretch-10-section.png)
+
+<!-- src: fc03d19c3726 -->
+3. Die Umschalttaste loslassen und den Zielpunkt anklicken, hier die Ecke des anderen Teils. Der
+   Absatz fluchtet nun mit diesem Punkt, und das Teil ist um dieselbe Strecke länger.
+
+<!-- src: aa0e4343fa7f -->
+   ![Das gestreckte Teil als Linienzeichnung: Der Absatz fluchtet mit dem Ende des anderen Teils](../images/de/stretch-11-aligned.png)
+
+<!-- src: f880951c25ef -->
+Der Startpunkt muss auf derselben Seite der Trennebene liegen wie das Ende, das verschoben wird. Ein
+Punkt auf der anderen Seite bleibt an seinem Platz. In diesem Fall zuerst die Trennebene
+verschieben.
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben
@@ -59,10 +93,10 @@ verschiebt das Material, das zwischen ihnen liegt, und die Gesamtlänge bleibt g
 Die Werte lassen sich direkt eintippen, ohne vorher in ein Feld zu klicken. Sie erscheinen im Feld
 “Maße” und werden mit der Eingabetaste bestätigt (siehe [Werte eingeben](values.md)).
 
-<!-- src: a4b9c64f9039 -->
+<!-- src: 42d9cb3f3787 -->
 - **Länge**: Zum Beispiel `800`. Steht die “Messung” auf “Gesamt”, ist das die Gesamtlänge
   (“Gesamtmaß”). Steht sie auf “Versatz”, ist es das Maß, um das das Teil länger wird (“Versatz”).
-- **Griff zwischen zwei Ebenen**: Die Strecke, um die sich das Material verschiebt.
+- **Abschnitt**: Die Strecke, um die er sich verschiebt, unabhängig von der “Messung”.
 - **Direkt nach dem Strecken**: Wird ein anderes Maß eingegeben, zum Beispiel `700`, wird das
   ursprüngliche Teil neu gestreckt. Das Ganze lässt sich in einem einzigen Schritt rückgängig
   machen. Die Eingabe der Ausgangslänge stellt das ursprüngliche Teil wieder her. Während der
@@ -102,19 +136,20 @@ ausgewählten Instanzen, die dadurch zu einem eigenen Teil werden.
 <!-- src: ee1f0a7847f6 -->
 Die Kopiertaste ist auf dem Mac Option, sonst Strg. Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 
-<!-- src: 7f812786cf6c -->
+<!-- src: efee1da44a6d -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
 | Teil auswählen | Umschalt + Klick | Ein Teil hinzufügen oder entfernen; zum Fortfahren Umschalt loslassen |
 | Teil auswählen | Ziehen | Auswahlrechteck: nach rechts alles, was es ganz enthält; nach links alles, was es berührt |
+| Griffe | Mauszeiger kurz auf einem Griff ruhen lassen | Dessen Achse wählen |
 | Griffe | → ← ↑ | Die rote, grüne oder blaue Achse fixieren |
 | Griffe | Option gehalten | Klicken, um eine Trennebene hinzuzufügen |
 | Griffe | Cmd gehalten | Eine Trennebene anklicken, um sie zu löschen |
-| Griffe | Eine Trennebene ziehen | Die Ebene verschieben oder, bis zum Rand des Teils gezogen, löschen |
+| Griffe | Eine Trennebene abseits der Achse ziehen | Die Ebene verschieben oder, bis zum Rand des Teils gezogen, löschen |
 | Griffe, Strecken | Cmd kurz drücken | Den “Geltungsbereich” auf “Nur diese” umschalten und zurück |
-| Strecken | Option | “Zentriert” ein- oder ausschalten |
+| Strecken | Option | “Zentriert” ein- oder ausschalten (nicht bei einem Abschnitt zwischen zwei Ebenen) |
 | Strecken | Umschalt, Doppelklick | Das letzte Maß erneut verwenden |
-| Innerer Griff | Umschalt gehalten | Den Startpunkt an einer anderen Stelle wählen |
+| Mauszeiger auf einem Abschnitt | Umschalt gehalten | Den Startpunkt an einer anderen Stelle wählen |
 | Alle | Tab | Zur anderen “Messung” wechseln |
 | Alle | Esc | Einen Schritt zurückgehen; im ersten Schritt die Auswahl aufheben |
 | Alle | Eingabe | Eingegebenen Wert übernehmen |
