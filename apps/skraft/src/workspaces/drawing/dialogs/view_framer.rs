@@ -101,7 +101,7 @@ pub fn open(e: &Editor, st: &mut SheetState, id: Id) -> Result<(), String> {
     };
     let mut by_part: HashMap<Id, Vec<Placed>> = HashMap::new();
     let mut corners = Vec::new();
-    for p in e.document().subject_parts(subject) {
+    for p in e.document().subject_parts(skraft_model::Shown { subject, explode: v.explode }) {
         if let Some((lo, hi)) = e.scene().bounds_of(&p.shape) {
             corners.extend(skraft_model::kernel::box_corners(lo, hi).map(|c| p.transform.transform_point3(c)));
         }

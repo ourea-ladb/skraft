@@ -310,7 +310,7 @@ pub fn printed(
     r: &Resolved<'_>,
     dpi: f64,
 ) -> Option<Printed> {
-    let placed = e.document().subject_parts(r.subject);
+    let placed = e.document().subject_parts(r);
     let b = box_of(e, r, &placed)?;
     let frame = frame_of(r, Some((b.0.truncate(), b.1.truncate())));
     let picture = style.picture().then(|| {
@@ -352,11 +352,15 @@ pub fn printed(
     Some(Printed { frame, picture, lines, centre, to_paper })
 }
 
-/// What of a view's look changes its picture and lines: its direction, and a perspective's eye,
+/// [`e_key`]'s.
+pub(super) type LookKey = [u64; 20];
+
+/// What of a view's look changes its picture and lines: how far apart its parts are, its direction, and a perspective's eye,
 /// opening and frame.
-pub(super) fn e_key(r: &Resolved<'_>) -> [u64; 19] {
+pub(super) fn e_key(r: &Resolved<'_>) -> LookKey {
     let f = &r.frame;
-    let mut k = [0u64; 19];
+    let mut k = LookKey::default();
+    k[19] = r.explode.to_bits();
     for (i, v) in [f.right, f.up, f.forward].iter().enumerate() {
         k[3 * i..3 * i + 3].copy_from_slice(&v.to_array().map(f64::to_bits));
     }

@@ -32,6 +32,7 @@ fn base(look: Look) -> ElementKind {
         crop: None,
         transparent: false,
         tangent_edges: Default::default(),
+        explode: 0.0,
     })
 }
 
@@ -47,6 +48,7 @@ fn projected(base: Id, side: Side) -> ElementKind {
         crop: None,
         transparent: false,
         tangent_edges: Default::default(),
+        explode: 0.0,
     })
 }
 
@@ -201,6 +203,7 @@ fn views_refuse_loops_perspective_bases_and_bad_values() {
         crop: None,
         transparent: false,
         tangent_edges: Default::default(),
+        explode: 0.0,
     });
     assert!(matches!(add(&mut h, s, gone).unwrap_err(), Error::Invalid(Refusal::BadElement)));
 }
@@ -705,6 +708,7 @@ fn a_drawing_goes_through_the_file() {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            explode: 0.0,
         }),
     )
     .unwrap();
@@ -1255,4 +1259,47 @@ fn each_part_a_view_shows_has_its_mark() {
     h.apply(Operation::SetElement { element: id, kind: ElementKind::Marks(put.clone()) }).unwrap();
     let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
     assert_eq!(back.drawing().element(id).unwrap().kind, ElementKind::Marks(put));
+}
+
+#[test]
+fn an_exploded_view_moves_its_parts_from_the_middle() {
+    let (mut h, s, view, [shelf, copy, side]) = shelves();
+    let explode = |h: &mut History, by: f64| {
+        let ElementKind::View(v) = h.document().drawing().element(view).unwrap().kind.clone() else { panic!() };
+        h.apply(Operation::SetElement { element: view, kind: ElementKind::View(View { explode: by, ..v }) })
+    };
+    let places = |h: &History| {
+        let doc = h.document();
+        doc.subject_parts(&doc.drawing().resolve(view).unwrap())
+    };
+    let before = places(&h);
+    explode(&mut h, 1.0).unwrap();
+    let after = places(&h);
+    let centre = |p: &PlacedPart| {
+        let (lo, hi) = p.shape.bounds().unwrap();
+        p.transform.transform_point3((lo + hi) / 2.0)
+    };
+    let all: Vec<_> = before.iter().map(|p| (p, p.shape.bounds().unwrap())).collect();
+    let (lo, hi) =
+        all.iter().map(|(p, (lo, hi))| kernel::placed_bounds(&p.transform, *lo, *hi)).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).unwrap();
+    for (a, b) in before.iter().zip(&after) {
+        let middle = (lo + hi) / 2.0;
+        assert!((centre(b) - middle).distance((centre(a) - middle) * 1.5) < 1e-6, "half as far again from the middle");
+    }
+    // A projected view takes it; a dimension between two parts is not drawn, on one part it is.
+    let right = add(&mut h, s, projected(view, Side::Right)).unwrap();
+    assert_eq!(h.document().drawing().resolve(right).unwrap().explode, 1.0);
+    let doc = h.document();
+    let anchor = |id: Id, v: u32| {
+        let p = before.iter().find(|p| p.path == EntityPath::root(id)).unwrap();
+        doc.anchor(p, Entity::Vertex, v, p.shape.vertex_points()[v as usize]).unwrap()
+    };
+    let r = doc.drawing().resolve(view).unwrap();
+    assert!(doc.moved_apart(&r, &anchor(shelf, 0), &anchor(side, 0)) && doc.moved_apart(&r, &anchor(shelf, 0), &anchor(copy, 0)));
+    assert!(!doc.moved_apart(&r, &anchor(shelf, 0), &anchor(shelf, 1)));
+    assert!(!doc.moved_apart(r.subject, &anchor(shelf, 0), &anchor(side, 0)), "as in the model");
+    // Kept by the file, refused out of bounds.
+    let back = Document::from_json(&doc.to_json().unwrap()).unwrap();
+    assert_eq!(back.drawing().resolve(view).unwrap().explode, 1.0);
+    assert!(explode(&mut h, 3.5).is_err() && explode(&mut h, f64::NAN).is_err());
 }

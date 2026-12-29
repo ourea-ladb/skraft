@@ -713,7 +713,7 @@ fn previewed(e: &Editor, st: &SheetState, s: &OnSheet<'_>, aim: Option<Aim>, off
         _ => None,
     };
     match st.moving {
-        _ if let Some((id, kind)) = gripped => {
+        _ if let Some((id, kind)) = gripped.or_else(|| st.trying.clone()) => {
             let mut d = e.document().drawing().clone();
             if let Some(el) = d.element_mut(id) {
                 el.kind = kind;
@@ -959,7 +959,12 @@ fn dimension_tool(
                 }
             }
             if clicked && let Some((v, a, _)) = hit {
-                st.picks.push((v, a));
+                let apart = |r: Resolved<'_>| st.picks.first().is_some_and(|(_, first)| e.document().moved_apart(&r, first, &a));
+                if drawing.resolve_as(v, projection).is_some_and(apart) {
+                    e.refuse(t!("drawing.dim.apart_refused"));
+                } else {
+                    st.picks.push((v, a));
+                }
             }
         } else if let Some(mut dim) = dimension_of(e, drawing, &mut st.views, tool, &st.picks, at, projection) {
             // A linear one's line snapped as its handle's (the pointer is on it): on a
@@ -982,7 +987,7 @@ fn dimension_tool(
             // Where a click puts it.
             if let Some((r, c)) = view_map(e, drawing, &mut st.views, dim.view, projection) {
                 let shape = skraft_model::drawing::dims::shape(e.document(), &r, c, &dim);
-                if !shape.unseen {
+                if shape.drawn() {
                     draw_dim(painter, &lv, &shape);
                 }
             }
@@ -1023,6 +1028,7 @@ fn place_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
                     crop: None,
                     transparent: false,
                     tangent_edges: Default::default(),
+                    explode: 0.0,
                 };
                 if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::View(view) }) {
                     st.selected = o.element.into_iter().collect();
@@ -1084,6 +1090,7 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
                 crop: None,
                 transparent,
                 tangent_edges,
+                explode: 0.0,
             };
             if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::View(view) }) {
                 st.selected = o.element.into_iter().collect();

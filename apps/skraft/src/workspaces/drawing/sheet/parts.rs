@@ -12,7 +12,7 @@ use crate::kit::paper::{self, Canvas, Edges, Table, Title};
 use crate::workspaces::common::parts_table::{Column, chip, table_of, title, title_text};
 
 /// What marks are laid out from: what they show, how their view looks and its scale.
-type MarksKey = (Marks, [u64; 19], u64);
+type MarksKey = (Marks, LookKey, u64);
 
 /// What the parts list says of the document and of what its views show, kept while the document
 /// and its meshes stay as they are.

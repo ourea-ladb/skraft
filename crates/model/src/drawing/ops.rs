@@ -13,7 +13,7 @@ use super::{
 };
 use crate::document::{name_base, numbered_name};
 use crate::props::is_key;
-use crate::{ComponentKind, Document, EntityPath, Error, Id, PlacedPart, Refusal, Result, Value};
+use crate::{ComponentKind, Document, EXPLODE_MAX, EntityPath, Error, Id, PlacedPart, Refusal, Result, Shown, Value};
 
 /// What a field's value is set on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,8 +29,10 @@ impl Document {
         &self.drawing
     }
 
-    /// The parts a view of `subject` shows, in the subject's axes, the hidden ones left out.
-    pub fn subject_parts(&self, subject: &Subject) -> Vec<PlacedPart> {
+    /// The parts a view shows, in its subject's axes, the hidden ones left out, moved apart when
+    /// it is exploded.
+    pub fn subject_parts<'a>(&self, shown: impl Into<Shown<'a>>) -> Vec<PlacedPart> {
+        let Shown { subject, explode } = shown.into();
         let mut out = match subject {
             Subject::Model => self.placed_parts(),
             Subject::Component(c) => match self.component(*c).map(|c| &c.kind) {
@@ -61,6 +63,7 @@ impl Document {
             }
         };
         out.retain(|p| p.hidden_at.is_none());
+        super::explode::move_apart(self, &mut out, explode);
         out
     }
 
@@ -250,7 +253,8 @@ impl Document {
                         Subject::Occurrences(paths) => !paths.is_empty(),
                     };
                     let crop_ok = v.crop.is_none_or(|c| finite(c.lo) && finite(c.hi) && c.hi.cmpgt(c.lo).all());
-                    look_ok && subject_ok && crop_ok && scale.is_finite() && *scale > 0.0 && finite(*at)
+                    let explode_ok = (0.0..=EXPLODE_MAX).contains(&v.explode);
+                    look_ok && subject_ok && crop_ok && explode_ok && scale.is_finite() && *scale > 0.0 && finite(*at)
                 }
                 ViewKind::Projected { base, distance, .. } => {
                     if Some(*base) == own || own.is_some_and(|o| self.drawing.projections_of(o).contains(base)) {

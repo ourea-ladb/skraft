@@ -5,6 +5,7 @@
 
 mod clipboard;
 pub mod dims;
+mod explode;
 pub mod marks;
 mod ops;
 mod parts;
@@ -16,6 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use glam::{DAffine2, DVec2};
 use serde::{Deserialize, Serialize};
 
+pub use explode::{EXPLODE_MAX, Shown};
 pub use marks::{MARK_TEXT_MM, Marks, MovedMark, PartMark};
 pub use ops::FieldOn;
 pub use parts::{PartsTable, TABLE_TEXT_MM, TableColumn};
@@ -368,6 +370,8 @@ pub struct Resolved<'a> {
     pub at: DVec2,
     /// Its frame around `at`, when it is not the whole subject (a base view's alone).
     pub crop: Option<Crop>,
+    /// How far apart its base view moves its parts ([`Shown`]).
+    pub explode: f64,
 }
 
 /// The most nested projections (a projected view of a projected view…).
@@ -502,7 +506,7 @@ impl Drawing {
                             at += Side::dir(side) * distance;
                         }
                     }
-                    return Some(Resolved { subject, frame, perspective, scale: *scale, at, crop });
+                    return Some(Resolved { subject, frame, perspective, scale: *scale, at, crop, explode: view.explode });
                 }
                 ViewKind::Projected { base, side, distance } => {
                     if chain.len() >= MAX_CHAIN {
@@ -516,8 +520,8 @@ impl Drawing {
     }
 
     /// What hangs on view `id`, at any depth: the views projected from it, the dimensions
-    /// measured through them, their parts
-    /// lists and marks. They are all in its container.
+    /// measured through them,
+    /// their parts lists and marks. They are all in its container.
     pub fn projections_of(&self, id: Id) -> Vec<Id> {
         let Some(list) = self.container_of(id).and_then(|c| self.elements_in(c)) else { return Vec::new() };
         let views: Vec<(Id, Id)> = list.iter().filter_map(|e| e.kind.hung_on().map(|base| (e.id, base))).collect();

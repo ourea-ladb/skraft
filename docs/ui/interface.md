@@ -310,6 +310,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   (OpenCutList's info alert: « Ce calepinage se limite aux 2 pièces cochées. »), across the
   body, its text centred and wrapped, on the selection's ground in its colour as the rows checked,
   a part in semibold (`notice_parts` cuts a catalog's text at a mark for it).
+- **`slider`**: a value slid between two bounds by tenths, its figures beside it (a view's
+  « Éclaté »), as wide in all as a field.
 - **`warning_flag`**: a warning and the action that clears it, one rounded zone
   (OpenCutList's « Épaisseur non standard | + »): the warning's icon and text in the warning's
   colour on a faint ground of it, a mini button high, then, after a thin line, the action's

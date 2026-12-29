@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use skraft_kernel::names::{FaceMap, FaceTag};
 use skraft_kernel::topo::{ChamferSize, EdgeShape, Turned};
 
-use crate::{Document, Id, Part, PlacedPart, Subject};
+use crate::{Document, Id, Part, PlacedPart, Shown};
 
 /// A dimension's text height when the drawing gives none (paper millimetres).
 pub const DIM_TEXT_MM: f64 = 3.5;
@@ -249,11 +249,11 @@ impl Document {
         Some(Anchor { path: chain(placed), part: placed.part, entity, names, at })
     }
 
-    /// Anchor `a` found again in `subject` as the model is now (its subject's axes): the vertex
+    /// Anchor `a` found again in what is shown as the model is now (its subject's axes): the vertex
     /// or edge of its names nearest its point, else (no names) the nearest of its kind within
     /// a hundredth of the part's size; none: an orphan.
-    pub fn find(&self, subject: &Subject, a: &Anchor) -> Option<Found> {
-        let (t, part, index) = self.locate(subject, a)?;
+    pub fn find<'a>(&self, shown: impl Into<Shown<'a>>, a: &Anchor) -> Option<Found> {
+        let (t, part, index) = self.locate(shown, a)?;
         let shape = part.shape();
         Some(match a.entity {
             Entity::Vertex => Found::Point(t.transform_point3(*shape.vertex_points().get(index as usize)?)),
@@ -265,8 +265,8 @@ impl Document {
 
     /// Face anchor `a`'s other silhouette seen along `forward` (the subject's axes): the anchor
     /// of a diameter's other side.
-    pub fn silhouette_across(&self, subject: &Subject, a: &Anchor, forward: DVec3) -> Option<Anchor> {
-        let (t, part, index) = self.locate(subject, a).filter(|_| a.entity == Entity::Face)?;
+    pub fn silhouette_across<'a>(&self, shown: impl Into<Shown<'a>>, a: &Anchor, forward: DVec3) -> Option<Anchor> {
+        let (t, part, index) = self.locate(shown, a).filter(|_| a.entity == Entity::Face)?;
         let local = t.inverse().transform_vector3(forward);
         let lines = part.shape().face_turned(index)?.silhouettes(local);
         let mine = nearest_line(lines.clone(), a.at)?;
@@ -278,8 +278,8 @@ impl Document {
 
     /// The radius of the cylinder beside edge anchor `a`'s straight edge, its axis along it (a
     /// round's tangent line), and the edge's point nearest the one picked (the subject's axes).
-    pub fn find_cylinder(&self, subject: &Subject, a: &Anchor) -> Option<(f64, DVec3)> {
-        let (t, part, index) = self.locate(subject, a).filter(|_| a.entity == Entity::Edge)?;
+    pub fn find_cylinder<'a>(&self, shown: impl Into<Shown<'a>>, a: &Anchor) -> Option<(f64, DVec3)> {
+        let (t, part, index) = self.locate(shown, a).filter(|_| a.entity == Entity::Edge)?;
         let shape = part.shape();
         let radius = shape.edge_cylinder(index)?;
         Some((radius, t.transform_point3(foot(&shape.edge_shape(index)?, a.at))))
@@ -287,17 +287,32 @@ impl Document {
 
     /// The size of the chamfer edge anchor `a` bounds, and the edge's point nearest the one
     /// picked (the subject's axes).
-    pub fn find_chamfer(&self, subject: &Subject, a: &Anchor) -> Option<(ChamferSize, DVec3)> {
-        let (t, part, index) = self.locate(subject, a).filter(|_| a.entity == Entity::Edge)?;
+    pub fn find_chamfer<'a>(&self, shown: impl Into<Shown<'a>>, a: &Anchor) -> Option<(ChamferSize, DVec3)> {
+        let (t, part, index) = self.locate(shown, a).filter(|_| a.entity == Entity::Edge)?;
         let shape = part.shape();
         let size = shape.edge_chamfer(index)?;
         Some((size, t.transform_point3(foot(&shape.edge_shape(index)?, a.at))))
     }
 
-    /// Where anchor `a` is in `subject`: its part's placement, its part, its vertex, edge, face
+    /// Are the parts anchors `a` and `b` are on moved apart by what is shown? What is between them
+    /// is then not the model's.
+    pub fn moved_apart<'a>(&self, shown: impl Into<Shown<'a>>, a: &Anchor, b: &Anchor) -> bool {
+        let shown = shown.into();
+        if shown.explode <= 0.0 || (a.part == b.part && a.path == b.path) {
+            return false;
+        }
+        let (now, model) = (self.subject_parts(shown), self.subject_parts(shown.subject));
+        let shift = |a: &Anchor| {
+            let i = model.iter().position(|p| p.part == a.part && chain(p) == a.path)?;
+            Some(now[i].transform.translation - model[i].transform.translation)
+        };
+        shift(a).zip(shift(b)).is_some_and(|(a, b)| a.distance(b) > 1e-6)
+    }
+
+    /// Where anchor `a` is in what is shown: its part's placement, its part, its vertex, edge, face
     /// or centre.
-    fn locate(&self, subject: &Subject, a: &Anchor) -> Option<(glam::DAffine3, &Part, u32)> {
-        let placed = self.subject_parts(subject).into_iter().find(|p| p.part == a.part && chain(p) == a.path)?;
+    fn locate<'a>(&self, shown: impl Into<Shown<'a>>, a: &Anchor) -> Option<(glam::DAffine3, &Part, u32)> {
+        let placed = self.subject_parts(shown).into_iter().find(|p| p.part == a.part && chain(p) == a.path)?;
         let part = self.part(a.part).ok()?;
         let shape = part.shape();
         let points = shape.vertex_points();

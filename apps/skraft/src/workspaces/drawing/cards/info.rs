@@ -127,6 +127,8 @@ fn element_rows(
         ui.label(t!("panel.entity_info.value"));
         if s.orphan {
             ui.colored_label(ui.visuals().error_fg_color, t!("drawing.dim.orphan")).on_hover_text(t!("drawing.dim.orphan_tip"));
+        } else if s.apart {
+            ui.label(t!("drawing.dim.apart")).on_hover_text(t!("drawing.dim.apart_tip"));
         } else if s.unseen {
             ui.label(format!("{} ({})", s.text, t!("drawing.dim.unseen"))).on_hover_text(t!("drawing.dim.unseen_tip"));
         } else {
@@ -580,6 +582,7 @@ fn view_rows(
         ViewKind::Projected { .. } => projected_view_rows(ui, d, id, view),
     }
     if let ViewKind::Base { look, .. } = &view.kind {
+        explode_row(ui, id, view, field, st, actions);
         ui.label(t!("panel.entity_info.view_frame"));
         let automatic = view.crop.is_none() && look.frame().1.is_none();
         ui.label(if automatic { t!("drawing.frame_auto") } else { t!("drawing.frame_free") });
@@ -618,6 +621,34 @@ fn view_rows(
             }
         }
     });
+    ui.end_row();
+}
+
+/// How far apart a base view's parts are (docs/ui/drawing.md#exploded-views): the sheet follows
+/// the slider, the document takes where it is let go.
+fn explode_row(
+    ui: &mut egui::Ui,
+    id: Id,
+    view: &View,
+    field: f32,
+    st: &mut crate::workspaces::drawing::sheet::SheetState,
+    actions: &mut Vec<Action>,
+) {
+    field_label(ui, t!("panel.entity_info.view_explode"));
+    let mut explode = match &st.trying {
+        Some((of, ElementKind::View(v))) if *of == id => v.explode,
+        _ => view.explode,
+    };
+    let slider =
+        crate::kit::widgets::slider(ui, &mut explode, 0.0..=skraft_model::EXPLODE_MAX, field).tip(t!("panel.entity_info.view_explode_tip"));
+    crate::kit::handles::publish(|| "drawing_view_explode".into(), slider.rect);
+    let kind = ElementKind::View(View { explode, ..view.clone() });
+    st.trying = None;
+    if slider.dragged() {
+        st.trying = Some((id, kind));
+    } else if explode != view.explode {
+        actions.push(Action::Apply(Operation::SetElement { element: id, kind }));
+    }
     ui.end_row();
 }
 

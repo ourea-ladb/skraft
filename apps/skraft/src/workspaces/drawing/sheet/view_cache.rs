@@ -9,7 +9,7 @@ pub struct ViewsCache {
     pub(super) key: (u64, u64),
     /// By view and the direction it looks along: a composition's projected view looks its
     /// presentation's way (docs/ui/drawing.md#compositions).
-    pub(super) views: HashMap<(Id, [u64; 19]), Arc<ViewData>>,
+    pub(super) views: HashMap<(Id, LookKey), Arc<ViewData>>,
     /// What the parts list says of them.
     pub(super) parts: PartsCache,
 }
@@ -171,7 +171,7 @@ impl ViewsCache {
         self.views
             .entry((id, e_key(r)))
             .or_insert_with(|| {
-                let placed = e.document().subject_parts(r.subject);
+                let placed = e.document().subject_parts(r);
                 let mut by_part: HashMap<Id, Vec<Placed>> = HashMap::new();
                 for p in &placed {
                     by_part.entry(p.part).or_default().push((p.transform, p.shown()));
@@ -240,7 +240,7 @@ pub fn images_of(e: &Editor, parts: &[(Id, Vec<Placed>)]) -> Arc<[String]> {
 /// depth (along its forward); its parts' exact boxes' corners, projected. None while nothing is
 /// known of them.
 pub fn subject_box3(e: &Editor, r: &Resolved<'_>) -> Option<(DVec3, DVec3)> {
-    box_of(e, r, &e.document().subject_parts(r.subject))
+    box_of(e, r, &e.document().subject_parts(r))
 }
 
 /// The box of `placed` seen in `r`'s frame.

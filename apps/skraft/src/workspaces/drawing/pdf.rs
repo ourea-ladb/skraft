@@ -229,7 +229,9 @@ fn print_dimension(
     font: &Font,
 ) {
     let at = |p: DVec2| page_point(p, h);
-    let Some(s) = crate::workspaces::drawing::sheet::dim_shape(e, dim, shown.projection) else { return };
+    let Some(s) = crate::workspaces::drawing::sheet::dim_shape(e, dim, shown.projection).filter(|s| s.drawn()) else {
+        return;
+    };
     let grey = if s.orphan { 0 } else { 25 };
     let lines: Vec<Vec<DVec2>> = s.lines.iter().map(|[a, b]| vec![*a, *b]).collect();
     polylines(surface, &lines, |q| at(*q), stroke(DIM_MM, grey, None));
@@ -374,6 +376,7 @@ mod tests {
                 crop: None,
                 transparent: false,
                 tangent_edges: Default::default(),
+                explode: 0.0,
             })
         };
         let base =
@@ -531,6 +534,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            explode: 0.0,
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());

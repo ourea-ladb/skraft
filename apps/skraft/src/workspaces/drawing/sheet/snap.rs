@@ -389,7 +389,7 @@ pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Op
             let d = e.document().drawing();
             let projection = st.projection(d);
             let (r, c) = view_map(e, d, &mut st.views, dim.view, projection)?;
-            let find = |x: &skraft_model::Anchor| e.document().find(r.subject, x);
+            let find = |x: &skraft_model::Anchor| e.document().find(&r, x);
             let sight = skraft_model::drawing::dims::Sight::of(&r, c);
             let ends = skraft_model::drawing::dims::linear_ends(&sight, find(a), find(b), a.at, b.at);
             // At its points' middle: the same everywhere but in perspective.

@@ -378,6 +378,14 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
             });
         });
     });
+    entry(ui, "slider", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 1, "slider(value, range, width)", |ui| {
+                let mut value = 1.0;
+                crate::kit::widgets::slider(ui, &mut value, 0.0..=3.0, 140.0)
+            });
+        });
+    });
     entry(ui, "warning_flag", |ui| {
         row(ui, |ui| {
             let label = t!("gallery.sample.label");

@@ -42,6 +42,8 @@ pub struct DimShape {
     pub orphan: bool,
     /// A point it measures is behind a perspective's eye: not drawn.
     pub unseen: bool,
+    /// The parts it measures are moved apart by an exploded view: not drawn either.
+    pub apart: bool,
     /// The value measured (model millimetres, or degrees), none for an orphan.
     pub value: Option<f64>,
     /// Where its handle is (docs/ui/drawing.md#handles): a linear one's line middle, a
@@ -50,6 +52,11 @@ pub struct DimShape {
 }
 
 impl DimShape {
+    /// Is it drawn?
+    pub fn drawn(&self) -> bool {
+        !self.unseen && !self.apart
+    }
+
     /// Its extent on the sheet.
     pub fn bounds(&self) -> (DVec2, DVec2) {
         let half = DVec2::from_angle(self.text_angle) * text_width(&self.text, self.text_mm) / 2.0;
@@ -578,7 +585,7 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
     };
     // An anchor found, or where it was picked (an orphan).
     let mut orphan = false;
-    let mut find = |a: &Anchor| match doc.find(r.subject, a) {
+    let mut find = |a: &Anchor| match doc.find(r, a) {
         Some(found) => Some(found),
         None => {
             orphan = true;
@@ -617,9 +624,9 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             s.text = if *diameter { format!("Ø {}", units.format(value)) } else { units.format(value) };
             linear_drawn(&mut s, fa, fb, along, dim, k);
         }
-        DimKind::Radius { edge, diameter, at } if matches!(doc.find(r.subject, edge), Some(Found::Edge(EdgeShape::Line { .. }))) => {
+        DimKind::Radius { edge, diameter, at } if matches!(doc.find(r, edge), Some(Found::Edge(EdgeShape::Line { .. }))) => {
             // A cylinder's straight edge (a round seen across its axis): a leader to it.
-            let found = doc.find_cylinder(r.subject, edge);
+            let found = doc.find_cylinder(r, edge);
             let radius = found.map_or(0.0, |(radius, _)| radius);
             let (value, text) = radius_text(units, radius, *diameter);
             leader(&mut s, see(found.map_or(edge.at, |(_, q)| q)), *at, k);
@@ -628,7 +635,7 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             orphan |= found.is_none();
         }
         DimKind::Chamfer { edge, at } => {
-            let found = doc.find_chamfer(r.subject, edge);
+            let found = doc.find_chamfer(r, edge);
             leader(&mut s, see(found.map_or(edge.at, |(_, q)| q)), *at, k);
             s.value = found.map(|(c, _)| c.legs[1]);
             s.text = found.map_or_else(|| "?".into(), |(c, _)| chamfer_text(&c, |v| units.format(v)));
@@ -750,6 +757,10 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
     }
     s.orphan = orphan;
     s.unseen = unseen;
+    s.apart = match &dim.kind {
+        DimKind::Linear { a, b, .. } | DimKind::Angle { a, b, .. } => doc.moved_apart(r, a, b),
+        DimKind::Radius { .. } | DimKind::Chamfer { .. } => false,
+    };
     if orphan && !s.text.ends_with('?') {
         s.text.push_str(" ?");
     }

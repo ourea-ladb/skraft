@@ -411,6 +411,21 @@ pub(crate) fn badge_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, ba
     shown.inner
 }
 
+/// A value slid between two bounds by tenths, its figures beside, `width` wide in all.
+pub(crate) fn slider(ui: &mut egui::Ui, value: &mut f64, range: std::ops::RangeInclusive<f64>, width: f32) -> egui::Response {
+    /// Its figures' room.
+    const FIGURES: f32 = 36.0;
+    ui.scope(|ui| {
+        let gap = ui.spacing().item_spacing.x;
+        ui.spacing_mut().slider_width = (width - FIGURES - gap).max(40.0);
+        ui.spacing_mut().interact_size.x = FIGURES;
+        ui.add(
+            egui::Slider::new(value, range).step_by(0.1).fixed_decimals(1).custom_formatter(|v, _| skraft_i18n::number(&format!("{v:.1}"))),
+        )
+    })
+    .inner
+}
+
 /// A row's name (a body's, a component's) edited in place in its navigator row (docs/model/bodies.md#body-names), under the key
 /// `id`: the name `current` wholly selected as it opens, to be typed over. Enter or a click away
 /// gives the text typed — empty: the name cleared —, Esc nothing: `Some` once done, `Some(None)`

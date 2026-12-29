@@ -94,7 +94,7 @@ pub(super) fn pick_at(
             }
         };
         // The first pick's straight edge, in the subject's axes: what a second edge runs along.
-        let along = first.filter(|_| tool == SheetTool::Linear).and_then(|(_, a)| e.document().find(r.subject, a)?.line(r.frame.forward));
+        let along = first.filter(|_| tool == SheetTool::Linear).and_then(|(_, a)| e.document().find(&r, a)?.line(r.frame.forward));
         let pick = ViewPick { e, id, r: &r, data: &data, snaps, sight: dims::Sight::of(&r, centre), seen, along, tool, p, reach };
         // A vertex or a centre first (linear), else an edge, else a turned face's silhouette; a linear
         // dimension's silhouette also beats another silhouette's face of this view.
@@ -276,7 +276,7 @@ pub(super) fn pick_mark(
     (view, anchor): &(Id, skraft_model::Anchor),
 ) -> Option<Vec<DVec2>> {
     let (r, centre) = view_map(e, d, views, *view, projection)?;
-    let found = e.document().find(r.subject, anchor)?;
+    let found = e.document().find(&r, anchor)?;
     Some(match found.line(r.frame.forward) {
         Some((a, b)) => vec![on_sheet(&r, centre, a), on_sheet(&r, centre, b)],
         None => vec![on_sheet(&r, centre, found.point())],
@@ -295,7 +295,7 @@ pub(super) fn dimension_of(
 ) -> Option<Dimension> {
     let (view, _) = picks.first()?;
     let (r, centre) = view_map(e, d, views, *view, projection)?;
-    let found = |a: &skraft_model::Anchor| e.document().find(r.subject, a);
+    let found = |a: &skraft_model::Anchor| e.document().find(&r, a);
     let kind = match (tool, picks) {
         (SheetTool::Linear, [(_, a), (_, b)]) => {
             let sight = dims::Sight::of(&r, centre);
@@ -310,7 +310,7 @@ pub(super) fn dimension_of(
         }
         // A cylinder's silhouette: its diameter, a linear dimension across to the other one.
         (SheetTool::Diameter, [(_, a)]) if a.entity == Entity::Face => {
-            let b = e.document().silhouette_across(r.subject, a, r.frame.forward)?;
+            let b = e.document().silhouette_across(&r, a, r.frame.forward)?;
             let sight = dims::Sight::of(&r, centre);
             let ends = dims::linear_ends(&sight, Some(found(a)?), Some(found(&b)?), a.at, b.at);
             let (orient, offset, across) = dims::linear_offset(&sight, Orient::Aligned, ends.a, ends.b, p);
@@ -319,13 +319,13 @@ pub(super) fn dimension_of(
         (SheetTool::Radius | SheetTool::Diameter, [(_, edge)]) => {
             // A circle's centre, or a cylinder's edge where it was picked.
             let c = match found(edge)? {
-                Found::Edge(skraft_model::kernel::topo::EdgeShape::Line { .. }) => e.document().find_cylinder(r.subject, edge)?.1,
+                Found::Edge(skraft_model::kernel::topo::EdgeShape::Line { .. }) => e.document().find_cylinder(&r, edge)?.1,
                 found => found.point(),
             };
             DimKind::Radius { edge: edge.clone(), diameter: tool == SheetTool::Diameter, at: p - on_sheet(&r, centre, c) }
         }
         (SheetTool::Chamfer, [(_, edge)]) => {
-            let (_, q) = e.document().find_chamfer(r.subject, edge)?;
+            let (_, q) = e.document().find_chamfer(&r, edge)?;
             DimKind::Chamfer { edge: edge.clone(), at: p - on_sheet(&r, centre, q) }
         }
         (SheetTool::Angle, [(_, a), (_, b)]) => {

@@ -611,7 +611,7 @@ fn draw_dimension(
     let r = d.resolve_as(dim.view, shown.projection)?;
     let centre = views.get(e, dim.view, &r).centre()?;
     let shape = skraft_model::drawing::dims::shape(e.document(), &r, centre, dim);
-    if shape.unseen {
+    if !shape.drawn() {
         return None;
     }
     let rect = draw_dim(painter, pv, &shape);
