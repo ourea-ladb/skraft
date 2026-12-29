@@ -23,7 +23,7 @@ pointer, as the quick tools' card
 ## The commands
 
 The standard views (one button opening their menu), zoom extents, perspective / parallel (lit in
-perspective), X-ray, section, grid, axes, guides, silhouettes, show hidden; then the level's
+perspective), X-ray, shadows, section, grid, axes, guides, silhouettes, show hidden; then the level's
 group: hide the rest of the model, hide the rest of the part, the combined result. Pinned by
 default: views, zoom extents, perspective, X-ray, section and the level's group. The Materials panel is not in it: a panel, not a view setting (`view.materials`, from
 the command palette or a shortcut, shows it).

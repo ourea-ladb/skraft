@@ -125,8 +125,9 @@ reste affiché.
 
 ## Voir le résultat combiné
 
-Une pièce ouverte montre ses [corps](bodies.md) en transparence : les bruts très clairs, les
-usinages en rouge. C'est ce qu'il faut pour les choisir, mais on voit mal la pièce qu'ils font.
+Une pièce ouverte montre ses [corps](bodies.md) en transparence : les bruts en gris clair,
+les usinages en rouge, quelle que soit la matière de la pièce. C'est ce qu'il faut pour les
+choisir, mais on voit mal la pièce qu'ils font.
 Ici, une planche avec une poche et une rainure.
 
 ![Les corps de la planche ouverte](../images/fr/view-09-bodies.png)
@@ -149,7 +150,8 @@ Dans le ▾ de la barre de vue ou la [« Palette de commandes »](palette.md) :
 - « Grille » montre une grille au sol ;
 - « Axes » montre ou masque les axes ;
 - « Guides » montre ou masque les guides ;
-- « Silhouettes » trace le contour apparent des faces courbes, comme le flanc d'un cylindre.
+- « Silhouettes » trace le contour apparent des faces courbes, comme le flanc d'un cylindre ;
+- « Ombres » éclaire le modèle comme un soleil, avec les ombres qu'il porte.
 
 **Les arêtes tangentes** séparent deux faces qui se prolongent sans angle : un arrondi et les
 faces qu'il raccorde, par exemple. Elles sont dessinées atténuées, dans un ton à peine plus
@@ -161,6 +163,16 @@ sombre que la pièce, pour ne pas faire croire à une arête vive.
 arêtes), « Atténuées » (par défaut) ou « Masquées ». Masquées, elles restent atténuées sur ce
 qu'on voit en transparence — les corps d'une pièce ouverte, « Rayon X » —, sans quoi un arrondi
 perdrait sa forme. Le réglage est enregistré avec le document.
+
+**Les ombres** donnent du relief à un meuble ouvert : on voit d'un coup d'œil la profondeur
+d'une niche ou l'avancée d'un plateau. Le soleil est fixe, devant le modèle, un peu à droite et
+en hauteur : les ombres ne bougent pas quand on tourne la vue. Les arêtes prennent alors la
+couleur de leur pièce, en plus sombre.
+
+![Un caisson ouvert, « Ombres » activées](../images/fr/shadows-01-cabinet.png)
+
+Ce qu'une coupe enlève ne porte plus d'ombre, et ce qu'on voit en transparence (« Rayon X »,
+les corps d'une pièce ouverte) n'en porte pas. Le réglage est enregistré avec le document.
 
 **La grille** est posée sur le sol de ce qu'on modifie, autour de l'endroit regardé, et
 s'efface vers ses bords. Ses divisions suivent les unités du document : de dix en dix en

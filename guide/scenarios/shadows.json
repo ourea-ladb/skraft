@@ -1,0 +1,29 @@
+{
+  "summary": "An open cabinet lit from the sun, with the shadows it casts (guide/fr/view.md).",
+  "steps": [
+    {"note": "An open cabinet, 600 × 400 × 800: two sides, a bottom, a top, a back, a divider and the shelf over it, in 18 mm boards.", "call": "view.camera", "params": {"view": "iso"}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [0, 0, 0]}}, {"click": {"at": [18, 400, 0]}}, {"vcb": "800"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [582, 0, 0]}}, {"click": {"at": [600, 400, 0]}}, {"vcb": "800"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [18, 0, 0]}}, {"click": {"at": [582, 392, 0]}}, {"vcb": "18"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [18, 0, 782]}}, {"click": {"at": [582, 392, 782]}}, {"vcb": "18"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [18, 392, 0]}}, {"click": {"at": [582, 400, 0]}}, {"vcb": "800"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [300, 20, 18]}}, {"vcb": "18;372"}, {"vcb": "402"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [18, 20, 420]}}, {"click": {"at": [582, 392, 420]}}, {"vcb": "18"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "model.geometry", "params": {"volume": false}, "expect": {"/total": 7}},
+    {"note": "Painted in a wood's colour.", "call": "model.materials.add", "params": {"name": "Chêne", "color": [214, 166, 104]}, "expect": {"/material": 30}},
+    {"call": "model.materials.choose", "params": {"material": 30}},
+    {"call": "view.camera", "params": {"view": "front", "fit": true}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "paint"}, {"click": {"at": [9, 0, 300]}}, {"click": {"at": [591, 0, 300]}}, {"click": {"at": [100, 0, 9]}}, {"click": {"at": [100, 0, 791]}}, {"click": {"at": [100, 392, 600]}}, {"click": {"at": [100, 20, 429]}}, {"click": {"at": [309, 20, 200]}}, {"tool": "select"}]}},
+    {"call": "model.context.select", "params": {"ids": []}},
+    {"note": "Seen from the front right, « Ombres » on.", "call": "view.camera", "params": {"perspective": true, "eye": [1550, -1700, 1350], "target": [300, 200, 400], "fit": true}},
+    {"call": "app.run", "params": {"id": "view.shadows"}, "window": true},
+    {"shot": "shadows-01-cabinet"}
+  ]
+}

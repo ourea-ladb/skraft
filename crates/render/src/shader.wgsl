@@ -25,6 +25,10 @@ struct Globals {
     grid_origin: vec4<f32>, // xy: the frame's origin from the centre, in the plane
     grid_color: vec4<f32>,
     grid_ratios: vec4<f32>, // each level's spacing over the one before, from the finest
+    // The shadows (shadow.rs's `ShadowGlobals`).
+    shadow_map: mat4x4<f32>, // camera coordinates to the sun map's clip space
+    sun: vec4<f32>,          // towards the sun
+    shadow: vec4<f32>,       // x: on; y: how far off its face a point is looked up; z: something casts
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -64,6 +68,26 @@ struct Instance {
     @location(15) t2: vec4<f32>,
 };
 
+@group(0) @binding(6) var sun_map: texture_depth_2d;
+@group(0) @binding(7) var sun_sampler: sampler_comparison;
+
+// How much of the sun reaches the camera-space point `p` of a face of unit normal `n` (0–1).
+fn sunlit(p: vec3<f32>, n: vec3<f32>) -> f32 {
+    if (g.shadow.z < 0.5) {
+        return 1.0;
+    }
+    let q = (g.shadow_map * vec4<f32>(p + n * g.shadow.y, 1.0)).xyz;
+    let uv = vec2<f32>(0.5 + 0.5 * q.x, 0.5 - 0.5 * q.y);
+    let texel = 1.25 / f32(textureDimensions(sun_map).x);
+    var lit = 0.0;
+    for (var i = -1; i <= 1; i++) {
+        for (var j = -1; j <= 1; j++) {
+            lit += textureSampleCompareLevel(sun_map, sun_sampler, uv + vec2<f32>(f32(i), f32(j)) * texel, q.z);
+        }
+    }
+    return lit / 9.0;
+}
+
 // Is the camera-space point `p` cut away by the section?
 fn cut(p: vec3<f32>) -> bool {
     return g.section.x > 0.5 && dot(g.clip.xyz, p) + g.clip.w > 0.0;
@@ -89,6 +113,13 @@ struct FaceOut {
     @location(9) local_normal: vec3<f32>,
 };
 
+// The palette entry a face shows: its own paint, else its placement's material; the placement's
+// when forced (no entry left under the flag is the default colour).
+fn colour_of(paint: u32, material: u32) -> u32 {
+    let forced = material != NO_MATERIAL && (material & FORCED) != 0u;
+    return select(select(material, paint, paint != NO_MATERIAL), material & ~FORCED, forced);
+}
+
 @vertex
 fn vs_face(@location(0) pos: vec3<f32>, @location(1) normal: vec3<f32>, @location(2) paint: u32, inst: Instance) -> FaceOut {
     let model = mat4x4<f32>(inst.m0, inst.m1, inst.m2, inst.m3);
@@ -106,10 +137,7 @@ fn vs_face(@location(0) pos: vec3<f32>, @location(1) normal: vec3<f32>, @locatio
     let texture = mat3x3<f32>(inst.t0.xyz, inst.t1.xyz, inst.t2.xyz);
     out.local = texture * pos + vec3<f32>(inst.t0.w, inst.t1.w, inst.t2.w);
     out.local_normal = texture * normal;
-    // The face's own colour, else its placement's; the placement's when forced (no entry left
-    // under the flag is the default colour).
-    let forced = inst.material != NO_MATERIAL && (inst.material & FORCED) != 0u;
-    out.colour = select(select(inst.material, paint, paint != NO_MATERIAL), inst.material & ~FORCED, forced);
+    out.colour = colour_of(paint, inst.material);
     return out;
 }
 
@@ -306,7 +334,14 @@ fn shade(in: FaceOut, facing: bool, caps: bool, hatch: f32) -> vec4<f32> {
     let view = normalize(-in.world);
     let head = max(dot(n, view), 0.0);
     let sky = 0.5 + 0.5 * dot(n, g.up.xyz);
-    let light = 0.30 + 0.45 * head + 0.15 * max(dot(n, g.key.xyz), 0.0) + 0.10 * sky;
+    var light = 0.30 + 0.45 * head + 0.15 * max(dot(n, g.key.xyz), 0.0) + 0.10 * sky;
+    if (g.shadow.x > 0.5) {
+        let sun = dot(n, g.sun.xyz);
+        light = 0.18 + 0.06 * head + 0.10 * sky;
+        if (sun > 0.0) {
+            light += 0.78 * sun * sunlit(in.world, n);
+        }
+    }
     let shaded = base * light;
     return vec4<f32>(mix(shaded, in.tint.rgb, in.tint.a), 1.0);
 }
@@ -554,6 +589,8 @@ struct EdgeOut {
     @location(3) @interpolate(flat) dash: vec2<f32>,
     // Its ink: the edges', or the tangent joins', see-through (docs/render/look.md#tangent-edges).
     @location(4) @interpolate(flat) ink: vec4<f32>,
+    // Its visible face's palette entry: its ink's colour with the shadows on (`edge_ink`).
+    @location(5) @interpolate(flat) colour: u32,
 };
 
 // A dashed edge's period on screen, in half widths (`g.viewport.z`), and its dash's share.
@@ -562,7 +599,7 @@ const EDGE_DASH_SHARE: f32 = 0.6;
 
 // A segment of an edge (lib.rs's `Segment`): its ends (`w`: how far along its edge, model
 // units; 0 at both for a silhouette's), and the outward normals of the two triangles along it
-// (`w`: 1, 0 when there is none).
+// (`w`: 1, 0 when there is none; 2 in `n1` on a tangent join; plus its face's paint, `paint_of`).
 struct EdgeSegment {
     a: vec4<f32>,
     b: vec4<f32>,
@@ -572,6 +609,12 @@ struct EdgeSegment {
 
 // The drawn mesh's segments: its B-rep edges', or its silhouette candidates'.
 @group(1) @binding(0) var<storage, read> segments: array<EdgeSegment>;
+
+// A triangle's face paint, from its normal's `w` (lib.rs's `painted`).
+fn paint_of(w: f32) -> u32 {
+    let entry = u32(w) >> 2u;
+    return select(entry - 1u, NO_MATERIAL, entry == 0u);
+}
 
 // A corner of a segment's quad (4 corners, indexed: lib.rs's `SEGMENT_INDICES`): its end (k & 1)
 // and its side (-1, then +1), half a width past each end so that joints have no notch, at the
@@ -598,7 +641,7 @@ fn band(vi: u32, inst: Instance, outline: bool, all: bool) -> EdgeOut {
     if (!all && seg.n1.w != 0.0 && seg.n2.w != 0.0 && !front1 && !front2) {
         return none;
     }
-    let soft = seg.n1.w > 1.5;
+    let soft = (u32(seg.n1.w) & 3u) == 2u;
     // Seen through (`all`), they stay: a round would lose its shape.
     if (soft && !all && g.edge_flags.x > 0.5) {
         return none;
@@ -608,6 +651,8 @@ fn band(vi: u32, inst: Instance, outline: bool, all: bool) -> EdgeOut {
     out.clip = wide(g.proj * pa, g.proj * pb, corner, g.viewport.z, true, !soft);
     out.tint = inst.tint;
     out.ink = select(vec4<f32>(g.edge.rgb, 1.0), g.edge_soft, soft);
+    // As its face's (`vs_face`), the one of its two turned to the eye.
+    out.colour = colour_of(paint_of(select(seg.n2.w, seg.n1.w, front1 || seg.n2.w == 0.0)), inst.material);
     out.world = select(pa.xyz, pb.xyz, corner.x > 0.5);
     // Its dashes: in model units along the edge, a power of two near the period on screen (the
     // same from one segment to the next), so they follow it as the view turns.
@@ -641,12 +686,21 @@ fn vs_silhouette(@builtin(vertex_index) vi: u32, inst: Instance) -> EdgeOut {
     return band(vi, inst, true, true);
 }
 
+// An edge's ink under its tint: with the shadows on, its face's colour, darker.
+fn edge_ink(in: EdgeOut) -> vec3<f32> {
+    var ink = in.ink.rgb;
+    if (g.shadow.x > 0.5) {
+        ink = coloured(in.colour, front_colour(in.colour)) * 0.10;
+    }
+    return mix(ink, in.tint.rgb, in.tint.a);
+}
+
 @fragment
 fn fs_edge(in: EdgeOut) -> @location(0) vec4<f32> {
     if (cut(in.world)) {
         discard;
     }
-    return vec4<f32>(mix(in.ink.rgb, in.tint.rgb, in.tint.a), mix(in.ink.a, 1.0, in.tint.a));
+    return vec4<f32>(edge_ink(in), mix(in.ink.a, 1.0, in.tint.a));
 }
 
 // The same, dashed (a linked body's): along the edge, or on screen for a silhouette.
@@ -665,7 +719,7 @@ fn fs_edge_dashed(in: EdgeOut) -> @location(0) vec4<f32> {
     if (t > EDGE_DASH_SHARE) {
         discard;
     }
-    return vec4<f32>(mix(in.ink.rgb, in.tint.rgb, in.tint.a), mix(in.ink.a, 1.0, in.tint.a));
+    return vec4<f32>(edge_ink(in), mix(in.ink.a, 1.0, in.tint.a));
 }
 
 // The same, see-through (what the eraser would take).
@@ -674,7 +728,7 @@ fn fs_edge_faint(in: EdgeOut) -> @location(0) vec4<f32> {
     if (cut(in.world)) {
         discard;
     }
-    return vec4<f32>(mix(in.ink.rgb, in.tint.rgb, in.tint.a), g.section.w * mix(in.ink.a, 1.0, in.tint.a));
+    return vec4<f32>(edge_ink(in), g.section.w * mix(in.ink.a, 1.0, in.tint.a));
 }
 
 // ---- world-space coloured lines (grid, axes, tool previews) -----------------------------------

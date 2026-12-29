@@ -203,6 +203,27 @@ pub(super) fn point_in_polygon_2d(p: DVec3, polygon: &[DVec3], check_border: boo
     inside
 }
 
+/// `q`, a corner an overlay left of `rings` some of which were grown by [`GROW`], put back where
+/// they have it as they were: on a corner of theirs, else where two of their edges cross.
+pub(super) fn ungrown(q: [f64; 2], rings: &[Vec<[f64; 2]>]) -> [f64; 2] {
+    let at = DVec3::new(q[0], q[1], 0.0);
+    let point = |p: &[f64; 2]| DVec3::new(p[0], p[1], 0.0);
+    let nearest = |points: &mut dyn Iterator<Item = DVec3>| {
+        points.filter(|p| same(*p, at)).min_by(|a, b| a.distance(at).total_cmp(&b.distance(at))).map(|p| [p.x, p.y])
+    };
+    if let Some(corner) = nearest(&mut rings.iter().flatten().map(point)) {
+        return corner;
+    }
+    let edges: Vec<Line> = rings
+        .iter()
+        .flat_map(|r| (0..r.len()).map(move |i| (point(&r[i]), point(&r[(i + 1) % r.len()]))))
+        .filter(|&(a, b)| valid(b - a) && segment_distance_2d(at, a, b) < 2.0 * GROW)
+        .map(|(a, b)| Line { point: a, direction: b - a })
+        .collect();
+    let crossings = edges.iter().enumerate().flat_map(|(i, a)| edges[..i].iter().map(move |b| (a, b)));
+    nearest(&mut crossings.filter(|(a, b)| !parallel(a.direction, b.direction)).filter_map(|(a, b)| line_line(a, b))).unwrap_or(q)
+}
+
 fn segment_distance_2d(p: DVec3, a: DVec3, b: DVec3) -> f64 {
     let (dx, dy) = (b.x - a.x, b.y - a.y);
     let l2 = dx * dx + dy * dy;

@@ -1009,6 +1009,7 @@ impl Viewport {
         palette.push(theme.machining);
         palette.push(theme.machining_failed);
         palette.push(theme.intersect);
+        palette.push(theme.blank);
         Colours { palette, textures, overlays, tool_slot, layers }
     }
 
@@ -1173,7 +1174,8 @@ impl Viewport {
                             Look::Tool | Look::LinkedTool => tool_slot,
                             Look::FailedTool => tool_slot + 1,
                             Look::Intersect => tool_slot + 2,
-                            Look::Shape | Look::Blank | Look::LinkedBlank => slot(p.material),
+                            Look::Shape => slot(p.material),
+                            Look::Blank | Look::LinkedBlank => tool_slot + 3,
                         },
                     })
                     .collect(),
@@ -1258,6 +1260,7 @@ impl Viewport {
             overlays: &overlays,
             edges: true,
             silhouettes: display.silhouettes,
+            shadows: display.shadows,
             section: view.section.map(|s| render::Section { origin: s.origin, normal: s.normal }),
             cap_shade: theme.cap_shade,
             hatch_opacity: theme.hatch_opacity,
@@ -1356,7 +1359,8 @@ struct Colours {
     palette: Vec<[f32; 4]>,
     textures: Vec<[f32; 4]>,
     overlays: Vec<[f32; 4]>,
-    /// The first of an open part's tools' entries.
+    /// The first of an open part's bodies' entries: a machining, one that failed, an
+    /// intersection, a blank.
     tool_slot: u32,
     /// The textures' images ready, a layer each.
     layers: Vec<String>,

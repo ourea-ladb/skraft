@@ -24,10 +24,10 @@ This example uses a 600 mm rail with a hole near each end.
 <!-- src: 6ad85ca62eee -->
    ![“Stretch” in the ribbon's “Reshape” group](../images/en/stretch-02-tool.png)
 
-<!-- src: 1b180e96cf40 -->
+<!-- src: f2dd8150069f -->
 2. Click the part. If parts are already selected, the tool uses them. A grip appears on each face of
-   the part's bounding box, in the color of the axis, and a cutting plane crosses the part in the
-   middle. This is where the material gets longer.
+   the part's bounding box. Pause on a grip to choose its axis. The axis takes on its color, and a
+   cutting plane crosses the part in the middle. This is where the material gets longer.
 
 <!-- src: 9a363465e470 -->
    ![The red grip at the right end, under the pointer, and the cutting plane](../images/en/stretch-03-grips.png)
@@ -45,11 +45,42 @@ This example uses a 600 mm rail with a hole near each end.
 <!-- src: 3d0b8301ca28 -->
    ![The rail stretched to 800 mm: each hole is still 50 mm from its end](../images/en/stretch-04-stretched.png)
 
-<!-- src: 66ca43a3641c -->
-Cutting planes divide the part into sections. Each section moves by its share of the stretch, and
-only the material that crosses a plane gets longer. Drag a plane to move it, hold the copy key to
-add one, or hold the alternate key to remove one. A grip between two planes moves the material
-between them without changing the total length.
+<!-- src: 6bd5d9ca8a0c -->
+Cutting planes divide the part into sections. The farther a section is from the fixed end, the more
+it moves, and only the material that crosses a plane gets longer. Drag a plane to move it, hold the
+copy key to add one, or hold the alternate key to remove one.
+
+<!-- src: 196e272fb41d -->
+You can also grab a section anywhere along the axis. When you hover over it, it appears in bold, with
+an arrow at each end. A section between two planes moves without changing the total length. A section
+at the end of the part pulls that end just as its grip does, but from any point you choose.
+
+<!-- src: 2a5fbfda2f30 -->
+### Aligning a point of the part
+
+<!-- src: 05a184efd0c0 -->
+The grip brings the end face to the point you click. To bring another point there, such as a shoulder
+or a hole, pull the end section instead. In this example, the shoulder of the notch must line up with
+the end of the part behind it.
+
+<!-- src: 3f42f013bd08 -->
+1. Pause on the red grip at the end, then hover over the section between that grip and the cutting
+   plane.
+2. Hold Shift and click the starting point, here the corner of the shoulder.
+
+<!-- src: a467e7af0fa2 -->
+   ![The end section in bold, with its starting point on the shoulder](../images/en/stretch-10-section.png)
+
+<!-- src: fc03d19c3726 -->
+3. Release Shift and click the target point, here the corner of the other part. The shoulder lines up
+   with it, and the part gets longer by the same distance.
+
+<!-- src: aa0e4343fa7f -->
+   ![The stretched part, drawn as lines: the shoulder is level with the end of the other part](../images/en/stretch-11-aligned.png)
+
+<!-- src: f880951c25ef -->
+The starting point must be on the same side of the cutting plane as the end you pull. A point on the
+other side stays in place. In that case, move the cutting plane first.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -58,10 +89,10 @@ between them without changing the total length.
 Just start typing: there is no field to click first. The values appear in the “Measurements”, and
 Enter applies them (see [Typing values](values.md)).
 
-<!-- src: a4b9c64f9039 -->
+<!-- src: 42d9cb3f3787 -->
 - **The length**: for example `800`. This is the “Overall length” if “Measure” is set to “Overall”,
   or the length to add (“Offset”) if it is set to “Offset”.
-- **A grip between two planes**: the distance to move the material.
+- **A section**: the distance to move it, whatever “Measure” is set to.
 - **Right after stretching**: type another value, such as `700`, to redo the stretch from the
   original part. A single undo reverts it. Type the original length to restore the part as it was.
   During the computation, the part does not change on screen and an arc spins on its grip.
@@ -101,19 +132,20 @@ which become a separate part.
 On a Mac, the copy key is Option and the alternate key is Cmd. On other systems, they are Ctrl and
 Alt.
 
-<!-- src: 7f812786cf6c -->
+<!-- src: efee1da44a6d -->
 | Step | Key | Effect |
 |---|---|---|
 | Selecting the part | Shift + click | Add or remove a part. Release Shift to continue |
 | Selecting the part | Drag | Selection rectangle: drag right to select what is fully inside, or left to select everything it touches |
+| Grips | Pause on a grip | Choose its axis |
 | Grips | → ← ↑ | Lock the red, green or blue axis |
 | Grips | Hold Option | Click to add a cutting plane |
 | Grips | Hold Cmd | Click a cutting plane to remove it |
-| Grips | Drag a cutting plane | Move the plane, or remove it by dragging it to the edge of the part |
+| Grips | Drag a cutting plane, away from the axis | Move the plane, or remove it by dragging it to the edge of the part |
 | Grips, stretching | Tap Cmd | Switch the “Scope” to or from “This One” |
-| Stretching | Option | Turn “Centered” on or off |
+| Stretching | Option | Turn “Centered” on or off (not for a section between two planes) |
 | Stretching | Shift, or double-click | Use the last dimension again |
-| Inner grip | Hold Shift | Choose a starting point somewhere else |
+| Hovering over a section | Hold Shift | Choose a starting point somewhere else |
 | Any | Tab | Switch to the other “Measure” |
 | Any | Esc | Go back one step, or clear the selection at the first step |
 | Any | Enter | Apply the value you typed |
