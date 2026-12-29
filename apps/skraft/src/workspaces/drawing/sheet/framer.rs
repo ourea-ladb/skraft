@@ -9,6 +9,7 @@ use skraft_tools::navigation::Button;
 use glam::DQuat;
 
 use super::*;
+use crate::kit::icons;
 use crate::kit::navigate::{GESTURE_GAP, factor_of, moves};
 use crate::prefs::Navigation;
 use crate::workspaces::drawing::dialogs::view_picker::first_path;
@@ -24,14 +25,15 @@ const DEFAULT_FOCAL: f64 = 50.0;
 const FOCAL: (f64, f64) = (14.0, 200.0);
 /// How far below its view the bar stands (points).
 const BAR_GAP: f32 = 14.0;
-const DIRECTIONS: [(Direction, &str); 7] = [
-    (Direction::Front, "front"),
-    (Direction::Back, "back"),
-    (Direction::Left, "left"),
-    (Direction::Right, "right"),
-    (Direction::Top, "top"),
-    (Direction::Bottom, "bottom"),
-    (Direction::Iso, "iso"),
+/// The directions, in the 3D view's order, with its icons.
+const DIRECTIONS: [(Direction, &str, egui::ImageSource<'static>); 7] = [
+    (Direction::Top, "top", icons::VIEW_TOP),
+    (Direction::Bottom, "bottom", icons::VIEW_BOTTOM),
+    (Direction::Front, "front", icons::VIEW_FRONT),
+    (Direction::Right, "right", icons::VIEW_RIGHT),
+    (Direction::Back, "back", icons::VIEW_BACK),
+    (Direction::Left, "left", icons::VIEW_LEFT),
+    (Direction::Iso, "iso", icons::VIEW_ISO),
 ];
 
 /// The view active on the sheet (never saved).
@@ -742,35 +744,36 @@ fn bar(ui: &mut egui::Ui, room: egui::Rect, at: egui::Pos2, f: &mut ViewFramer) 
                 ui.spacing_mut().item_spacing = egui::vec2(4.0, 6.0);
                 let (frame, lens) = f.look.frame();
                 ui.horizontal(|ui| {
-                    use crate::kit::widgets::{Segment, segmented};
+                    use crate::kit::style::{BAR_BUTTON, BAR_ICON, Tip};
+                    use crate::kit::widgets::{IconButton, Look as ButtonLook, Segment, TextButton, segmented_sized};
                     // The directions, none lit when the view looks along none of them.
                     let directions: Vec<Segment> = DIRECTIONS
                         .iter()
-                        .map(|(d, _)| {
+                        .map(|(d, _, icon)| {
                             let along = Frame::of(*d).forward;
                             let on = f.look == Look::Standard(*d) || (lens.is_some() && (frame.forward - along).length() < 1e-6);
-                            Segment::new(&d.label(), "", None, on)
+                            Segment::image(&d.label(), "", icon.clone(), on)
                         })
                         .collect();
                     let id = ui.make_persistent_id("view_framer_directions");
-                    if let Some(i) = segmented(ui, id, &directions, |i| format!("view_framer.dir:{}", DIRECTIONS[i].1)) {
+                    let handle = |i: usize| format!("view_framer.dir:{}", DIRECTIONS[i].1);
+                    if let Some(i) = segmented_sized(ui, id, &directions, (BAR_BUTTON, BAR_ICON), handle) {
                         f.look_along(DIRECTIONS[i].0);
                         pressed = true;
                     }
-                });
-                ui.horizontal(|ui| {
-                    use crate::kit::widgets::{Segment, TextButton, segmented};
-                    // Parallel or perspective; no perspective for a view with projections.
-                    let perspective_tip = if f.projected { t!("drawing.framer.has_projections") } else { String::new() };
-                    let lenses = [
-                        Segment::new(&t!("drawing.framer.parallel"), "", None, lens.is_none()),
-                        Segment::new(&t!("drawing.framer.perspective"), &perspective_tip, None, lens.is_some()).enabled(!f.projected),
-                    ];
-                    let id = ui.make_persistent_id("view_framer_lens");
-                    match segmented(ui, id, &lenses, |i| ["view_framer.parallel", "view_framer.perspective"][i].to_owned()) {
-                        Some(0) => f.switch_to_parallel(),
-                        Some(_) => f.switch_to_perspective(),
-                        None => {}
+                    ui.separator();
+                    // Lit in perspective, as the 3D view's; none for a view with projections.
+                    let lens_button = IconButton::new(icons::PERSPECTIVE, BAR_BUTTON, BAR_ICON).look(ButtonLook::Bar);
+                    let r = lens_button.lit(lens.is_some()).enabled(!f.projected).show(ui);
+                    crate::kit::handles::publish_enabled(|| "view_framer.perspective".into(), r.rect, !f.projected);
+                    let tip = if f.projected { t!("drawing.framer.has_projections") } else { t!("toolbar.perspective") };
+                    if r.tip(tip).clicked() && !f.projected {
+                        if lens.is_some() {
+                            f.switch_to_parallel()
+                        } else {
+                            f.switch_to_perspective()
+                        }
+                        pressed = true;
                     }
                     ui.separator();
                     // An automatic frame shows it all already.

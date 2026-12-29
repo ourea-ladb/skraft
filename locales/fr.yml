@@ -1310,8 +1310,6 @@ drawing:
     empty: "Cette vue ne montre rien"
     show_all: "Tout montrer"
     fit_frame: "Ajuster le cadre"
-    parallel: "Parallèle"
-    perspective: "Perspective"
     has_projections: "Une vue dont d'autres sont projetées reste parallèle"
   picker:
     title_new: "Que montre la nouvelle vue ?"

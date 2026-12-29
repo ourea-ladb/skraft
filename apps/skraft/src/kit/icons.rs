@@ -78,6 +78,7 @@ icon!(SHADOWS, "shadows");
 icon!(XRAY, "xray");
 icon!(VIEWS, "views");
 icon!(VIEW_TOP, "view_top");
+icon!(VIEW_BOTTOM, "view_bottom");
 icon!(VIEW_FRONT, "view_front");
 icon!(VIEW_RIGHT, "view_right");
 icon!(VIEW_BACK, "view_back");

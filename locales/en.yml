@@ -1193,8 +1193,6 @@ drawing:
     empty: "There is nothing in this view"
     show_all: "Show All"
     fit_frame: "Fit Frame"
-    parallel: "Parallel"
-    perspective: "Perspective"
     has_projections: "This view must stay parallel, because other views are projected from it"
   picker:
     title_new: "What should the new view show?"
