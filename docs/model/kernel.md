@@ -21,6 +21,9 @@ or the way an operation reaches it.
 - A solid's **volume and exact box**, once measured (`Solid::volume`, `Solid::bounds`), are
   kept with it, never saved: its record does not change. **Why:** `model.geometry` asks them
   at every call ([Volumes](../control-protocol.md#volumes)).
+  The interface asks `Solid::known_bounds`, never `Solid::bounds`: the web's has no kernel, and
+  the desktop's would compute on its thread. It gives the exact box once the scene has kept the
+  one that came with the solid's display (`Solid::keep_bounds`), its vertices' until then.
 - Every kernel runs with **all of SolidCore's opt-in fixes** of upstream SMLib defects
   (`UpstreamFixes::all()`, `engine::kernel()`; named once for the calls `solidcore-ops` makes,
   `session::set_fixes`), as SolidCraft runs them. **Why:** they are off by default (upstream's

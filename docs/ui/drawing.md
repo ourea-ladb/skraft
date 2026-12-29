@@ -104,7 +104,8 @@ projected view takes its base's when made.
 What a view shows — its parts, its box, what its lines are computed from — is kept per view
 and direction (a composition's projected view looks its presentation's way) for the history's
 revision and the meshes' generation (`sheet::ViewsCache`): a sheet drawn again computes none of
-it.
+it. Its dimensions as drawn are kept there too. **Why:** finding what one measures walks every
+part the view shows, 5 to 15 times longer on an exploded view or a group's.
 
 ### Choosing what a view shows
 
