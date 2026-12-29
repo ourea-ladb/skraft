@@ -976,7 +976,8 @@ visible and clickable there; a shortcut is only a complement (Tab cycles the fir
 in its place greyed, its value kept (`Segment::enabled`), so that the bar keeps its size; Tab
 and its hint pass it over (`Editor::first_choice`, the one both read). The status bar keeps the guidance for the current step; what Tab does is not written in the tools' hints but added by the editor
 (`Editor::tab_hint`): « · Tab : <choice> → <the value it gives> », only while the tool shows a
-choice — none for a part placed once ([Data model](../model/data-model.md)). Tab and Shift+Tab
+choice — none for a part placed once ([Data model](../model/data-model.md)). A tool without a choice may
+give Tab one of its toggles instead (`Tool::tab_toggle`): « · Tab : <toggle> ». Tab and Shift+Tab
 never reach egui's keyboard navigation while no text field has the focus (`App::raw_input_hook`
 takes them out for the tool): egui would focus the first widget, then keep every key from the
 tool. In a text field they move between fields; a shortcut being captured or a modal dialog gets
@@ -1021,6 +1022,9 @@ test changes an option like a click does.
   and sizes side by side would take the bar's width.
 - **Over « Capturer »'s dimmed view the cards stay opaque** (`style::hover_card_over`): a
   translucent card turns muddy there.
+- **A tool with a box of all its options** (the flat exports', `ToolKind::flat_format`) shows its
+  toggles in a group named « Options », as OpenCutList's bar, ending with « Plus… » (`option:all`),
+  which opens the box. The bar and the box set the same values.
 - **Two kinds of options**: **settings** (the scope…), remembered per tool in the user
   preferences (`tool_options`), read by the tool from its `Cx`; and the **gesture's state**
   (copy, for Move and Rotate), which the tool holds itself and which is not remembered.

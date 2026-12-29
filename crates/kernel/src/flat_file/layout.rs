@@ -43,13 +43,25 @@ pub struct LineStyle {
 pub const DEPTH: &str = "{depth}";
 pub const DIAMETER: &str = "{diameter}";
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FlatLayout {
     pub format: FlatFormat,
     /// The one its numbers are in.
     pub unit: LengthUnit,
     /// In a DXF, each contour at its depth in Z, the part's top at 0; else all at 0.
     pub depth_to_z: bool,
+    /// Does the outline follow all that is cut at the edge, none of it apart: for a machine cutting
+    /// along one line, a laser?
+    #[serde(default)]
+    pub one_outline: bool,
+    /// The file's origin is the part's, else its outline's lower left corner; a sheet's file has
+    /// the sheet's corner.
+    #[serde(default)]
+    pub from_part: bool,
+    /// How far a machining open at the edge runs past it when its body does not tell, mm; 0: not
+    /// at all.
+    #[serde(default)]
+    pub overflow: f64,
     pub outline: LineStyle,
     /// A cutout: what runs right through and is no bore.
     pub through: LineStyle,

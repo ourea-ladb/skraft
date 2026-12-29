@@ -8,13 +8,13 @@ use std::sync::Arc;
 use glam::{DAffine3, DMat3, DVec2, DVec3};
 use skraft_i18n::{t, tp};
 use skraft_kernel::flat_file::{ANCHOR, DEPTH, DIAMETER, FlatDrawing, FlatFormat, FlatLayout, LineStyle, Rgb};
-use skraft_kernel::projection::{Projection, ProjectionTask, Region2, ToolSource, loop_points, parted};
+use skraft_kernel::projection::{Blank, Projection, ProjectionTask, Region2, ToolSource, loop_points, parted};
 use skraft_kernel::{LengthUnit, Solid};
-use skraft_model::{Direction, EntityPath, Frame, Part};
+use skraft_model::{BodyOccurrence, BodySource, Direction, EntityPath, Frame, Part, Sign};
 
 use super::kit::face::{Face, face_triangles};
 use super::kit::face_aim::{Hold, axes_on, line_along, line_ends, side_near};
-use super::{Command, Cursor, Cx, GREEN, INK, MAGENTA, OptionChoice, OptionValue, Preview, RED, TipKind, Tool};
+use super::{BLACK, Command, Cursor, Cx, GREEN, INK, MAGENTA, OptionValue, Preview, RED, TipKind, Tool, WHITE};
 use super::{ToolInput, ToolKind, ToolOption, alt_key, translucent};
 use crate::draw::{BOLD, Brush, Drawer, Drawing, Ends, Pen};
 use crate::editor::file_name;
@@ -23,8 +23,6 @@ use crate::infer::Curve;
 /// The saved choices: where the file's origin is, how far an open pocket's tool runs past the edge.
 pub const ORIGIN: &str = "origin";
 pub const OVERFLOW: &str = "overflow";
-const CORNER: &str = "corner";
-const PART: &str = "part";
 
 /// What is drawn of a projection stands this near its curves (mm).
 const SAG: f64 = 0.02;
@@ -40,26 +38,85 @@ const PATIENCE: f64 = 0.15;
 const OUTLINE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 const THROUGH: [f32; 4] = [0.68, 0.227, 1.0, 1.0];
 const CLEARED: [f32; 4] = [0.212, 0.212, 1.0, 1.0];
-/// An overflow computed, apart from one drawn (magenta).
-const COMPUTED: [f32; 4] = [1.0, 0.25, 0.0, 1.0];
 const MISSED: [f32; 4] = [1.0, 0.03, 0.02, 0.45];
 
 /// A part to project: its final shape, its machining bodies, how.
 #[derive(Clone, Debug)]
 pub struct ProjectionPreview {
     pub shape: Arc<Solid>,
-    /// In the order of the task's.
+    /// The bodies the task names, in its order.
     pub tools: Vec<Arc<Solid>>,
     pub task: ProjectionTask,
 }
 
 impl ProjectionPreview {
-    /// `part` seen in `frame` (its axes), its open pockets run `overflow` past its edge (mm).
-    pub(crate) fn of(part: &Part, frame: DAffine3, overflow: f64) -> Self {
-        let (tools, placed) = (part.negatives().enumerate()).map(|(i, b)| (part.solid_of(b).clone(), (i as u32 + 1, b.placement))).unzip();
-        let task = ProjectionTask { frame, overflow: Some(overflow).filter(|o| *o > 0.0), tools: placed };
+    /// `part` seen in `frame` (its axes), its open pockets run `overflow` past its edge when it is not
+    /// drawn (mm), its machinings all in the outline when `one_outline`.
+    pub(crate) fn of(part: &Part, frame: DAffine3, overflow: f64, one_outline: bool) -> Self {
+        let mut machined = Vec::new();
+        machinings(part, &part.children, DAffine3::IDENTITY, &mut machined);
+        let mut tools: Vec<Arc<Solid>> = Vec::new();
+        let mut add = |b: &BodyOccurrence, at: DAffine3| {
+            tools.push(part.solid_of(b).clone());
+            (tools.len() as u32, at)
+        };
+        let limited = (0u32..).zip(&machined).filter(|(_, (b, _))| is_linked(part, b)).map(|(i, _)| i).collect();
+        let negatives: Vec<_> = machined.iter().map(|(b, at)| add(b, *at)).collect();
+        // Without a machining apart, the outline is the finished part's.
+        let apart = !one_outline && !negatives.is_empty();
+        let blank = apart.then(|| blank(part, &part.children, DAffine3::IDENTITY, &mut add));
+        let overflow = Some(overflow).filter(|o| *o > 0.0);
+        let task = ProjectionTask { frame, overflow, tools: negatives, limited, blank, reach: None };
         ProjectionPreview { shape: part.shape().clone(), tools, task }
     }
+}
+
+/// The bodies under `b` when it is a blank rounded, chamfered or tapered with its machinings: they
+/// are told as without it. A composition is a blank of its own, whatever cuts it
+/// (docs/io/flat-export.md).
+fn under_modifier<'a>(part: &'a Part, b: &BodyOccurrence) -> Option<&'a [BodyOccurrence]> {
+    let node = part.body_of(b).composition.as_ref().filter(|c| c.op.is_some() && b.sign == Sign::Positive)?;
+    let machined = |c: &BodyOccurrence| c.sign == Sign::Negative || under_modifier(part, c).is_some();
+    node.children.iter().any(machined).then_some(&node.children)
+}
+
+/// The machinings among `bodies`, placed `at`: the first negatives met, each whole.
+fn machinings<'a>(part: &'a Part, bodies: &'a [BodyOccurrence], at: DAffine3, out: &mut Vec<(&'a BodyOccurrence, DAffine3)>) {
+    for b in bodies {
+        let placed = at * b.placement;
+        if b.sign == Sign::Negative {
+            out.push((b, placed));
+        } else if let Some(under) = under_modifier(part, b) {
+            machinings(part, under, placed, out);
+        }
+    }
+}
+
+/// `bodies` less their [`machinings`], each body named by `add`.
+fn blank(
+    part: &Part,
+    bodies: &[BodyOccurrence],
+    at: DAffine3,
+    add: &mut impl FnMut(&BodyOccurrence, DAffine3) -> (u32, DAffine3),
+) -> Blank {
+    let mut out = Blank::default();
+    for b in bodies {
+        let placed = at * b.placement;
+        match (b.sign, under_modifier(part, b)) {
+            (Sign::Positive, Some(under)) => out.nodes.push(blank(part, under, placed, add)),
+            (Sign::Positive, None) => out.positives.push(add(b, placed)),
+            (Sign::Intersect, _) => out.intersects.push(add(b, placed)),
+            (Sign::Negative, _) => {}
+        }
+    }
+    out
+}
+
+/// Is the machining `b` another part's shape, whose length is not the machining's: linked, or made
+/// of linked bodies?
+fn is_linked(part: &Part, b: &BodyOccurrence) -> bool {
+    let under = part.children_of(b.body);
+    part.body_of(b).source == BodySource::Linked || !under.is_empty() && under.iter().all(|c| is_linked(part, c))
 }
 
 impl PartialEq for ProjectionPreview {
@@ -81,16 +138,14 @@ pub struct FlatExport {
     /// The part's, written in it when the layout says so.
     part: String,
     layout: FlatLayout,
-    /// Its origin the part's, else the outline's lower left corner.
-    from_part: bool,
 }
 
 impl FlatExport {
     /// The file, of the projection `p` asked for.
     pub fn file(&self, p: &Projection) -> Vec<u8> {
-        let drawing = FlatDrawing::new(p, origin(p, self.from_part), &self.layout, &self.part);
+        let drawing = FlatDrawing::new(p, origin(p, self.layout.from_part), &self.layout, &self.part);
         // The corner is where a machine puts the origin by itself.
-        if self.from_part { drawing.anchored() } else { drawing }.to_file()
+        if self.layout.from_part { drawing.anchored() } else { drawing }.to_file()
     }
 }
 
@@ -102,6 +157,9 @@ pub fn flat_layout(format: FlatFormat, unit: LengthUnit) -> FlatLayout {
         format,
         unit,
         depth_to_z: false,
+        one_outline: false,
+        from_part: false,
+        overflow: 0.0,
         outline: line(t!("tool.export_flat.layer.outline"), [0, 0, 255]),
         through: line(t!("tool.export_flat.layer.through"), [255, 0, 255]),
         through_bore: line(
@@ -151,11 +209,10 @@ struct Lines {
 /// The lines of the cuts of a kind, a row of the layout's.
 #[derive(Debug, Default)]
 struct CutLines {
-    within: Vec<Vec<DVec3>>,
-    /// What of the tools' traces runs past the part's edge, as drawn or found again.
-    over: Vec<Vec<DVec3>>,
-    /// The same, computed ([`OVERFLOW`]).
-    computed: Vec<Vec<DVec3>>,
+    /// All that the tools run over, as written.
+    whole: Vec<Vec<DVec3>>,
+    /// The part's edge across them, or a deeper place's: where their overflow starts.
+    edge: Vec<Vec<DVec3>>,
 }
 
 fn rings(region: &Region2) -> impl Iterator<Item = Vec<DVec2>> + '_ {
@@ -174,9 +231,9 @@ fn cut_kind(through: bool, bore: bool) -> usize {
 
 impl Lines {
     fn of(p: &Projection) -> Lines {
-        let borders: Vec<Vec<DVec2>> = p.outline.iter().flat_map(rings).collect();
+        let borders: Vec<Vec<DVec2>> = p.contour().iter().flat_map(rings).collect();
         let mut out = Lines::default();
-        for r in &p.outline {
+        for r in p.contour() {
             // Its holes are drawn as what runs through.
             out.outline.extend(sunk(r, |_| 0.0).into_iter().take(1));
         }
@@ -191,27 +248,37 @@ impl Lines {
         }
         for m in &p.machinings {
             let depth = if m.through { p.thickness } else { m.depth };
-            // As written: what the tool runs over, apart where it runs past the edge.
-            let laid = |lines: Vec<Vec<DVec2>>| {
-                lines.into_iter().map(|l| l.into_iter().map(|q| q.extend(-depth)).collect::<Vec<_>>()).collect::<Vec<_>>()
-            };
-            for (cut, ring) in m.cuts.iter().flat_map(|c| rings(&c.region).map(move |r| (c, r))) {
-                let runs_over = m.open && !matches!(cut.source, ToolSource::Trace | ToolSource::Refused);
-                let CutLines { within, over, computed } = &mut out.cuts[cut_kind(m.through, cut.bore.is_some())];
-                let past_edge = if cut.source == ToolSource::Walls { computed } else { over };
-                if runs_over {
-                    let pieces = parted(&ring, &borders);
-                    let lines = |out: bool| chained(pieces.iter().filter(|p| p.2 == out).map(|p| (p.0, p.1)));
-                    past_edge.extend(laid(lines(true)));
-                    within.extend(laid(lines(false)));
-                } else {
-                    let closed = ring.iter().chain(ring.first()).copied().collect();
-                    within.extend(laid(vec![closed]));
+            let sunk = |line: Vec<DVec2>| line.into_iter().map(|q| q.extend(-depth)).collect::<Vec<_>>();
+            for cut in &m.cuts {
+                let CutLines { whole, edge } = &mut out.cuts[cut_kind(m.through, cut.bore.is_some())];
+                let rings: Vec<Vec<DVec2>> = rings(&cut.region).collect();
+                if m.open && !matches!(cut.source, ToolSource::Trace | ToolSource::Refused) {
+                    edge.extend(borders.iter().flat_map(|b| across(b, &rings)).map(sunk));
                 }
+                // Computed over a deeper place too.
+                if cut.source == ToolSource::Walls {
+                    let deeper = p.machinings.iter().filter(|d| d.depth > m.depth).flat_map(|d| &d.trace);
+                    edge.extend(deeper.flat_map(self::rings).flat_map(|b| across(&b, &rings)).map(sunk));
+                }
+                whole.extend(rings.into_iter().map(sunk));
             }
         }
         out
     }
+}
+
+/// The lines of the ring `border` across what `rings` hold: not along their own sides, where
+/// nothing runs past it.
+fn across(border: &[DVec2], rings: &[Vec<DVec2>]) -> Vec<Vec<DVec2>> {
+    let along = |p: DVec2| {
+        let mut sides = rings.iter().flat_map(|r| r.iter().zip(r.iter().cycle().skip(1)));
+        sides.any(|(&a, &b)| {
+            let t = ((p - a).dot(b - a) / (b - a).length_squared().max(f64::MIN_POSITIVE)).clamp(0.0, 1.0);
+            p.distance(a.lerp(b, t)) < 2.0 * SAG
+        })
+    };
+    let pieces = parted(border, rings).into_iter().filter(|(a, b, outside)| !outside && !along(a.midpoint(*b)));
+    chained(pieces.map(|(a, b, _)| (a, b)))
 }
 
 /// The segments of a ring, in order, as lines: those going on from one another together, so that
@@ -232,11 +299,6 @@ fn chained(segments: impl Iterator<Item = (DVec2, DVec2)>) -> Vec<Vec<DVec2>> {
         out[last].extend(first.into_iter().skip(1));
     }
     out
-}
-
-/// Is the file's origin the part's?
-fn from_part(cx: &Cx<'_>) -> bool {
-    cx.choice(ORIGIN) == Some(PART)
 }
 
 /// What the cursor aims at.
@@ -286,7 +348,7 @@ impl Aim {
         };
         let axes = DAffine3::from_mat3_translation(axes, to_world.translation);
         let frame = DAffine3::from_mat3(to_world.matrix3.inverse() * axes.matrix3);
-        let asked = ProjectionPreview::of(part, frame, cx.length(OVERFLOW));
+        let asked = ProjectionPreview::of(part, frame, cx.flat_layout.overflow, cx.flat_layout.one_outline);
         Some(Aim { path, face, along, axes, view: view_of(frame.matrix3.z_axis), asked })
     }
 
@@ -308,7 +370,7 @@ impl Aim {
             None => part.clone(),
         };
         let name = file_name(&name, layout.format.extension());
-        FlatExport { asked: self.asked.clone(), name, part, layout, from_part: from_part(cx) }
+        FlatExport { asked: self.asked.clone(), name, part, layout }
     }
 
     /// The part's name and side, its size so seen, its machinings, then what is to be known of
@@ -341,6 +403,7 @@ impl Aim {
         }
         let warned = [
             (!p.missed.faces.is_empty(), t!("tool.export_flat.say.missed")),
+            (p.missed.blank, t!("tool.export_flat.say.blank")),
             (p.missed.hidden > HIDDEN, t!("tool.export_flat.say.hidden")),
             (!p.cross_bores.is_empty(), t!("tool.export_flat.say.cross_bores")),
             (p.machinings.iter().flat_map(|m| &m.cuts).any(|c| c.source == ToolSource::Refused), t!("tool.export_flat.say.refused")),
@@ -381,21 +444,22 @@ impl Aim {
         let kinds = [(false, false), (false, true), (true, false), (true, true)];
         let cuts = kinds.map(|(through, bore)| (through, layout.machining(through, bore).written, &l.cuts[cut_kind(through, bore)]));
         for (through, _, cut) in cuts.iter().filter(|c| c.1) {
-            draw(&cut.within, false, Pen::new(if *through { THROUGH } else { CLEARED }).width(2.0));
+            draw(&cut.whole, true, Pen::new(if *through { THROUGH } else { CLEARED }).width(2.0));
         }
         if layout.outline.written {
             draw(&l.outline, true, Pen::new(OUTLINE).width(2.5));
         }
         for (_, _, cut) in cuts.iter().filter(|c| c.1) {
-            draw(&cut.over, false, Pen::new(MAGENTA).width(2.0).dashed());
-            draw(&cut.computed, false, Pen::new(COMPUTED).width(2.0).dashed());
+            // White dashes on black, as OpenCutList's: read on any colour.
+            draw(&cut.edge, false, Pen::new(BLACK).width(2.0));
+            draw(&cut.edge, false, Pen::new(WHITE).width(2.0).dashed());
         }
         if let Some((lo, hi)) = p.bounds() {
             let off = DVec2::splat(d.px(((lo + hi) / 2.0).extend(0.0), FRAME_PX));
             let (from, size) = (lo - off, hi - lo + 2.0 * off);
             d.pen(Pen::new(INK).dashed()).rectangle(from.extend(0.0), DVec3::X * size.x, DVec3::Y * size.y);
-            let origin = origin(p, from_part(cx)).extend(0.0);
-            if from_part(cx) && layout.format == FlatFormat::Svg {
+            let origin = origin(p, layout.from_part).extend(0.0);
+            if layout.from_part && layout.format == FlatFormat::Svg {
                 d.brush(Brush::new(RED).over()).fill_triangles(&ANCHOR.map(|p| origin + p.extend(0.0)));
             }
             let length = d.px(origin, AXES_PX);
@@ -491,38 +555,40 @@ impl Tool for ExportFlatTool {
         Preview { projection: Some(a.asked), tip: Some(tip), tip_kind, drawing, ..Preview::default() }
     }
 
+    /// Those of the box « Options d'export » that change from a part to the next: the layout's.
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
-        let choice = |value, label, tip| OptionChoice { value, label, tip, icon: None };
-        let origin = if from_part(cx) { PART } else { CORNER };
-        let part_tip = match self.format {
-            FlatFormat::Dxf => t!("tool.export_flat.option.part_tip"),
-            FlatFormat::Svg => t!("tool.export_flat.option.part_svg_tip"),
+        let option =
+            |key, label, tip, value| ToolOption { key, label, tip, value, choices: vec![], saved: false, icon: None, swatch: None };
+        let origin_tip = match self.format {
+            FlatFormat::Dxf => t!("tool.export_flat.option.from_part_tip"),
+            FlatFormat::Svg => t!("tool.export_flat.option.from_part_svg_tip"),
         };
         vec![
+            option(
+                OVERFLOW,
+                t!("tool.export_flat.option.overflow"),
+                t!("tool.export_flat.option.overflow_tip"),
+                OptionValue::Length(cx.flat_layout.overflow),
+            ),
             ToolOption {
-                key: ORIGIN,
-                label: t!("tool.export_flat.option.origin"),
-                tip: t!("tool.export_flat.option.origin_tip"),
-                value: OptionValue::Choice(origin.into()),
-                choices: vec![
-                    choice(CORNER, t!("tool.export_flat.option.corner"), t!("tool.export_flat.option.corner_tip")),
-                    choice(PART, t!("tool.export_flat.option.part"), part_tip),
-                ],
-                saved: true,
-                icon: None,
-                swatch: None,
-            },
-            ToolOption {
-                key: OVERFLOW,
-                label: t!("tool.export_flat.option.overflow"),
-                tip: t!("tool.export_flat.option.overflow_tip"),
-                value: OptionValue::Length(cx.length(OVERFLOW)),
-                choices: vec![],
-                saved: true,
-                icon: None,
-                swatch: None,
+                icon: Some("axes_entity"),
+                ..option(ORIGIN, t!("tool.export_flat.option.part"), origin_tip, OptionValue::Toggle(cx.flat_layout.from_part))
             },
         ]
+    }
+
+    fn option_changed(&mut self, key: &str, value: &OptionValue, cx: &Cx<'_>) -> Vec<Command> {
+        let mut layout = cx.flat_layout.clone();
+        match (key, value) {
+            (ORIGIN, OptionValue::Toggle(on)) => layout.from_part = *on,
+            (OVERFLOW, OptionValue::Length(by)) => layout.overflow = *by,
+            _ => return vec![],
+        }
+        vec![Command::LayFlatFiles(Box::new(layout))]
+    }
+
+    fn tab_toggle(&self) -> Option<&'static str> {
+        Some(ORIGIN)
     }
 
     fn option_refused(&self, key: &str, value: &OptionValue) -> Option<String> {
@@ -550,5 +616,24 @@ impl Tool for ExportFlatTool {
     fn reset(&mut self) {
         self.leave();
         self.held.let_go();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A groove past both long sides of a board: its edge shows across it, not along its own sides.
+    #[test]
+    fn the_edge_shows_across_what_runs_past_it() {
+        let rectangle = |a: [f64; 2], b: [f64; 2]| vec![a.into(), DVec2::new(b[0], a[1]), b.into(), DVec2::new(a[0], b[1])];
+        let board = rectangle([0.0, 0.0], [100.0, 50.0]);
+        let length = |lines: Vec<Vec<DVec2>>| lines.iter().flat_map(|l| l.windows(2)).map(|w| w[0].distance(w[1])).sum::<f64>();
+        let shown = |a, b| length(across(&board, &[rectangle(a, b)]));
+        assert!((shown([20.0, -5.0], [30.0, 55.0]) - 20.0).abs() < 1e-9);
+        // Round a corner; flush with the end, past one side only; within.
+        assert!((shown([90.0, 40.0], [105.0, 55.0]) - 20.0).abs() < 1e-9);
+        assert!((shown([90.0, 40.0], [100.0, 55.0]) - 10.0).abs() < 1e-9);
+        assert_eq!(shown([20.0, 10.0], [30.0, 20.0]), 0.0);
     }
 }

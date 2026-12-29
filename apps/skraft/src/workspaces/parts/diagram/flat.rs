@@ -157,9 +157,11 @@ impl FlatSheets {
         let by_rectangle = if self.side == PartShapes::Rectangle { 0 } else { told(&|k| parts[k].is_none()) };
         let behind = told(&|k| parts[k].is_some_and(|(p, _)| p.behind));
         let over = told(&|k| parts[k].is_some_and(|(p, b)| runs_over(&p.seen, b) > self.spacing + 1e-6));
+        let stopped = told(&|k| parts[k].is_some_and(|(p, _)| p.seen.machinings.iter().any(|m| m.stopped)));
         let warnings = [
             (by_rectangle > 0).then(|| tp!("parts_list.diagram.flat_rectangles", by_rectangle)),
             (behind > 0).then(|| tp!("parts_list.diagram.flat_behind", behind)),
+            (stopped > 0).then(|| tp!("parts_list.diagram.flat_stopped", stopped)),
             (over > 0).then(|| tp!("parts_list.diagram.flat_over", over)),
         ];
         Written { files, warnings: warnings.into_iter().flatten().collect() }

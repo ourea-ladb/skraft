@@ -11,7 +11,8 @@ none, writes them too. « Exporter en DXF » and « Exporter en SVG » ([their p
 part's, the parts list a [diagram's](#a-diagrams-sheets).
 Decision records:
 [0094](../decisions/0094-a-part-projected-its-machinings-read-on-the-final-shape.md),
-[0095](../decisions/0095-flat-files-laid-out-line-by-line.md).
+[0095](../decisions/0095-flat-files-laid-out-line-by-line.md),
+[0096](../decisions/0096-machinings-apart-from-the-outline.md).
 
 ## The drawing
 
@@ -20,16 +21,36 @@ contour and those of its holes) in millimetres, Y up, each at its depth; `text`,
 
 - **A cut is written as the tool runs over it**, its overflow included: a contour for each body
   drawn ([Its cuts](../model/projection.md#its-cuts)).
-- **A pocket is written whole**, a deeper one inside it included.
+- **The outline is the blanks'** by default (« Avant usinage »): a machining that cuts it is written
+  apart, with its overflow ([The blanks' contour](../model/projection.md#the-blanks-contour)). With
+  « Pièce finie » (`FlatLayout::one_outline`) it is the finished part's: what is cut right through at the edge is in the
+  outline, for a laser that cuts it in one go.
+- **A pocket over a deeper place** is written whole without an overflow; with one, it runs over that
+  place by the overflow only ([Its cuts](../model/projection.md#its-cuts)).
 - **Left out**: the cross bores (a flat file has nowhere to state them) and the faces missed.
-- **The origin** is the outline's lower left corner, from its exact bounds (`Projection::bounds`:
-  an overflow may lie below zero), or the part's own.
+- **The origin** is the written outline's lower left corner, from its exact bounds
+  (`Projection::bounds`: an overflow may lie below zero), or the part's own
+  (`FlatLayout::from_part`).
+
+## The options
+
+A `FlatLayout` holds every option of a file: its format, its unit, whether a DXF's contours are at
+their depth in Z, its origin, which outline it follows, the overflow asked for, and
+[a style for each kind of line](#the-layers). The tool's bar, its box and a
+diagram's box all read and set this one record.
+
+**The box « Options d'export »** (`flat_layers.rs`) sets it: an [action box](../ui/presets.md), the general
+options, then « Calques », a row for each kind of line. Its settings are the user's, for every document: the last
+ones in the preferences, the presets apart for each format, in
+the dictionaries `flat.dxf` and `flat.svg` (`flat_layers::dictionary`): the format is not in a preset, nor the
+depths in Z in an SVG's. **Why** apart: a DXF has no fill, an SVG no depth; a preset for one says nothing
+true of the other. The app's values are `skraft_tools::flat_layout`: strokes alone, the names
+from the catalogs, inches for a document in inches or feet.
 
 ## The layers
 
-A `FlatLayout` says how the file is laid out: its format, its unit, whether a DXF's contours are at
-their depth in Z, and a `LineStyle` for each kind of line — written or not, its layer's name, its
-stroke, its fill, either colour possibly none.
+Each kind of line has a `LineStyle`: written or not, its layer's name, its stroke, its fill, either
+colour possibly none.
 
 | Kind | `FlatLayout` | Default layer | Default stroke |
 |---|---|---|---|
@@ -55,13 +76,7 @@ stroke, its fill, either colour possibly none.
   is so seen in the part. An area is filled but for its holes.
 - **A text has one colour**, its stroke's; its height fits the outline, 10 mm at most.
 
-**The box « Calques »** (`flat_layers.rs`) sets it: an [action box](../ui/presets.md), a row for each
-kind. Its settings are the user's, for every document: the last ones in the preferences, the presets
-apart for each format, in
-the dictionaries `flat.dxf` and `flat.svg` (`flat_layers::dictionary`): the format is not in a preset, nor the
-depths in Z in an SVG's. **Why** apart: a DXF has no fill, an SVG no depth; a preset for one says nothing
-true of the other. The app's values are `skraft_tools::flat_layout`: strokes alone, the names
-from the catalogs, inches for a document in inches or feet. A name keeps its
+In the box, a name keeps its
 variables as keys, the same in every language, each shown as a badge in the app's (`badge_field`,
 [Interface](../ui/interface.md#widgets)): a preset reads in any. A name empty, or with a variable its
 kind does not have, is refused. The sheets' three rows show for a diagram only.
@@ -69,7 +84,7 @@ kind does not have, is refused. The sheets' three rows show for a diagram only.
 ## A diagram's sheets
 
 `diagram/flat.rs`, from the menu of the diagram's export button (« DXF », « SVG »): the same box,
-with the last settings and the presets of that format, then the files.
+with the last settings and the presets of that format, less the origin, then the files.
 
 - **A file a sheet**, identical ones once, their count in the name (`Panneau 01 (x3).svg`); its origin
   is the sheet's lower left corner, Y up. Bars have none: a list of lengths has nothing to machine.
@@ -77,12 +92,14 @@ with the last settings and the presets of that format, then the files.
   [Parts list](../ui/parts-list.md#a-groups-cutting-diagram)); « Rectangle » writes the cutting
   rectangles alone. `FlatDrawing::of_sheet` lays each part's projection where the diagram has it,
   turned or mirrored (an arc's bulge changes sign).
-- **The overflow** asked for is at most the spacing between parts, as OpenCutList's: beyond, the tool bites
-  the next one. It is kept apart from the layout (`flat_sheets`), the tool having its own.
+- **No cut reaches the next part**: every one stops at the spacing between parts, past the part's own
+  length and width (`ProjectionTask::reach`), the drawn ones too. The box shows an overflow wider than
+  the spacing as the spacing, without changing the one kept for the tool. Only a bore stays whole:
+  a disc cut short is none.
 - **The parts are seen by the kernel**, a few at a time (`Editor::see_for_files`), once a component, then the files are
   written (`write_sheets`); another document opened in its place meanwhile gives them up. Each is seen from its other side too, only to tell of machinings there.
-- **Warned about**, the files written all the same: machinings on the other side, a drawn overflow
-  wider than the spacing, a part whose shape cannot be read or does not fit its rectangle
+- **Warned about**, the files written all the same: machinings on the other side, a cut stopped at the
+  spacing (`Machining::stopped`), a bore reaching past it, a part whose shape cannot be read or does not fit its rectangle
   (written as its rectangle).
 - **One file** is saved where the user says; **several** go to a new folder in the one picked, never over
   another's (« (2) »), or on the web in a zip (`file::export_files`).

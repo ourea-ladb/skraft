@@ -13,6 +13,9 @@ fn layout(format: FlatFormat) -> FlatLayout {
         format,
         unit: LengthUnit::Millimeter,
         depth_to_z: false,
+        one_outline: false,
+        from_part: false,
+        overflow: 0.0,
         outline: line("CONTOUR", [0, 0, 255]),
         through: line("DECOUPE", [255, 0, 255]),
         through_bore: line("PERCAGE_{diameter}_TRAVERSANT", [255, 0, 255]),
@@ -46,7 +49,8 @@ fn board() -> Projection {
     for tool in [cylinder(DVec3::new(30.0, 40.0, -5.0), 5.0), cylinder(DVec3::new(60.0, 22.0, 7.0), 7.5), slot(40.0), bar, slot(70.0)] {
         s = s.boolean(&tool, BooleanOp::Difference).unwrap();
     }
-    s.project(&ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![] }, &[]).unwrap()
+    s.project(&ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![], limited: vec![], blank: None, reach: None }, &[])
+        .unwrap()
 }
 
 #[test]
@@ -71,7 +75,12 @@ fn each_depth_has_its_layer() {
 fn a_long_arc_is_cut_in_two() {
     let quarter = Solid::new_box(DVec3::new(0.0, 0.0, -1.0), DVec3::new(50.0, 50.0, 20.0)).unwrap();
     let s = Solid::new_cylinder(DVec3::ZERO, 20.0, 10.0).unwrap().boolean(&quarter, BooleanOp::Difference).unwrap();
-    let p = s.project(&ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![] }, &[]).unwrap();
+    let p = s
+        .project(
+            &ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![], limited: vec![], blank: None, reach: None },
+            &[],
+        )
+        .unwrap();
     let d = drawn(&p, DVec2::ZERO);
     let Contour::Path(path) = &d.layers[0].areas[0].contours[0] else { panic!() };
     let swept: f64 = path.iter().map(|v| 4.0 * v.bulge.atan()).sum();
@@ -174,7 +183,12 @@ fn an_island_is_not_filled() {
     let ring = |x: f64, s: f64| Solid::new_box(DVec3::new(x, x, 5.0), DVec3::new(s, s, 20.0)).unwrap();
     let tool = ring(20.0, 60.0).boolean(&ring(40.0, 20.0), BooleanOp::Difference).unwrap();
     let s = Solid::new_box(DVec3::ZERO, DVec3::new(100.0, 100.0, 18.0)).unwrap().boolean(&tool, BooleanOp::Difference).unwrap();
-    let p = s.project(&ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![] }, &[]).unwrap();
+    let p = s
+        .project(
+            &ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![], limited: vec![], blank: None, reach: None },
+            &[],
+        )
+        .unwrap();
     let mut l = layout(FlatFormat::Svg);
     let paths = |l: &FlatLayout| {
         let svg = String::from_utf8(FlatDrawing::new(&p, DVec2::ZERO, l, "").to_file()).unwrap();
@@ -225,7 +239,12 @@ fn a_sheet_lays_its_parts() {
     };
     let cutter = Solid::new_box(DVec3::new(0.0, -20.0, -1.0), DVec3::new(20.0, 40.0, 12.0)).unwrap();
     let half = Solid::new_cylinder(DVec3::ZERO, 10.0, 10.0).unwrap().boolean(&cutter, BooleanOp::Difference).unwrap();
-    let half = half.project(&ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![] }, &[]).unwrap();
+    let half = half
+        .project(
+            &ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![], limited: vec![], blank: None, reach: None },
+            &[],
+        )
+        .unwrap();
     let laid = |at| FlatDrawing::of_sheet(&Sheet { parts: vec![Laid { part: &half, at, text: "" }], ..Sheet::default() }, &l);
     let (plain, over) = (bulges(&laid(DAffine2::IDENTITY)), bulges(&laid(DAffine2::from_scale(DVec2::new(1.0, -1.0)))));
     assert!(!plain.is_empty());

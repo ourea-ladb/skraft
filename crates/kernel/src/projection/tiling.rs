@@ -17,6 +17,8 @@ use crate::profile::Side;
 pub(super) const SAME: f64 = 1e-5;
 /// How far the polygons a decision is taken on stand off the arcs (mm).
 pub(super) const SAG: f64 = 1e-3;
+/// Two borders a rounding apart leave less than this between them (mm²): no region.
+pub(super) const SLIVER: f64 = 0.01;
 
 /// A closed curve by itself: a whole circle.
 fn whole(s: &Seg2) -> bool {
@@ -240,6 +242,13 @@ impl Tiling {
     /// The tiles sharing a border, by pairs.
     pub fn neighbours(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
         self.edges.iter().enumerate().filter_map(|(i, e)| e.twin.filter(|t| *t > i).map(|t| (e.region, self.edges[t].region)))
+    }
+
+    /// The borders the tiles `of` share with the tiles `with`, the first on their left, each with
+    /// its two ends.
+    pub fn shared(&self, of: &[bool], with: &[bool]) -> Vec<(Seg2, [usize; 2])> {
+        let shared = |e: &&Edge| of[e.region] && e.twin.is_some_and(|t| with[self.edges[t].region]);
+        self.edges.iter().filter(shared).map(|e| (e.seg, [e.from, e.to])).collect()
     }
 
     /// The tiles `among` joined by the borders they share.

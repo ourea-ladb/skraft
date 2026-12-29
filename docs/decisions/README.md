@@ -100,5 +100,6 @@ state and link the records behind it.
 | 0091 | [Agents learn Skraft from its MCP server: a skill and the guide's pages built in](0091-agents-learn-skraft-from-the-server.md) | accepted (2026-12-19) |
 | 0092 | [An operation's second pass checks it makes the first's calls; what it cannot, the next one does](0092-an-operation-s-second-pass-checks-its-calls.md) | accepted (2026-12-20; built) |
 | 0093 | [The app reads the community's data from a file skraft.app publishes](0093-community-data-published-by-the-site.md) | accepted (2026-12-21; built) |
-| 0094 | [A part is projected exactly, its machinings read on its final shape](0094-a-part-projected-its-machinings-read-on-the-final-shape.md) | accepted (2026-12-23; projection built) |
-| 0095 | [Flat files are laid out line by line: a layer's name, its stroke, its fill](0095-flat-files-laid-out-line-by-line.md) | accepted (2026-12-23; built) |
+| 0094 | [A part is projected exactly, its machinings read on its final shape](0094-a-part-projected-its-machinings-read-on-the-final-shape.md) | accepted (2026-12-23; projection built; amended 2026-12-29 by 0096) |
+| 0095 | [Flat files are laid out line by line: a layer's name, its stroke, its fill](0095-flat-files-laid-out-line-by-line.md) | accepted (2026-12-23; built; amended 2026-12-29 by 0096) |
+| 0096 | [Machinings that cut the outline are written apart from it, by the tree of bodies](0096-machinings-apart-from-the-outline.md) | accepted (2026-12-29; built) |

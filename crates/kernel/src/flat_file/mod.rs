@@ -197,7 +197,7 @@ impl FlatDrawing {
     /// one depth, then what runs through, the texts last. Filled, what is deeper is so seen.
     fn parts(&mut self, parts: &[Laid], layout: &FlatLayout) {
         for l in parts {
-            for r in &l.part.outline {
+            for r in l.part.contour() {
                 // Its holes are what runs through.
                 self.add(&layout.outline, None, 0.0, &l.at, std::iter::once(&r.outer));
             }
@@ -287,9 +287,9 @@ impl FlatDrawing {
 }
 
 impl Projection {
-    /// What its outline covers; none when there is none.
+    /// What its contour covers; none when there is none.
     pub fn bounds(&self) -> Option<(DVec2, DVec2)> {
-        self.outline.iter().map(|r| loop_bounds(&r.outer)).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+        self.contour().iter().map(|r| loop_bounds(&r.outer)).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
     }
 
     /// How many bores, pockets and cutouts (what runs through and is no bore) its machinings are.

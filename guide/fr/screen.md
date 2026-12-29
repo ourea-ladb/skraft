@@ -7,7 +7,7 @@ Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici
 
 1. **Le ruban.** À gauche, l'espace de travail : « Modélisation » pour dessiner, « Liste des
    pièces » pour les compter, « Mise en plan » pour les feuilles à imprimer. À droite, les
-   onglets « Construire », « Composer » et « Inspecter », et dans chacun les outils par
+   onglets « Construire », « Composer », « Inspecter » et « Exporter », et dans chacun les outils par
    groupes : « Dessiner », « Manipuler », « Remodeler »… Un outil allumé est l'outil en cours.
    Quand il n'est pas en vue, ce qui le contient s'allume à sa place : le nom de son groupe
    s'il n'est que dans le menu du groupe, le nom de son onglet si un autre onglet est affiché.

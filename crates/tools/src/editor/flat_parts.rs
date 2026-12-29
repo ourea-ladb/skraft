@@ -78,7 +78,7 @@ impl FlatPart {
         let middle = lo.midpoint(hi);
         let outline = FlatArea::of(&p.outline, middle)?;
         let blind = p.machinings.iter().filter(|m| !m.through);
-        let floors = blind.filter_map(|m| FlatArea::of(std::slice::from_ref(&m.trace), middle)).collect();
+        let floors = blind.filter_map(|m| FlatArea::of(&m.trace, middle)).collect();
         Some(FlatPart { size: hi - lo, outline, floors })
     }
 }
@@ -153,7 +153,7 @@ impl Editor {
                 continue;
             }
             let frame = DAffine3::from_mat3(along_part(normal, &DAffine3::IDENTITY, false));
-            let task = ProjectionTask { frame, overflow: None, tools: Vec::new() };
+            let task = ProjectionTask { frame, overflow: None, tools: Vec::new(), limited: Vec::new(), blank: None, reach: None };
             let id = self.project(&ProjectionPreview { shape: asked.0.clone(), tools: Vec::new(), task });
             self.flat_parts.asked.insert(id, asked);
         }
@@ -195,9 +195,11 @@ impl FileParts {
 
 impl Editor {
     /// Asks the kernel for the parts `components` as the files of a cutting diagram have them:
-    /// seen from `side`, their machinings run `overflow` past their edge (mm). In place of those
+    /// seen from `side`, their machinings run `overflow` past their edge (mm), cut
+    /// with the outline when `one_outline`, and stopped at `spacing` past it, where the next part
+    /// may lie. In place of those
     /// asked before; a component named twice is seen once.
-    pub fn see_for_files(&mut self, components: &[Id], side: PartShapes, overflow: f64) {
+    pub fn see_for_files(&mut self, components: &[Id], side: PartShapes, overflow: f64, spacing: f64, one_outline: bool) {
         self.drop_file_parts();
         let mut files = FileParts::default();
         if let Some(normal) = side.normal() {
@@ -208,8 +210,10 @@ impl Editor {
                 }
                 let Ok(part) = self.history.document().part(*id) else { continue };
                 files.components.push(*id);
-                files.asked.push(ProjectionPreview::of(part, from(normal), overflow));
-                files.asked.push(ProjectionPreview::of(part, from(-normal), 0.0));
+                let mut front = ProjectionPreview::of(part, from(normal), overflow, one_outline);
+                front.task.reach = Some(spacing);
+                files.asked.push(front);
+                files.asked.push(ProjectionPreview::of(part, from(-normal), 0.0, true));
             }
         }
         files.seen = vec![None; files.asked.len()];

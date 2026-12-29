@@ -1,9 +1,9 @@
-//! The box of the flat files' layers (docs/io/flat-export.md#the-layers,
-//! docs/decisions/0095-flat-files-laid-out-line-by-line.md): the unit, a DXF's depths in Z, and a
-//! row for each kind of line — written or not, its layer's name, its stroke, its fill.
+//! The box « Options d'export » of the flat files (docs/io/flat-export.md#the-options,
+//! docs/decisions/0095-flat-files-laid-out-line-by-line.md): the unit, a DXF's depths in Z, the
+//! origin, the outline, the overflow, and a row for each kind of line — written or not, its
+//! layer's name, its stroke, its fill. The export tool's bar shows some of them, the same values.
 //! An action box (decision 0067), its last ones and its presets apart for each format.
 
-use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 use skraft_model::cutting::PartShapes;
 use skraft_model::kernel::flat_file::{DEPTH, DIAMETER, FlatFormat, FlatLayout, LineStyle, Rgb};
@@ -18,7 +18,7 @@ use crate::kit::widgets::{
     ActionBox, Badge, BoxAnswer, BoxPart, FieldLook, Form, FormField, FormValue, OPTION_HEIGHT, PresetMenu, Reset, Tick, badge_field,
     form_columns, tick,
 };
-use crate::presets::{Dict, Preset, PresetEvent, Presets};
+use crate::presets::{Dict, PresetEvent, Presets};
 use crate::workspaces::parts::diagram::flat::FlatSheets;
 
 /// The presets of the files in `format`, its own: only an SVG has fills, only a DXF depths in Z.
@@ -47,48 +47,16 @@ const COLOUR_BOX: egui::Vec2 = egui::vec2(29.0, 22.0);
 /// The check box's column.
 const TICK_COLUMN: f32 = 20.0;
 
-/// What the box asks besides, opened on a cutting diagram's sheets
-/// (docs/io/flat-export.md#a-diagrams-sheets).
-pub struct Sheets {
-    pub flat: FlatSheets,
-    pub units: Units,
-    /// How far an open pocket's tool runs past the part's edge, as typed.
-    pub overflow: String,
-}
-
-impl Sheets {
-    pub fn new(flat: FlatSheets, units: Units, overflow: f64) -> Sheets {
-        // At most what lies between two parts: beyond, the tool bites the next one.
-        let overflow = units.exact_number(overflow.min(flat.spacing));
-        Sheets { flat, units, overflow }
-    }
-
-    /// The overflow typed (mm); none when it cannot be.
-    pub fn overflow(&self) -> Option<f64> {
-        measure::length(&self.overflow, &self.units, 0.0).ok().filter(|x| (0.0..=self.flat.spacing + 1e-6).contains(x))
-    }
-}
-
-/// The last overflow asked for, kept in the preferences.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct SheetsChoice {
-    pub overflow: f64,
-}
-
-impl Preset for SheetsChoice {
-    const DICTIONARY: &'static str = "flat_sheets";
-
-    fn origin(_: &Units) -> Self {
-        SheetsChoice::default()
-    }
-}
-
 /// The box open on a document.
 pub struct Dialog {
     pub doc: DocId,
     pub layout: FlatLayout,
-    /// None: the tool's.
-    pub sheets: Option<Sheets>,
+    /// The cutting diagram's sheets to write (docs/io/flat-export.md#a-diagrams-sheets); none:
+    /// the tool's.
+    pub sheets: Option<FlatSheets>,
+    units: Units,
+    /// The overflow as typed: the layout's, at most the spacing of `sheets`.
+    overflow: String,
     menu: PresetMenu,
 }
 
@@ -102,20 +70,46 @@ pub enum Answer {
 }
 
 impl Dialog {
-    pub fn new(doc: DocId, layout: FlatLayout, sheets: Option<Sheets>) -> Dialog {
-        Dialog { doc, layout, sheets, menu: PresetMenu::default() }
+    pub fn new(doc: DocId, layout: FlatLayout, units: Units, sheets: Option<FlatSheets>) -> Dialog {
+        let mut dialog = Dialog { doc, layout: layout.clone(), sheets, units, overflow: String::new(), menu: PresetMenu::default() };
+        dialog.fill(layout);
+        dialog
+    }
+
+    /// Shows `layout`.
+    pub fn fill(&mut self, layout: FlatLayout) {
+        self.overflow = self.units.exact_number(layout.overflow.min(self.most()));
+        self.layout = layout;
+    }
+
+    /// The widest overflow: what lies between two parts of a sheet.
+    fn most(&self) -> f64 {
+        self.sheets.as_ref().map_or(f64::INFINITY, |s| s.spacing)
+    }
+
+    /// The overflow typed (mm); none when it cannot be.
+    fn typed(&self) -> Option<f64> {
+        measure::length(&self.overflow, &self.units, 0.0).ok().filter(|x| (0.0..=self.most() + 1e-6).contains(x))
+    }
+
+    /// The layout as the box has it: a wider overflow than the sheets take is kept when it was
+    /// not typed over.
+    fn laid(&self) -> FlatLayout {
+        let shown = self.units.exact_number(self.layout.overflow.min(self.most()));
+        let typed = self.typed().filter(|_| shown != self.overflow);
+        FlatLayout { overflow: typed.unwrap_or(self.layout.overflow), ..self.layout.clone() }
     }
 
     /// Draws the box; `names`, the layouts' named presets.
     pub fn show(&mut self, ctx: &egui::Context, names: &[String]) -> Answer {
-        let typed = self.sheets.as_ref().is_none_or(|s| s.overflow().is_some());
-        let good = typed && rows(&mut self.layout, self.sheets.is_some()).into_iter().all(|r| !r.line.written || name_good(r.line, r.vars));
+        let good = self.typed().is_some()
+            && rows(&mut self.layout, self.sheets.is_some()).into_iter().all(|r| !r.line.written || name_good(r.line, r.vars));
         let (title, run, subject, guide) = match &self.sheets {
             None => (t!("flat_layers.title"), t!("flat_layers.ok"), tool_name(self.layout.format), "export-flat"),
             Some(s) => (
                 t!("flat_layers.sheets_title", format = self.layout.format.extension().to_uppercase()),
                 t!("flat_layers.sheets_ok"),
-                s.flat.title.clone(),
+                s.title.clone(),
                 "parts",
             ),
         };
@@ -131,18 +125,20 @@ impl Dialog {
         );
         self.menu = menu;
         if let Some(event) = event {
-            return Answer::Preset(event, self.layout.clone());
+            return Answer::Preset(event, self.laid());
         }
         match answer {
             BoxAnswer::Open | BoxAnswer::Side => Answer::Open,
             BoxAnswer::Cancel => Answer::Cancel,
-            BoxAnswer::Run => Answer::Run(self.layout.clone()),
+            BoxAnswer::Run => Answer::Run(self.laid()),
         }
     }
 
     fn body(&mut self, f: &mut Form) {
         let v = |label: String, help: String| FormValue { label, help, enabled: true };
         let sheets = self.sheets.is_some();
+        let rectangles = self.sheets.as_ref().is_some_and(|s| s.side == PartShapes::Rectangle);
+        let bad = self.typed().is_none();
         let l = &mut self.layout;
         let units = LengthUnit::ALL.map(|u| v(u.name(), String::new()));
         let at = LengthUnit::ALL.iter().position(|u| *u == l.unit).unwrap_or(0);
@@ -157,15 +153,33 @@ impl Dialog {
                 l.depth_to_z = i == 1;
             }
         }
-        if let Some(s) = &mut self.sheets
-            && s.flat.side != PartShapes::Rectangle
-        {
-            let bad = s.overflow().is_none();
+        if !sheets {
+            let part = if svg { t!("tool.export_flat.option.from_part_svg_tip") } else { t!("tool.export_flat.option.from_part_tip") };
+            let origins = [
+                v(t!("tool.export_flat.option.corner"), t!("tool.export_flat.option.corner_tip")),
+                v(t!("tool.export_flat.option.part"), part),
+            ];
+            if let Some(i) = f.list(&t!("tool.export_flat.option.origin"), &origins, usize::from(l.from_part), "flat_layers:origin") {
+                l.from_part = i == 1;
+            }
+        }
+        // Rectangles have neither.
+        if !rectangles {
+            let cuts = [
+                v(t!("flat_layers.before_machining"), t!("flat_layers.before_machining_tip")),
+                v(t!("flat_layers.finished"), t!("flat_layers.finished_tip")),
+            ];
+            if let Some(i) = f.list(&t!("flat_layers.outline_of"), &cuts, usize::from(l.one_outline), "flat_layers:outline_of") {
+                l.one_outline = i == 1;
+            }
+            let help = match &self.sheets {
+                Some(s) => t!("flat_layers.overflow_tip", spacing = self.units.format(s.spacing)),
+                None => t!("tool.export_flat.option.overflow_tip"),
+            };
             let label = t!("tool.export_flat.option.overflow");
-            let help = t!("flat_layers.overflow_tip", spacing = s.units.format(s.flat.spacing));
-            let field =
-                FormField { label: &label, unit: s.units.length.symbol(), lit: false, bad, handle: "flat_layers:overflow", help: &help };
-            f.number(egui::Id::unique("flat_layers.overflow"), &mut s.overflow, field);
+            let unit = self.units.length.symbol();
+            let field = FormField { label: &label, unit, lit: false, bad, handle: "flat_layers:overflow", help: &help };
+            f.number(egui::Id::unique("flat_layers.overflow"), &mut self.overflow, field);
         }
         f.section(&t!("flat_layers.lines"));
         f.row("", false, |ui| {
@@ -183,7 +197,7 @@ impl Dialog {
             f.row(&label, false, |ui| line(ui, row, svg));
         }
         f.note(t!("flat_layers.variables"));
-        if self.sheets.as_ref().is_some_and(|s| s.flat.side == PartShapes::Rectangle) {
+        if rectangles {
             f.note(t!("flat_layers.rectangles_note"));
         }
         if !svg {

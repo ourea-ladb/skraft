@@ -225,8 +225,8 @@ place, leurs contours et leurs usinages.
    ![Le menu de l'icône d'export : « PDF », « DXF » et « SVG »](../images/fr/parts-16-export-menu.png)
 
 2. Choisir ce que les fichiers contiennent, sur quels calques et dans quelles couleurs. La boîte est
-   celle de l'[export d'une pièce](export-flat.md#les-calques), avec les réglages et les préréglages du
-   format choisi.
+   celle de l'[export d'une pièce](export-flat.md#toutes-les-options), avec les réglages et les
+   préréglages du format choisi.
 
    ![La boîte avant d'exporter le calepinage : une ligne par sorte de tracé](../images/fr/parts-17-export-layers.png)
 
@@ -249,11 +249,14 @@ celle du calepinage.
 
 - **La face écrite** est celle des [formes des pièces](#les-formes-des-pièces). Avec « Rectangle », les
   pièces sont écrites sans leur forme ni leurs usinages.
-- **« Débord calculé »** : de combien prolonger, au-delà du bord, une rainure ou une poche dessinée
-  jusqu'au bord seulement. Au plus l'espacement entre les pièces, pour ne pas entamer la voisine.
+- **« Débord calculé »** : de combien prolonger, au-delà du bord, une rainure, une poche ou une découpe
+  dessinée jusqu'au bord seulement. Au plus l'espacement entre les pièces, pour ne pas entamer la
+  voisine.
+- **Un usinage dessiné plus loin que l'espacement** y est arrêté, pour la même raison. Seul un perçage
+  reste entier.
 - **Le zéro du fichier** est au coin en bas à gauche du panneau.
-- « Fichiers à vérifier » s'affiche quand des pièces ont des usinages sur l'autre face, un débord plus
-  large que l'espacement, ou une forme qui n'a pas pu être lue.
+- « Fichiers à vérifier » s'affiche quand des pièces ont des usinages sur l'autre face, un usinage
+  arrêté à l'espacement, un perçage qui le dépasse, ou une forme qui n'a pas pu être lue.
 - Les barres ne s'exportent qu'en PDF.
 
 ## Trier
