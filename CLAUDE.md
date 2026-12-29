@@ -32,6 +32,8 @@ A simple, intuitive 3D modeller on real solids: exact B-reps computed by the Sol
   dead code, costs and drift from the docs, ranked, without fixing them (since the last tag by
   default). Before a code branch's merge, `/sk-audit main` on it: its copies and logics
   without their owner are dealt with in the branch, before they get callers of their own.
+- Once merged (or given up): `/sk-close [<name>]` closes the piece of work: what landed, what was
+  learned and where it goes, what is left, its worktree.
 
 ## Crates
 
