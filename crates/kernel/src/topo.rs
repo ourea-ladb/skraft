@@ -24,6 +24,18 @@ pub enum EdgeShape {
 }
 
 impl EdgeShape {
+    /// Placed by `t` (rigid, or a mirror).
+    pub fn placed(&self, t: &DAffine3) -> EdgeShape {
+        let p = |v: DVec3| t.transform_point3(v);
+        match *self {
+            EdgeShape::Line { a, b } => EdgeShape::Line { a: p(a), b: p(b) },
+            EdgeShape::Other { a, b } => EdgeShape::Other { a: p(a), b: p(b) },
+            EdgeShape::Circle { centre, normal, radius, a, b } => {
+                EdgeShape::Circle { centre: p(centre), normal: t.transform_vector3(normal).normalize_or_zero(), radius, a: p(a), b: p(b) }
+            }
+        }
+    }
+
     /// Its ends.
     pub fn ends(&self) -> (DVec3, DVec3) {
         match *self {

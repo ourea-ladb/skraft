@@ -208,15 +208,8 @@ impl ViewPick<'_> {
             let part = || self.e.document().part(self.data.placed[*k].part).ok().map(|p| p.shape());
             let fits = match shape {
                 // Its normal in the subject's axes: not seen edge on.
-                EdgeShape::Circle { centre, normal, radius, a, b } => {
-                    let placed = EdgeShape::Circle {
-                        centre: place.transform_point3(*centre),
-                        normal: place.transform_vector3(*normal),
-                        radius: *radius,
-                        a: place.transform_point3(*a),
-                        b: place.transform_point3(*b),
-                    };
-                    matches!(self.tool, SheetTool::Radius | SheetTool::Diameter) && !dims::edge_on(&self.r.frame, &placed)
+                EdgeShape::Circle { .. } => {
+                    matches!(self.tool, SheetTool::Radius | SheetTool::Diameter) && !dims::edge_on(&self.r.frame, &shape.placed(&place))
                 }
                 EdgeShape::Line { a, b } => match self.tool {
                     SheetTool::Angle => true,

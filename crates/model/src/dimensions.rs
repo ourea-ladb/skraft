@@ -320,7 +320,7 @@ impl Document {
         let shape = part.shape();
         Some(match a.entity {
             Entity::Vertex => Found::Point(t.transform_point3(*shape.vertex_points().get(index as usize)?)),
-            Entity::Edge => Found::Edge(placed_shape(shape.edge_shape(index)?, &t)),
+            Entity::Edge => Found::Edge(shape.edge_shape(index)?.placed(&t)),
             Entity::Face => Found::Silhouette { face: shape.face_turned(index)?.placed(&t), near: t.transform_point3(a.at) },
             Entity::Centre => Found::Point(t.transform_point3(shape.centres().get(index as usize)?.point)),
         })
@@ -482,17 +482,5 @@ fn foot(s: &EdgeShape, p: DVec3) -> DVec3 {
             a + ab * ((p - a).dot(ab) / ab.length_squared().max(1e-300)).clamp(0.0, 1.0)
         }
         other => other.ends().0,
-    }
-}
-
-/// An edge's shape placed by `t` (rigid, or a mirror).
-fn placed_shape(s: EdgeShape, t: &glam::DAffine3) -> EdgeShape {
-    let p = |v: DVec3| t.transform_point3(v);
-    match s {
-        EdgeShape::Line { a, b } => EdgeShape::Line { a: p(a), b: p(b) },
-        EdgeShape::Other { a, b } => EdgeShape::Other { a: p(a), b: p(b) },
-        EdgeShape::Circle { centre, normal, radius, a, b } => {
-            EdgeShape::Circle { centre: p(centre), normal: t.transform_vector3(normal).normalize_or_zero(), radius, a: p(a), b: p(b) }
-        }
     }
 }
