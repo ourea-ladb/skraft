@@ -1534,3 +1534,80 @@ fn an_overall_dimension_follows_its_part() {
         assert!((read(&h) - length - 50.0).abs() < 1e-6, "{}", read(&h));
     }
 }
+
+/// What `view` shows: each part's path, sorted.
+fn shown_by(h: &History, view: Id) -> Vec<Vec<Id>> {
+    let doc = h.document();
+    let r = doc.drawing().resolve(view).unwrap();
+    let mut out: Vec<Vec<Id>> = doc.subject_parts(&r).iter().map(|p| p.path.chain().collect()).collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn a_view_keeps_its_parts_when_they_change_place_in_the_tree() {
+    let (mut h, s, whole, [shelf, copy, side]) = shelves();
+    let root = h.document().root();
+    let only = |h: &mut History, subject: Subject| {
+        let ElementKind::View(mut v) = front() else { unreachable!() };
+        let ViewKind::Base { subject: of, .. } = &mut v.kind else { unreachable!() };
+        *of = subject;
+        add(h, s, ElementKind::View(v)).unwrap()
+    };
+    let one = only(&mut h, Subject::Occurrences(vec![EntityPath::root(shelf)]));
+    let within = only(&mut h, Subject::Groups { groups: vec![GroupPick::whole(PartsGroup::Bare)], within: vec![EntityPath::root(shelf)] });
+    let kept = |h: &History| match h.document().drawing().resolve(within).unwrap().subject {
+        Subject::Groups { within, .. } => within.iter().map(|p| p.chain().collect::<Vec<Id>>()).collect::<Vec<_>>(),
+        _ => unreachable!(),
+    };
+    // A mark put by hand and a dimension on the shelf, in the view of the whole.
+    let marks = Marks { moved: vec![MovedMark { of: EntityPath::root(shelf), at: DVec2::X }], ..Marks::new(whole) };
+    let marks = add(&mut h, s, ElementKind::Marks(marks)).unwrap();
+    let dim = {
+        let doc = h.document();
+        let placed = doc.placed_parts().into_iter().find(|p| p.path == EntityPath::root(shelf)).unwrap();
+        let at = |i: u32| doc.anchor(&placed, Entity::Vertex, i, DVec3::ZERO).unwrap();
+        let kind = DimKind::Linear { a: at(0), b: at(1), orient: Orient::Aligned, offset: 5.0, across: None, diameter: false };
+        ElementKind::Dimension(Dimension::new(whole, kind))
+    };
+    let dim = add(&mut h, s, dim).unwrap();
+    let follow = |h: &History, path: &[Id]| {
+        assert_eq!(shown_by(h, one), vec![path.to_vec()]);
+        assert_eq!(kept(h), vec![path.to_vec()]);
+        let d = h.document().drawing();
+        let ElementKind::Marks(m) = &d.element(marks).unwrap().kind else { unreachable!() };
+        assert_eq!(m.moved[0].of.chain().collect::<Vec<Id>>(), path);
+        let ElementKind::Dimension(x) = &d.element(dim).unwrap().kind else { unreachable!() };
+        let DimKind::Linear { a, b, .. } = &x.kind else { unreachable!() };
+        assert!(a.path == path && b.path == path);
+        assert!(h.document().find(d.resolve(whole).unwrap().subject, a).is_some());
+    };
+    follow(&h, &[shelf]);
+
+    // Gathered in a module, that module in another.
+    let gather = |h: &mut History, entities: Vec<Id>| h.apply(Operation::Group { context: root, entities, name: None }).unwrap().created[0];
+    let inner = gather(&mut h, vec![shelf, copy]);
+    follow(&h, &[inner, shelf]);
+    let outer = gather(&mut h, vec![inner]);
+    follow(&h, &[outer, inner, shelf]);
+    // Out to the root, then into the module again.
+    let go = |from: Vec<Id>, to: Vec<Id>| Operation::MoveOccurrences { from, occurrences: vec![shelf], to, copy: false };
+    h.apply(go(vec![outer, inner], vec![])).unwrap();
+    follow(&h, &[shelf]);
+    h.apply(go(vec![], vec![outer, inner])).unwrap();
+    follow(&h, &[outer, inner, shelf]);
+    // A view of a whole module shows what it held once it is ungrouped.
+    let module = only(&mut h, Subject::Occurrences(vec![EntityPath::root(outer)]));
+    assert_eq!(shown_by(&h, module).len(), 2);
+    let freed = h.apply(Operation::Ungroup { context: root, occurrence: outer }).unwrap().created[0];
+    follow(&h, &[freed, shelf]);
+    assert_eq!(shown_by(&h, module).len(), 2);
+    let made = h.apply(Operation::Ungroup { context: root, occurrence: freed }).unwrap().created;
+    assert_eq!(shown_by(&h, module).len(), 2, "each on its own: not the other parts");
+    let mine = made.iter().find(|id| shown_by(&h, one) == vec![vec![**id]]).copied().unwrap();
+    follow(&h, &[mine]);
+    assert!(!shown_by(&h, module).contains(&vec![side]));
+    // One undo, one step back, the drawing with the model.
+    h.undo();
+    follow(&h, &[freed, shelf]);
+}
