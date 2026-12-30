@@ -16,7 +16,7 @@ use skraft_tools::Editor;
 use skraft_model::drawing::dims::{LINE_STEP_EM, text_width};
 
 use crate::kit::paper::{PdfCanvas, PdfFonts};
-use crate::workspaces::drawing::sheet::{DIM_MM, Fields, THIN_MM, ViewsCache, Wanted, hidden_dash};
+use crate::workspaces::drawing::sheet::{DIM_MM, Fields, THIN_MM, ViewsCache, Wanted, hidden_dash, text_box};
 
 /// The pictures' resolution, dots per inch.
 pub const DPI: f64 = 200.0;
@@ -70,9 +70,8 @@ pub fn drawing_pdf(
         };
         // Its frame, under what it holds.
         if let Some(b) = sheet.border {
-            let (lo, hi) = (DVec2::splat(b.margin), sheet.paper.size() - DVec2::splat(b.margin));
-            let ring = vec![lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y), lo];
-            polylines(&mut surface, &[ring], |q| at(*q), stroke(b.width, 30, None));
+            let m = DVec2::splat(b.margin);
+            print_border(&mut surface, (m, sheet.paper.size() - m), b.width, h);
         }
         for shown in &placed {
             if shown.hidden {
@@ -84,15 +83,16 @@ pub fn drawing_pdf(
             'element: {
                 match &el.kind {
                     ElementKind::View(v) => print_view(&mut surface, e, shown, v, h, &mut picture),
-                    ElementKind::Text { at: base, text, size } => {
+                    ElementKind::Text { at: base, text, size, centred } => {
                         let words = fields.fill(text, &shown.path);
                         let lines: Vec<&str> = words.lines().collect();
                         let n = lines.len().max(1);
+                        let left = if *centred { base.x - text_box(ctx, &words, *size).x / 2.0 } else { base.x };
                         // Bottom anchored, as on the sheet: the last line's baseline a descent up.
                         for (i, line) in lines.iter().enumerate() {
                             let baseline = base.y + 0.25 * size + (n - 1 - i) as f64 * LINE_STEP_EM * size;
                             surface.draw_text(
-                                at(DVec2::new(base.x, baseline)),
+                                at(DVec2::new(left, baseline)),
                                 font.clone(),
                                 (size * PT) as f32,
                                 line,
@@ -216,6 +216,15 @@ fn print_view(
             polylines(surface, lines, on_sheet, stroke(mm, look.grey(), dash));
         }
     }
+    if let Some(width) = v.border {
+        print_border(surface, p.frame, width, h);
+    }
+}
+
+/// The rectangle `lo`–`hi` of a sheet's border or a view's, on a page `h` millimetres high.
+fn print_border(surface: &mut krilla::surface::Surface<'_>, (lo, hi): (DVec2, DVec2), width: f64, h: f64) {
+    let ring = vec![lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y), lo];
+    polylines(surface, &[ring], |q| page_point(*q, h), stroke(width, 30, None));
 }
 
 /// Dimension `dim`, placed as `shown`, on a page `h` millimetres high: its lines, its arrows
@@ -377,6 +386,8 @@ mod tests {
                 transparent: false,
                 tangent_edges: Default::default(),
                 explode: glam::DVec3::ZERO,
+                margin: 0.0,
+                border: None,
             })
         };
         let base =
@@ -454,7 +465,7 @@ mod tests {
         let mut e = Editor::new(Document::new(), Box::new(skraft_kernel::Held::default()));
         let made = e.apply(Operation::AddPresentation { name: None, paper: Some(skraft_model::Paper::A3) }).unwrap().unwrap();
         let (p, s) = (made.presentation.unwrap(), made.sheet.unwrap());
-        let text = |t: &str| ElementKind::Text { at: DVec2::ZERO, text: t.into(), size: 3.0 };
+        let text = |t: &str| ElementKind::Text { at: DVec2::ZERO, text: t.into(), size: 3.0, centred: false };
         for t in ["{client} {indice} {date}", "{sheet.number}"] {
             e.apply(Operation::AddElement { to: Container::Sheet(s), element: text(t) }).unwrap();
         }
@@ -535,6 +546,8 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: glam::DVec3::ZERO,
+            margin: 0.0,
+            border: Some(0.5),
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());

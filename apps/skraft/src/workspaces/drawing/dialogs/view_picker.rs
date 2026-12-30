@@ -178,7 +178,7 @@ pub fn subject_of_paths(doc: &Document, paths: &[EntityPath]) -> Subject {
 }
 
 /// The names of `names`, each once, the first two written: « A, B et 3 autres ».
-fn listing(names: impl Iterator<Item = String>) -> String {
+pub(crate) fn listing(names: impl Iterator<Item = String>) -> String {
     let mut all: Vec<String> = Vec::new();
     for n in names {
         if !all.contains(&n) {

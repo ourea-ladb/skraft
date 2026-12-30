@@ -1,6 +1,6 @@
 # Drawing: a view adjusted where it is on the sheet
 
-- Status: accepted (2026-12-29; built)
+- Status: accepted (2026-12-29; built; a view others are projected from stays straight since [0101](0101-drawing-sheets-laid-out-ready-to-use.md); [amended](#amendment) the same day)
 - Design: [Drawing](../ui/drawing.md#adjusting-a-view)
 - Amends [0051](0051-drawing-views-chosen-and-framed-on-the-sheet.md) (the framing screen, the focal
   length) and [0052](0052-drawing-a-view-frames-what-it-shows.md) (the frame that never moves, the
@@ -46,3 +46,15 @@ not be given the size the sheet called for.
 - A sheet may carry a scale such as 1:7.32. It is exact, but a scale to be measured with a ruler has to
   be chosen from the list or typed.
 - Views already in perspective keep the opening they were made with.
+
+## Amendment
+
+2026-12-30, after trying it: the double click was hard to guess, and only the bar showed that the mouse now
+turned the view.
+
+- **The bar appears as soon as a view is selected.** Most changes are one click away, without entering a
+  mode. « Orienter », first in the bar, enters it; the double click is its shortcut.
+- **The mode shows on the sheet itself**: a veil over what the gestures do not change, « Orienter » lit, an
+  orbit cursor.
+- **The margin belongs to the automatic frame**, and a view's border is drawn on the frame. A border with a
+  margin of its own stood outside the frame, which could already be made larger by hand.

@@ -54,7 +54,7 @@ pub fn why_off(d: &Doc, id: &str) -> Option<String> {
         "drawing.frame_view" | "drawing.add_marks" | "drawing.add_parts_table" => Some(t!("command_off.view")),
         // The 3D selection's, never the sheet's (docs/ui/navigation-styles.md#zoom-selection).
         "view.zoom_selection" if d.workspace.stage == Stage::Sheet => Some(t!("command_off.view_3d")),
-        "drawing.project_view" => Some(t!("command_off.parallel_view")),
+        "drawing.project_view" => Some(t!("command_off.straight_view")),
         id if sheet::style_of(id).is_some() => Some(t!("command_off.view")),
         "drawing.add_view" | "drawing.export_pdf" | "drawing.print" => Some(t!("command_off.sheet")),
         id if SheetTool::of(id).is_some() && no_sheet() => Some(t!("command_off.sheet")),

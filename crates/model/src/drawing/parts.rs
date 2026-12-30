@@ -4,7 +4,7 @@
 use glam::DVec2;
 use serde::{Deserialize, Serialize};
 
-use crate::Id;
+use crate::{Id, PartsGroup};
 
 /// The default text height of a view's parts list (paper millimetres).
 pub const TABLE_TEXT_MM: f64 = 3.0;
@@ -20,10 +20,10 @@ pub struct PartsTable {
     pub without: Vec<TableColumn>,
     /// A table per group of the parts list, titled with its material; else one table.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub by_material: bool,
-    /// The parts of this material alone.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub material: Option<Id>,
+    pub by_group: bool,
+    /// The groups it keeps of what its view shows ([`crate::cutlist::kept`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<PartsGroup>,
     /// Its text's height (paper millimetres); none: [`TABLE_TEXT_MM`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<f64>,
@@ -31,13 +31,13 @@ pub struct PartsTable {
 
 impl PartsTable {
     pub fn new(view: Id, at: DVec2) -> Self {
-        PartsTable { view, at, without: Vec::new(), by_material: false, material: None, text: None }
+        PartsTable { view, at, without: Vec::new(), by_group: false, groups: Vec::new(), text: None }
     }
 
     /// The columns it shows, in their order: the material is its groups' titles' when it has
     /// some.
     pub fn columns(&self) -> impl Iterator<Item = TableColumn> + '_ {
-        TableColumn::ALL.into_iter().filter(|c| !self.without.contains(c) && !(self.by_material && *c == TableColumn::Material))
+        TableColumn::ALL.into_iter().filter(|c| !self.without.contains(c) && !(self.by_group && *c == TableColumn::Material))
     }
 
     pub fn text_mm(&self) -> f64 {

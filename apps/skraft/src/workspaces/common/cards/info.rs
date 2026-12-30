@@ -86,6 +86,7 @@ const INFO_LABELS: &[&str] = &[
     "panel.entity_info.sheets",
     "panel.entity_info.text",
     "panel.entity_info.text_size",
+    "panel.entity_info.text_centred",
     "panel.entity_info.arrows",
     "panel.entity_info.value",
     "panel.entity_info.source",
@@ -101,7 +102,8 @@ const INFO_LABELS: &[&str] = &[
     "panel.materials.color",
     "panel.materials.look",
     "panel.entity_info.of_view",
-    "drawing.parts_table.by_material",
+    "drawing.kept_groups.label",
+    "drawing.parts_table.by_group",
     "drawing.parts_table.columns",
 ];
 

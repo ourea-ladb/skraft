@@ -135,7 +135,8 @@ pub(super) fn draw_other_sheets(
             let on_paper = painter.with_clip_rect(clip.intersect(page));
             let placed = d.placed(s.id);
             let fields = fields_of(e, d, s.id, title, &placed);
-            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: true, accent: aids.paper, hovered: None, tied: &[] };
+            let level =
+                Level { open: &[], place: DAffine2::IDENTITY, printed: true, accent: aids.paper, hovered: None, tied: &[], clear: None };
             draw_elements(&on_paper, &pv, e, d, s.id, &placed, level, &[], ready, lines, views, wanted, &mut asked, fields.as_ref());
         }
     }
@@ -233,6 +234,21 @@ fn stroke_box(painter: &egui::Painter, pv: &Paperview, quad: [egui::Pos2; 4], st
     }
 }
 
+/// The box of `text`, `size` millimetres high, in the app's fonts (paper millimetres): measured
+/// large, where the rounding to pixels does not show, so that it is the same on the sheet at any
+/// zoom and in the PDF.
+pub fn text_box(ctx: &egui::Context, text: &str, size: f64) -> DVec2 {
+    const LARGE: f32 = 100.0;
+    let font = egui::FontId::proportional(LARGE);
+    let r = ctx.fonts_mut(|f| f.layout_no_wrap(text.to_owned(), font, egui::Color32::BLACK).size());
+    DVec2::new(r.x as f64, r.y as f64) * size / LARGE as f64
+}
+
+/// The line of a sheet's border or a view's, `width` millimetres wide, a point at least.
+fn border_stroke(pv: &Paperview, width: f64, ink: egui::Color32) -> egui::Stroke {
+    egui::Stroke::new((width * pv.zoom).max(1.0) as f32, ink)
+}
+
 /// The level edited: the occurrences entered, what takes their last composition's axes to the sheet.
 #[derive(Clone, Copy)]
 pub(super) struct Level<'a> {
@@ -246,6 +262,20 @@ pub(super) struct Level<'a> {
     pub(super) hovered: Option<Id>,
     /// What is tied to the elements picked ([`SheetState::tied`]), outlined as if hovered.
     pub(super) tied: &'a [Id],
+    /// What alone stays clear of the veil in the level, while a view is oriented.
+    pub(super) clear: Option<&'a [Id]>,
+}
+
+impl Level<'_> {
+    /// Is something under the veil?
+    fn veiled(&self) -> bool {
+        !self.open.is_empty() || self.clear.is_some()
+    }
+
+    /// Is `p` over it?
+    fn above(&self, p: &skraft_model::Placed<'_>) -> bool {
+        p.under(self.open).is_some_and(|id| self.clear.is_none_or(|c| c.contains(&id)))
+    }
 }
 
 /// What [`draw_elements`] leaves for the pointer.
@@ -264,8 +294,8 @@ const LEVEL_MARGIN: f64 = 2.0;
 
 /// What a sheet shows through its occurrences (docs/ui/drawing.md#compositions), bottom first: views as
 /// their frames, named; texts, lines, rectangles; images as their frames for now. With a composition
-/// entered, what lies outside it first, faded under a veil of the paper's white, then what it
-/// shows in its grey box. A press lands on what is right in the level, an occurrence whole by the
+/// entered (or a view oriented: it and what follows it are inside), what lies outside it first,
+/// faded under a veil of the paper's white, then what it shows in its grey box. A press lands on what is right in the level, an occurrence whole by the
 /// box of what it shows.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn draw_elements(
@@ -297,18 +327,18 @@ pub(super) fn draw_elements(
     // Its frame, under what it holds.
     if let Some(b) = s.border {
         let m = DVec2::splat(b.margin);
-        let stroke = egui::Stroke::new((b.width * pv.zoom).max(1.0) as f32, paper_ink);
+        let stroke = border_stroke(pv, b.width, paper_ink);
         painter.rect_stroke(pv.rect(m, s.paper.size() - m), 0.0, stroke, egui::StrokeKind::Middle);
     }
     let list = d.opened(sheet, level.open).and_then(|(c, _)| d.elements_in(c)).unwrap_or(&[]);
     let tops: HashMap<Id, &skraft_model::Element> = list.iter().map(|el| (el.id, el)).collect();
     let to_level = level.place.inverse();
-    let (outside, inside): (Vec<_>, Vec<_>) = placed.iter().partition(|p| p.under(level.open).is_none());
+    let (outside, inside): (Vec<_>, Vec<_>) = placed.iter().partition(|p| !level.above(p));
     let mut boxes: Vec<(Id, egui::Rect)> = Vec::new();
     // What is outside, the veil (`None`), what is inside.
     for shown in outside.iter().map(|p| Some(*p)).chain([None]).chain(inside.iter().map(|p| Some(*p))) {
         let Some(shown) = shown else {
-            if !level.open.is_empty() {
+            if level.veiled() {
                 painter.rect_filled(pv.rect(DVec2::ZERO, s.paper.size()), 0.0, egui::Color32::from_white_alpha(190));
             }
             continue;
@@ -489,6 +519,10 @@ fn draw_view(
     if let (true, Some(l), Some(centre)) = (on_screen && v.style.lines(), &got, data.centre()) {
         let sight = skraft_model::drawing::dims::Sight::of(&r, centre);
         draw_lines(painter, pv, &sight, (lo, hi), l, v.style.hidden_lines(), v.tangent_edges);
+    }
+    // Its border, on its frame.
+    if let Some(width) = v.border.filter(|_| data.bx3.is_some()) {
+        stroke_box(painter, pv, quad, border_stroke(pv, width, k.paper_ink));
     }
     if !level.printed {
         let empty = data.bx3.is_none();
@@ -697,11 +731,13 @@ fn draw_figure(
 ) -> (egui::Rect, (DVec2, DVec2)) {
     let Ink { painter, fields, paper_ink, thin, accent, .. } = *k;
     let (r, b) = match kind {
-        ElementKind::Text { at, text, size } => {
+        ElementKind::Text { at, text, size, centred } => {
             let words = fields.map_or_else(|| text.clone(), |f| f.fill(text, &shown.path));
             let font = egui::FontId::proportional((size * pv.zoom).max(1.0) as f32);
-            let (r, on_screen) = overlay::turned_text(painter, pv.to_screen(*at), pv.angle(), words, font, paper_ink);
-            (r, (*at, *at + DVec2::new(on_screen.x as f64, on_screen.y as f64) / pv.zoom))
+            let half = if *centred { text_box(painter.ctx(), &words, *size).x / 2.0 } else { 0.0 };
+            let at = *at - DVec2::X * half;
+            let (r, on_screen) = overlay::turned_text(painter, pv.to_screen(at), pv.angle(), words, font, paper_ink);
+            (r, (at, at + DVec2::new(on_screen.x as f64, on_screen.y as f64) / pv.zoom))
         }
         ElementKind::Line { from, to } => {
             let (a, b) = (pv.to_screen(*from), pv.to_screen(*to));

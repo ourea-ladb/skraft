@@ -201,7 +201,7 @@ pub fn ui(
     follow_active(st, &board, active);
     apply_framing(st, &board, fit.is_some(), fit_room, paper_room);
     // Two fingers over the view active are its own.
-    let on_view = |p: &crate::kit::touch::Pinch| st.framer.as_ref().is_some_and(|f| f.window.contains(p.center));
+    let on_view = |p: &crate::kit::touch::Pinch| st.oriented().is_some_and(|f| f.window.contains(p.center));
     let (view_pinch, pinch) = if pinch.as_ref().is_some_and(on_view) { (pinch, None) } else { (None, pinch) };
     let hand = framer::Hand { nav, fingers, pinch: view_pinch };
     move_camera(ui, &response, st, centre, pinch, nav.zoom_reversed());
@@ -377,7 +377,11 @@ fn active_sheet(ui: &mut egui::Ui, e: &mut Editor, st: &mut SheetState, stage: S
     let idle = st.tool == SheetTool::Select && st.moving.is_none() && st.marquee.is_none() && st.grip.is_none();
     let hovered = response.hover_pos().filter(|_| idle).and_then(|p| st.frame_at(p));
     let tied = st.tied(e.document());
-    let level = Level { open: &st.open, place, printed: false, accent: aids.paper, hovered, tied: &tied };
+    // The view oriented and what follows it: the rest under a veil, its parts list too, which no
+    // gesture changes.
+    let follows = |id: &Id| drawing.element(*id).is_some_and(|el| !matches!(el.kind, ElementKind::PartsTable(_)));
+    let clear: Option<Vec<Id>> = st.oriented().map(|_| st.selected.iter().chain(&tied).copied().filter(follows).collect());
+    let level = Level { open: &st.open, place, printed: false, accent: aids.paper, hovered, tied: &tied, clear: clear.as_deref() };
     let mut asked = HashSet::new();
     let drawn = draw_elements(
         painter,
@@ -528,7 +532,7 @@ fn measure_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Option
             Some(sketch_grip(st.tool, from, st.sketch_to.unwrap_or(from)))
         }
         (_, Some(g), Some(p)) => Some(Grip { kind: regrip(g, s.grip_to(aim, g, p), shift), ..g.clone() }),
-        _ => st.amend.clone().or_else(|| st.framer.as_ref().map(|f| f.grip())),
+        _ => st.amend.clone().or_else(|| st.oriented().map(|f| f.grip())),
     };
     let units = e.document().settings().units.clone();
     st.measure = measured.as_ref().and_then(measure_of).map(|m| match m {
@@ -689,7 +693,7 @@ fn escape_step(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState) {
     } else if esc {
         st.amend = None;
         if st.sketch.take().is_some() || st.marquee.take().is_some() || st.moving.take().is_some() || st.grip.take().is_some() {
-        } else if st.framer.is_some() {
+        } else if st.oriented().is_some() {
             framer::close(e, st);
         } else if !st.picks.is_empty() {
             st.picks.clear();
@@ -854,7 +858,7 @@ fn select_tool(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, preview: &O
         let occurrence = hit.filter(|v| drawing.element(*v).is_some_and(|el| el.kind.occurrence().is_some()));
         match (occurrence, hit) {
             (Some(i), _) => st.enter(i),
-            // A view: active, adjusted where it is (decision 0098).
+            // A view: oriented where it is (decision 0098).
             (None, Some(v)) if drawing.element(v).is_some_and(|el| matches!(el.kind, ElementKind::View(_))) => {
                 if let Err(why) = framer::open(e, st, v) {
                     e.refuse(why);
@@ -907,7 +911,12 @@ fn text_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>
         && let Some(p) = response.interact_pointer_pos()
         && let Ok(Some(o)) = e.apply(Operation::AddElement {
             to,
-            element: ElementKind::Text { at: aim.map_or_else(|| lv.to_sheet(p), |a| a.at), text: t!("drawing.text_default"), size: 3.5 },
+            element: ElementKind::Text {
+                at: aim.map_or_else(|| lv.to_sheet(p), |a| a.at),
+                text: t!("drawing.text_default"),
+                size: 3.5,
+                centred: false,
+            },
         })
     {
         st.selected = o.element.into_iter().collect();
@@ -1035,7 +1044,7 @@ fn place_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
             // Its frame where a click puts it, at the largest scale fitting half the paper.
             let at = lv.to_sheet(p);
             let scale = placing.size.map_or(1.0, |s| scale_to_fit(s, paper.size() / 2.0));
-            let half = placing.size.map_or(DVec2::splat(10.0), |s| s * scale / 2.0);
+            let half = placing.size.map_or(DVec2::splat(10.0), |s| s * scale / 2.0) + skraft_model::VIEW_MARGIN;
             let q = lv.quad(at - half, at + half);
             overlay::dashed_quad(painter, q, egui::Stroke::new(1.0, GHOST_INK), overlay::GHOST);
             tool_cursor(ui, s, Cursor::PlaceView);
@@ -1051,6 +1060,8 @@ fn place_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
                     transparent: false,
                     tangent_edges: Default::default(),
                     explode: DVec3::ZERO,
+                    margin: skraft_model::VIEW_MARGIN,
+                    border: None,
                 };
                 if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::View(view) }) {
                     st.selected = o.element.into_iter().collect();
@@ -1100,9 +1111,9 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
         tool_cursor(ui, s, Cursor::ProjectView);
         if clicked {
             let n = drawing.elements_in(to).unwrap_or(&[]).iter().filter(|e| matches!(e.kind, ElementKind::View(_))).count() + 1;
-            // Its base's style, ground and tangent edges.
-            let (style, transparent, tangent_edges) = match drawing.element(base).map(|el| &el.kind) {
-                Some(ElementKind::View(v)) => (v.style, v.transparent, v.tangent_edges),
+            // Its base's style, ground, tangent edges, margin and border.
+            let (style, transparent, tangent_edges, margin, border) = match drawing.element(base).map(|el| &el.kind) {
+                Some(ElementKind::View(v)) => (v.style, v.transparent, v.tangent_edges, v.margin, v.border),
                 _ => Default::default(),
             };
             let view = View {
@@ -1113,6 +1124,8 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
                 transparent,
                 tangent_edges,
                 explode: DVec3::ZERO,
+                margin,
+                border,
             };
             if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::View(view) }) {
                 st.selected = o.element.into_iter().collect();
@@ -1144,6 +1157,103 @@ mod tests {
             .clear();
         }
         (st.pan, st.zoom)
+    }
+
+    /// A click picks a view, its bar with it and a drag moving it; a double click gives it the
+    /// mouse, a drag turning it; Escape gives it back, the view still picked.
+    #[test]
+    fn a_view_is_picked_then_oriented_then_let_go() {
+        use egui::{Event, PointerButton::Primary};
+        let mut h = skraft_model::History::new(skraft_model::Document::new());
+        let (context, size) = (h.document().root(), DVec3::new(900.0, 300.0, 500.0));
+        let primitive = skraft_model::Primitive::Box { origin: DVec3::ZERO, size };
+        let add = Operation::AddPrimitive { context, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+        h.apply(add).unwrap();
+        let hold = skraft_kernel::Held::default();
+        let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
+        hold.settle(|| e.poll());
+        let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
+        let add = |e: &mut Editor, at| {
+            let subject = skraft_model::Subject::Model;
+            let view = View {
+                name: "V".into(),
+                kind: ViewKind::Base { subject, look: Look::Standard(Direction::Front), scale: 0.1, at },
+                style: ViewStyle::Lines,
+                crop: None,
+                transparent: false,
+                tangent_edges: Default::default(),
+                explode: DVec3::ZERO,
+                margin: 2.0,
+                border: Some(0.25),
+            };
+            let add = Operation::AddElement { to: Container::Sheet(sheet), element: ElementKind::View(view) };
+            e.apply(add).unwrap().unwrap().element.unwrap()
+        };
+        let (id, other) = (add(&mut e, DVec2::new(100.0, 150.0)), add(&mut e, DVec2::new(300.0, 150.0)));
+        let ctx = crate::kit::paper::tests::context();
+        let mut st = SheetState { zoom: 2.0, pan: DVec2::new(210.0, 148.0), ..Default::default() };
+        st.show_sheet(sheet);
+        let (theme, nav) = (Theme::default(), crate::prefs::Navigation::default());
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 800.0));
+        let mut lines = Default::default();
+        let mut time = 0.0;
+        let mut frame = |e: &mut Editor, st: &mut SheetState, events: Vec<Event>| {
+            time += 0.03;
+            let input = egui::RawInput { screen_rect: Some(rect), time: Some(time), events, ..Default::default() };
+            let run = |ui: &mut egui::Ui| {
+                super::ui(ui, rect, Some(rect), e, st, &mut lines, &theme, &HashMap::new(), "T", &nav);
+            };
+            ctx.run_ui(input, run).textures_delta.clear();
+        };
+        let button = |pos, pressed| Event::PointerButton { pos, button: Primary, pressed, modifiers: egui::Modifiers::NONE };
+        for _ in 0..3 {
+            frame(&mut e, &mut st, vec![]);
+        }
+        let of = |st: &SheetState, id: Id| st.frames.iter().find(|(f, _)| *f == id).unwrap().1;
+        let shown = of(&st, id);
+        assert!((shown.width() / shown.height() - 94.0 / 54.0).abs() < 1e-3, "its margin around it: {shown:?}");
+        let at = shown.center();
+        frame(&mut e, &mut st, vec![Event::PointerMoved(at)]);
+        frame(&mut e, &mut st, vec![button(at, true)]);
+        frame(&mut e, &mut st, vec![button(at, false)]);
+        frame(&mut e, &mut st, vec![]);
+        assert!(st.selected == [id] && st.framer.is_some() && st.oriented().is_none(), "its bar, the mouse the sheet's");
+        frame(&mut e, &mut st, vec![button(at, true)]);
+        frame(&mut e, &mut st, vec![button(at, false)]);
+        frame(&mut e, &mut st, vec![]);
+        assert!(st.oriented().is_some(), "a double click");
+        let look = |e: &Editor| e.document().drawing().resolve(id).unwrap().frame;
+        let (before, revision) = (look(&e), e.history().revision());
+        frame(&mut e, &mut st, vec![button(at, true)]);
+        for k in 1..6 {
+            frame(&mut e, &mut st, vec![Event::PointerMoved(at + egui::vec2(8.0, 4.0) * k as f32)]);
+        }
+        frame(&mut e, &mut st, vec![button(at + egui::vec2(40.0, 20.0), false)]);
+        frame(&mut e, &mut st, vec![]);
+        assert!(look(&e) != before && e.history().revision() == revision + 1, "turned, one step to undo");
+        assert_eq!(of(&st, id).center().round(), at.round(), "in place");
+        let key =
+            |pressed| Event::Key { key: egui::Key::Escape, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE };
+        frame(&mut e, &mut st, vec![key(true)]);
+        frame(&mut e, &mut st, vec![key(false)]);
+        assert!(st.selected == [id] && st.framer.is_some() && st.oriented().is_none(), "the mouse the sheet's again");
+        // Moved, it aligns by what it shows, as others align with it; by its frame once it has a border.
+        let level = (Container::Sheet(sheet), glam::DAffine2::IDENTITY);
+        for (border, size) in [(None, DVec2::new(90.0, 50.0)), (Some(0.25), DVec2::new(94.0, 54.0))] {
+            let Some(ElementKind::View(v)) = e.document().drawing().element(other).map(|el| el.kind.clone()) else { panic!() };
+            e.apply(Operation::SetElement { element: other, kind: ElementKind::View(View { border, ..v }) }).unwrap();
+            let mut st = SheetState { selected: vec![other], boxes: st.boxes.clone(), ..Default::default() };
+            let (lo, hi) = start_moving(&e, &mut st, sheet, level.0, level.1, DVec2::ZERO).bounds.unwrap();
+            assert!((hi - lo - size).length() < 1e-6, "{lo} {hi}");
+            let (_, align) = snap_points(&e, e.document().drawing(), &mut st.views, sheet, &[], &[id]);
+            assert!(align.iter().any(|q| q.distance(lo) < 1e-6) && align.iter().any(|q| q.distance(hi) < 1e-6));
+        }
+        let to = of(&st, other).center();
+        frame(&mut e, &mut st, vec![Event::PointerMoved(to)]);
+        frame(&mut e, &mut st, vec![button(to, true)]);
+        frame(&mut e, &mut st, vec![button(to, false)]);
+        frame(&mut e, &mut st, vec![]);
+        assert!(st.selected == [other] && st.framer.is_some(), "another view's bar");
     }
 
     #[test]

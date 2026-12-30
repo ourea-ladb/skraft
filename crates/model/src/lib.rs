@@ -41,9 +41,10 @@ pub use document::{
     Rated, Rates, RawCache, RawCell, Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, listed_within, name_base,
 };
 pub use drawing::{
-    Border, Container, Corner, Crop, Direction, Drawing, EXPLODE_MAX, Element, ElementComposition, ElementKind, FieldOn, Frame, GroupPick,
-    Look, MARK_TEXT_MM, Marks, MovedMark, Paper, PartMark, PartsGroup, PartsTable, Perspective, Place, Placed, Presentation, Projection,
-    Resolved, Sheet, Shown, Side, Subject, TABLE_TEXT_MM, TableColumn, View, ViewKind, ViewStyle, field_key, text_fields,
+    Border, Container, Corner, Crop, Direction, Drawing, DrawnSheet, EXPLODE_MAX, Element, ElementComposition, ElementKind, FieldOn, Frame,
+    GroupPick, Look, MARK_TEXT_MM, Marks, MovedMark, Paper, PartMark, PartsGroup, PartsTable, Perspective, Place, Placed, Presentation,
+    Projection, Resolved, Sheet, Shown, Side, Subject, TABLE_TEXT_MM, TableColumn, VIEW_MARGIN, View, ViewKind, ViewStyle, field_key,
+    text_fields,
 };
 pub use generators::{
     Generator, GeneratorKind, GeneratorOutput, MadeTurn, OutputKey, Paneling, Slice, SourceStretched, frame_across, own_names, slab_names,
@@ -186,8 +187,8 @@ pub enum Refusal {
     BadElement,
     /// A view projected from itself, or from one projected from it.
     ProjectionLoop,
-    /// A view projected from a perspective view.
-    ProjectedFromPerspective,
+    /// A view projected from a view turned, isometric or in perspective.
+    ProjectedFromTurned,
     /// A composition made to hold itself, at any depth (decision 0049).
     CompositionLoop,
     /// Nothing left to paste from another document: only views and dimensions were copied.
@@ -377,7 +378,7 @@ impl std::fmt::Display for Refusal {
             Refusal::BadPaper => t!("error.model.bad_paper"),
             Refusal::BadElement => t!("error.model.bad_element"),
             Refusal::ProjectionLoop => t!("error.model.projection_loop"),
-            Refusal::ProjectedFromPerspective => t!("error.model.projected_from_perspective"),
+            Refusal::ProjectedFromTurned => t!("error.model.projected_from_turned"),
             Refusal::CompositionLoop => t!("error.model.composition_loop"),
             Refusal::NothingToPaste => t!("error.model.nothing_to_paste"),
             Refusal::SplitView => t!("error.model.split_view"),

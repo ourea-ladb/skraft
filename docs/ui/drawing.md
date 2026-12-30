@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [crates/model/src/drawing.rs, crates/model/src/drawing/ops.rs, crates/model/src/drawing/template.rs, crates/model/src/drawing/view.rs, crates/model/src/drawing/parts.rs, crates/model/src/drawing/marks.rs, crates/model/src/drawing/explode.rs, crates/model/src/dimensions.rs, crates/kernel/src/topo.rs, crates/model/src/drawing/dims.rs, crates/tools/src/hidden_lines.rs, crates/kernel/src/drawing.rs, apps/skraft/src/workspaces/drawing/sheet/lines.rs, apps/skraft/src/workspaces/drawing/sheet.rs, apps/skraft/src/workspaces/drawing/sheet/, apps/skraft/src/workspaces/drawing/sheet/board.rs, apps/skraft/src/workspaces/drawing/cards/navigator.rs, apps/skraft/src/workspaces/drawing/cards/library.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/common/viewport/sheet_pictures.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/, apps/skraft/src/workspaces/drawing/templates.rs, apps/skraft/src/workspaces/drawing/pdf.rs, apps/skraft/src/workspaces/drawing/commands.rs, apps/skraft/src/workspaces.rs, apps/skraft/src/app.rs, apps/skraft/src/app/]
+code: [crates/model/src/drawing.rs, crates/model/src/drawing/ops.rs, crates/model/src/drawing/template.rs, crates/model/src/drawing/view.rs, crates/model/src/drawing/parts.rs, crates/model/src/drawing/marks.rs, crates/model/src/drawing/explode.rs, crates/model/src/dimensions.rs, crates/kernel/src/topo.rs, crates/model/src/drawing/dims.rs, crates/tools/src/hidden_lines.rs, crates/kernel/src/drawing.rs, apps/skraft/src/workspaces/drawing/sheet/lines.rs, apps/skraft/src/workspaces/drawing/sheet.rs, apps/skraft/src/workspaces/drawing/sheet/, apps/skraft/src/workspaces/drawing/sheet/board.rs, apps/skraft/src/workspaces/drawing/cards/navigator.rs, apps/skraft/src/workspaces/drawing/cards/library.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/common/viewport/sheet_pictures.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/, apps/skraft/src/workspaces/drawing/templates.rs, apps/skraft/src/workspaces/drawing/pdf.rs, crates/model/src/drawing/overall.rs, apps/skraft/src/workspaces/drawing/commands.rs, apps/skraft/src/workspaces.rs, apps/skraft/src/app.rs, apps/skraft/src/app/]
 ---
 
 # Drawing
@@ -14,7 +14,8 @@ Decision records: [Drawing: free sheets in the document, for the workshop and fo
 [Drawing: every sheet on one board, one of them active](../decisions/0050-drawing-every-sheet-on-one-board.md),
 [Drawing: a view adjusted where it is on the sheet](../decisions/0098-drawing-a-view-adjusted-on-the-sheet.md),
 [Drawing: the parts of a view on its sheet](../decisions/0099-drawing-the-parts-of-a-view-on-its-sheet.md),
-[Drawing: what a view shows, two filters](../decisions/0100-drawing-what-a-view-shows-two-filters.md)
+[Drawing: what a view shows, two filters](../decisions/0100-drawing-what-a-view-shows-two-filters.md),
+[Drawing: sheets laid out ready to use](../decisions/0101-drawing-sheets-laid-out-ready-to-use.md)
 
 ## The drawing in the document
 
@@ -52,7 +53,7 @@ on them), `SetElementState` (hidden, locked), `MoveElement` (its order); `GroupE
 `UngroupOccurrence`, `MakeOccurrenceUnique`, `RenameComposition`, `DeleteComposition`, `PurgeCompositions`; `SetField`. Refused: a
 paper outside 1 mm – 10 m, a border leaving no paper inside, an element not finite or of scale
 not positive, a view of a component gone, a view projected from itself or from one of its
-projections, or from a perspective view, a view's projection, dimension, marks or parts list in another container
+projections, or from a view that is not straight ([Views](#views)), a view's projection, dimension, marks or parts list in another container
 (`SplitView`), a composition made to hold itself (`CompositionLoop`). A file whose drawing has an id taken or
 above `next_id`, an image missing, a view that does not resolve, what hangs on a view away from
 it, an occurrence of a composition gone, a composition holding itself or a paper's corner in a composition is refused
@@ -70,14 +71,16 @@ A view (`View`) has a name, a style and a kind:
 - **A projected view** takes a base view (perhaps projected itself) and a side (left, right,
   above, below): its base's subject and scale, turned a quarter towards that side as the
   projection says, aligned with it at a distance; moving the base moves it. It stays in its
-  base's container.
+  base's container. Its base must be **straight** (`Frame::is_straight`, `Resolved::is_straight`):
+  parallel, looking along one of its subject's axes and upright on another. A view that others are
+  projected from stays straight ([decision 0101](../decisions/0101-drawing-sheets-laid-out-ready-to-use.md)).
   `Drawing::resolve` gives a view's subject, frame (`Frame`: right, up, forward), scale and
   place, following its bases; `resolve_as` for a given projection, a composition's view being drawn
   with that of the presentation it is placed in.
 
 What a view shows: `Document::subject_parts` (the parts placed under it, in its axes, the
 hidden ones left out). Every view has its **frame**: its subject's exact box seen in its
-frame, at its scale. On the active sheet it shows only as needed, for the drawing to stay
+direction, at its scale, with a margin around it ([Adjusting a view](#adjusting-a-view)). On the active sheet it shows only as needed, for the drawing to stay
 readable up to its edge: the view picked, solid, named with its scale (« Vue 1 · 1:10 »); the
 pointer over it with the select tool, nothing being dragged, dashed and named; an empty view
 (nothing to show), dashed and pale, to be found by; otherwise none. A view inside a composition
@@ -107,6 +110,17 @@ and direction (a composition's projected view looks its presentation's way) for 
 revision and the meshes' generation (`sheet::ViewsCache`): a sheet drawn again computes none of
 it. Its dimensions as drawn are kept there too. **Why:** finding what one measures walks every
 part the view shows, 5 to 15 times longer on an exploded view or a group's.
+
+### View borders
+
+A view may have a **border** (`View::border`, « Bordure » in its entity info, off at first): a line
+drawn on its frame, 0.25 mm wide at first. It follows the frame, free or automatic, and an empty view has
+none. To leave more room inside the border, change the frame's margin or crop the frame: checking
+« Bordure » does not change the size of the view. A sheet's border is a `Border`, a width and a margin
+measured inside the paper.
+
+**Why** no margin of its own: with one, the border stood outside the frame, and there were two ways to set
+the distance between the drawing and its line.
 
 ### Choosing what a view shows
 
@@ -143,10 +157,35 @@ dimension whose anchor is no longer shown becomes an orphan.
 
 ### Adjusting a view
 
-A double click on a view, or « Cadrer la vue » (`drawing.frame_view`), makes it **active where it is
-on the sheet** (`sheet::framer::ViewFramer`, [decision 0098](../decisions/0098-drawing-a-view-adjusted-on-the-sheet.md));
-a projected view activates its base. The rest of the sheet stays in sight, and the view keeps its
-style: its lines, its marks and its dimensions follow the gesture ([Lines](#lines)). Over its frame:
+**A base view selected alone has a bar** (`sheet::framer::ViewFramer`, [decision
+0098](../decisions/0098-drawing-a-view-adjusted-on-the-sheet.md)). Its buttons act at once:
+
+- « Orienter » gives the mouse to the view (below);
+- the directions, with the 3D view's icons, and the 3D view's perspective toggle. A view that others are
+  projected from keeps only its straight directions, in parallel;
+- « Tout montrer » and « Ajuster le cadre », for a free frame.
+
+The bar is under the view and its marks. It goes above them when it would cover another element below and
+there is room above (`framer::bar_place`), and it does not change sides while the view is oriented. It is
+hidden while something is dragged on the sheet. It looks like the option bar: translucent, and nearly opaque
+under the pointer or while the view is oriented (`style::hover_card_over`). A projected view has no bar,
+because its base decides how it is seen.
+
+**« Orienter », a double click on the view or « Orienter la vue »** (`drawing.frame_view`) gives the mouse
+to the view where it is on the sheet; on a projected view, a double click orients its base. The view keeps
+its style: its lines, its marks and its dimensions follow the gesture ([Lines](#lines)). Three things show
+the mode:
+
+- everything that the gestures do not change is under the veil of an open composition
+  ([Compositions](#compositions)), including the view's parts list. The view, its projected views, its
+  dimensions and its marks stay clear (`paint::Level::clear`);
+- « Orienter » is lit;
+- the pointer has an orbit badge (`Cursor::Orbit`), or is a hand over a view that cannot be turned.
+
+**Why:** the double click was hard to guess, and once in the mode only the bar told it apart from a plain
+selection.
+
+Over the view's frame:
 
 - a **drag turns it**, short of going over the top;
 - the **wheel** zooms, without steps;
@@ -156,21 +195,24 @@ style: its lines, its marks and its dimensions follow the gesture ([Lines](#line
   orbit turns the picture, its pan **slides what the view shows**, the point of view unchanged, its
   zoom drag zooms. The **right button slides it** too when the style binds no drag to it.
 
+A view that others are projected from is not turned: a drag slides what it shows.
+
 Elsewhere, the wheel and the pan are the board's. The frame's edges and handles stay the sheet's.
 
 **Each gesture is one step to undo**, applied when the button is released, or once the wheel has
-stopped. There is nothing to validate: a click elsewhere, Enter or Esc ends the adjustment and keeps
-what was done. The step is a `Batch` of one operation, because two `SetElement` in a row on
+stopped. There is nothing to validate: « Orienter » again, Enter or Esc gives the mouse back to the sheet, the
+view still selected; so does a click elsewhere, which selects what it lands on. What was done is kept. The
+step is a `Batch` of one operation, because two `SetElement` in a row on
 one element would merge.
 
-A bar under the view and its marks holds the directions, with the 3D view's icons, the 3D view's
-perspective toggle (off for a view others are projected from), « Tout montrer » and « Ajuster le
-cadre ». The 3D view's camera and selection do not move. A direction is in the subject's axes:
+The 3D view's camera and selection do not move. A direction is in the subject's axes:
 « Caméra » takes the 3D camera into a component's axes through its first occurrence.
 
 **A frame is automatic or free**, as the entity info says.
 
-- *Automatic*, as in a new view: it is its subject's box and follows it, whether the view is turned,
+- *Automatic*, as in a new view: it is its subject's box, with a **margin** around it (`View::margin`,
+  « Marge », shown only for an automatic frame; 2 mm for a new view, its base's for a projected view). It
+  follows its subject, whether the view is turned,
   zoomed, exploded or shows other parts. The view turns and grows about its middle, which stays where
   it is on the sheet. **Why** not at the pointer: the view would drift on the sheet at each turn of
   the wheel.
@@ -179,7 +221,7 @@ cadre ». The 3D view's camera and selection do not move. A direction is in the 
   the pointer, and a part of the subject always stays in the frame.
 
 « Tout montrer » keeps a free frame and changes the scale, or the eye, to hold the whole subject.
-« Ajuster le cadre » keeps the scale and makes the frame automatic again.
+« Ajuster le cadre » keeps the scale and makes the frame automatic again, with its margin.
 
 **The scale is free**, in parallel too: the wheel and a handle dragged with Shift change it without
 steps. It is rounded to three significant digits (`sheet::round_scale`), so that the scale written is
@@ -202,7 +244,7 @@ projected from stays parallel.
 
 A perspective view (`Perspective`: eye, opening, and the size on the paper that opening spans) keeps
 **its own frame** in `View::crop`, cropped as above. It is automatic while it is its subject's box on
-the paper (`framer::is_automatic`). `framer::following` then keeps it so when the view is exploded or
+the paper and its margin (`framer::is_automatic`); `framer::with_margin` gives it another margin. `framer::following` then keeps it so when the view is exploded or
 shows other parts: its middle and the size of the drawing stay, and the eye stands further from a
 larger subject, or a part could pass behind it. It does not follow a change of the model by itself.
 
@@ -255,6 +297,7 @@ dot on the part. A part out of the frame has none.
 - **Laid out by themselves** (`drawing::marks`), as OpenCutList's pins: along the four sides of the
   frame, in the circular order of what they name, so that the leaders do not cross. Anchors at the
   same place slide along their parts. Bubbles that do not fit are put on a larger ring.
+- **« Groupes »** keeps the marks of some groups only, as for a [parts list](#parts-lists).
 - **A bubble dragged stays where it is put** (`Marks::moved`, from where the view stands), the others
   keeping their places. « Replacer » gives them all their automatic places back.
 
@@ -264,9 +307,14 @@ dot on the part. A part out of the frame has none.
 corner. It is drawn with the kit's paper tables, as the printed parts list.
 
 - **Columns**: number, name, quantity, material, length, width, thickness, each of which can be left
-  out. The quantity is that of the parts shown.
-- **« Par matériau »**: one table per group of the parts list, under its title, without the
-  material's column. « Matériau » keeps one material alone. A view may have several lists.
+  out. The quantity is that of the parts shown. For a
+  view of one part in its own axes, it is the whole model's (`Row::elsewhere`): that sheet is what the
+  part is made from.
+- **« Par groupe »**: one table per group of the parts list, under its title, without the
+  material's column.
+- **« Groupes »** (`cutlist::kept`) keeps one or several groups of those the view shows, all of them at
+  first. A group kept that the view no longer shows stays in the list, to be unticked; the table is
+  empty when it is the only one. A view may have several lists.
 - Its text height is 3 mm by default; its columns are as wide as their contents.
 
 ### Tied elements
@@ -477,7 +525,7 @@ the sheet is off screen.
   it stays aligned (its distance to its base changes); what a view carries (its projections,
   its dimensions) goes with it, not moved twice. Let go over another sheet, it moves there
   ([Moving between sheets](#moving-between-sheets)).
-- **Projected views** (`drawing.project_view`, « Vue projetée », the view picked a parallel
+- **Projected views** (`drawing.project_view`, « Vue projetée », the view picked a straight
   one): the pointer off the base view's frame shows, dashed, the frame of the view projected
   to the side it is on — the side where it is the farthest out, the frame's half sizes
   weighing —, centred where it is along that side; a click puts it there (named « Vue n », in
@@ -583,8 +631,8 @@ what takes it to the sheet, whether it or an occurrence above it is hidden or lo
   takes its occurrences.
 - **The place** (`Place`): a move and a rotation, never a scale (a view at 1:10 stays true). On
   a sheet it may be measured from a **corner of the paper** (`Corner`): the occurrence then follows
-  it when the format changes, so one title block serves an A3 and an A4. The sheet's frame is not
-  an element: it is its **border** (a margin, a line width), drawn from its paper.
+  it when the format changes, so one title block serves an A3 and an A4. The sheet's border is not
+  an element: it is a margin and a line width, drawn from its paper.
 
 **On the sheet** (`sheet::draw_elements`, through `Drawing::placed`), what an occurrence holds is
 drawn in its place and turned with it: lines, boxes, texts, dimensions, views (their picture on
@@ -662,7 +710,8 @@ it, its ends — or a drag, as the 3D view's shapes; previewed from the first
 point; a second point under 0.5 mm from it waits for another; Esc drops it; the tool goes on). Every element is picked by a
 click (its box: a text's laid out words, a line's ends 3 points around), moved by a drag
 (`SetElement` once let go), deleted by « Effacer »; a hidden one is not drawn, a locked one not
-picked. Texts are drawn at their size in paper millimetres, lines, rectangles and circles
+picked. Texts are drawn at their size in paper millimetres (a
+**centered** one, « Centré », keeps its middle where it is when its fields change), lines, rectangles and circles
 0.25 mm wide (a circle is a true curve in the PDF); images as their frame for now.
 
 ## Handles
@@ -699,7 +748,8 @@ circle's or a line's handle dragged (`Aim`, `aim_for`), as the 3D view's inferen
 
 - **on a point** within 8 points: the rectangles' and images' corners and sides' middles, the
   circles' centres and their right, top, left and bottom points, the lines' ends and middles,
-  the views' frame corners and their parts' vertices (`ViewData::snaps`), those in occurrences
+  the corners of what the views show, without their margin, or of their frame when it has a border or is
+  held, set by hand or in perspective (`View::aligned`), and their parts' vertices (`ViewData::snaps`), those in occurrences
   where they show them; the element dragged left out; the paper's corners, sides' middles and
   centre, and its border's corners and sides' middles (`paper_points`), so that a title block
   is drawn in the frame and a title centred on an empty sheet; marked as the 3D view's
@@ -718,7 +768,7 @@ circle's or a line's handle dragged (`Aim`, `aim_for`), as the 3D view's inferen
 - **Shift** keeps a line horizontal or vertical from where it started (the nearer); on a box's
   corner it keeps its proportions ([Handles](#handles)).
 
-**Moving the selection** snaps the same way, with its box (`Moving`, `aim_box`, its targets taken
+**Moving the selection** snaps the same way, with its box (a view's as others align with it; `Moving`, `aim_box`, its targets taken
 once when the drag starts, what moves with it left out): one of its 4 corners or its centre on a
 point, its centre on the paper's; else, each axis apart, one of its sides or its middle aligned,
 its middle alone with the paper's centre; else its low side on the grid. Of the paper, it takes
@@ -943,6 +993,21 @@ deleted as any element. The entity info shows its kind and value, or « Orphelin
 PDF: its lines 0.18 mm, its arrows filled, its text turned with it (`sheet::dim_shape`, the
 shapes `dims::shape` gives the sheet and the PDF alike).
 
+### Overall dimensions
+
+« Mettre en plan » puts them on the views it makes ([Parts list](parts-list.md#laying-out)).
+`Document::overall_dimension` makes one: along the sheet's x or y, between the farthest points of
+what the view shows, its line outside the view's box on the side asked for. It is an ordinary linear
+dimension from then on: it can be moved and deleted, and it follows the part.
+
+- **It is anchored to vertices, or to circular edges.** A vertex is preferred; among several, the one
+  nearest the dimension line, then nearest the eye.
+- **A circular edge gives its far side** (`EdgeShape::farthest`, `dims::far_sides`): the length of a board
+  with round ends is measured from one end to the other, whatever its angle. The tools never pick a circular
+  edge for a linear dimension: they take its center.
+- **Never a wrong value**: when a part may reach farther than its vertices and circular edges say (a
+  sphere, a free curve), its exact box is compared, and the dimension is not made if the box goes past them.
+
 ## PDF
 
 « Exporter en PDF » (`drawing.export_pdf`, the ribbon's « Présentation » group and the File menu)
@@ -982,9 +1047,9 @@ In « Mise en plan », the entity info panel shows (`drawing::cards::info`):
 - **the view picked**: its type (view, projected view), name (edited), what it shows (the
   model, a component's name, n occurrences); a base view its direction — the standard ones, or
   « Caméra »: the 3D view's camera now, perspective or parallel — and its scale (typed,
-  or a standard one; « Sans échelle » in perspective), how far it is exploded, whether its frame is automatic; a projected view its base and side, and its scale (its base's); its style;
+  or a standard one; « Sans échelle » in perspective), how far it is exploded, a projected view its base and side, and its scale (its base's); then whether its frame is automatic and, if so, its margin, its style, its tangent edges, its ground and its border (its line's width);
 - **a free element picked**: its type; a text its words (a field of several lines, applied when
-  left; « Insérer un champ ») and size (millimetres);
+  left; « Insérer un champ »), size (millimetres) and whether it is centered;
 - **a composition picked** (an occurrence): its name (edited), its **anchor** (« Libre » or a corner of
   the paper, only right on a sheet; changing it leaves it where it is, `Place::with_corner`), its
   **X** and **Y** — of its box's corner that the anchor names (its low one when free), from that
@@ -994,7 +1059,7 @@ In « Mise en plan », the entity info panel shows (`drawing::cards::info`):
   its values ([Fields](#fields));
 - several picked, how many;
 - **else the sheet**: its name (edited), its size (A4 to A0) and orientation (landscape,
-  portrait), its grid ([Snapping](#snapping)), its **border** (« Cadre », with its margin and line
+  portrait), its grid ([Snapping](#snapping)), its **border** (« Bordure », with its margin and line
   width), its values;
 - **the presentation** when chosen in the navigator (`SheetState::info`): its name, its number of
   sheets, its projection (first-angle « Européenne », third-angle « Américaine »), its values;
@@ -1032,7 +1097,7 @@ pointer), in an open menu `:menu:<command>`, `:menu:copy`, `:menu:save_template`
 `:list`, `:purge`, and in an open menu `:menu:place`, `:menu:delete`; in the entity info
 `drawing_border`, `drawing_value:<id>:<n>`, `drawing_field_value:<name>`, `drawing_new_field`;
 `drawing_scale` (`:list`, then `:<k>`), `drawing_view_explode` (`:y`, `:z`, `:link`), `view_subject`, `marks_text`,
-`marks_one_per_part`, `marks_lay_out`, `parts_table_material`, `parts_table_by_material`, `parts_table_column:<column>`,
-`number_through`; over the active view `view_framer`, and its bar's `view_framer.dir:<direction>`,
+`marks_one_per_part`, `marks_lay_out`, `drawing_groups` (its marks' and parts list's), `drawing_view_border`, `drawing_text_centred`, `parts_table_by_group`, `parts_table_column:<column>`,
+`number_through`; over the view oriented `view_framer`; in the bar of the view selected `view_framer.orient`, `view_framer.dir:<direction>`,
 `view_framer.perspective`, `view_framer.show_all`, `view_framer.fit_frame`; `drawing_insert_field`
 and its menu's `drawing_field:<field>`. `model.document` shows the drawing.

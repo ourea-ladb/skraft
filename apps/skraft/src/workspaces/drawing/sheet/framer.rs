@@ -1,6 +1,7 @@
 //! A view adjusted where it is on the sheet (docs/ui/drawing.md#adjusting-a-view, decision 0098):
-//! active, the 3D view's gestures over its frame turn it, zoom it and slide what it shows, the
-//! sheet around it following; each gesture is one undoable change.
+//! picked alone, its bar gives its directions, its lens and its frame; oriented, the 3D view's
+//! gestures over its frame turn it, zoom it and slide what it shows, the sheet around it
+//! following. Each gesture is one undoable change.
 
 use skraft_model::{Crop, Document, Frame, Perspective};
 use skraft_tools::camera::{Camera, DEFAULT_FOV, ORBIT_SPEED, Projection as CameraProjection, Ray};
@@ -18,8 +19,9 @@ use crate::workspaces::drawing::dialogs::view_picker::first_path;
 const KEPT: f64 = 0.25;
 /// The least side of a perspective view's frame fitted to its subject (paper millimetres).
 const MIN_FITTED: f64 = 5.0;
-/// How far below its view the bar stands (points).
+/// How far below its view the bar stands, or above its name (points).
 const BAR_GAP: f32 = 14.0;
+const NAME_GAP: f32 = 22.0;
 /// The directions, in the 3D view's order, with its icons.
 const DIRECTIONS: [(Direction, &str, egui::ImageSource<'static>); 7] = [
     (Direction::Top, "top", icons::VIEW_TOP),
@@ -31,9 +33,11 @@ const DIRECTIONS: [(Direction, &str, egui::ImageSource<'static>); 7] = [
     (Direction::Iso, "iso", icons::VIEW_ISO),
 ];
 
-/// The view active on the sheet (never saved).
+/// The base view picked alone on the sheet (never saved).
 #[derive(Clone, Debug)]
 pub struct ViewFramer {
+    /// The mouse over it is its own: it is oriented.
+    pub(super) active: bool,
     /// The base view changed, and it as the document has it.
     id: Id,
     view: View,
@@ -44,7 +48,8 @@ pub struct ViewFramer {
     centre: DVec3,
     radius: f64,
     /// Its scale, and what the wheel brought it to before rounding ([`round_scale`]): small steps
-    /// add up. Whether views are projected from it (then it stays parallel).
+    /// add up. Whether views are projected from it (then it stays along an axis:
+    /// decision 0101).
     scale: f64,
     unrounded: f64,
     projected: bool,
@@ -62,6 +67,8 @@ pub struct ViewFramer {
     last_fingers: Option<f64>,
     /// A gesture not in the document yet: when it last moved.
     pending: Option<f64>,
+    /// Its bar stands above it, a neighbour being where it would be below.
+    bar_above: bool,
     /// The history's revision `view` was read at: changed otherwise, it is read again.
     revision: u64,
     /// Its frame on screen last frame.
@@ -81,22 +88,35 @@ pub fn base_of(e: &Editor, mut id: Id) -> Option<Id> {
     None
 }
 
-/// Makes view `id` the active one (a projected view: its base), picked with the select tool.
+/// Gives the mouse to view `id` (a projected view: its base), picked with the select tool.
 pub fn open(e: &Editor, st: &mut SheetState, id: Id) -> Result<(), String> {
     let base = base_of(e, id).ok_or_else(|| t!("drawing.no_view_selected"))?;
-    if st.framer.as_ref().is_some_and(|f| f.id == base) {
-        return Ok(());
-    }
-    let f = ViewFramer::load(e, base)?;
+    let f = match st.framer.take().filter(|f| f.id == base) {
+        Some(f) => f,
+        None => ViewFramer::load(e, base)?,
+    };
     st.set_tool(SheetTool::Select);
     st.selected = vec![base];
-    st.framer = Some(f);
+    st.framer = Some(ViewFramer { active: true, ..f });
     Ok(())
 }
 
 /// Does the frame of view `id`, a base one, follow its subject?
 pub fn is_automatic(e: &Editor, id: Id) -> bool {
     ViewFramer::load(e, id).is_ok_and(|f| f.auto)
+}
+
+/// View `view`, a base one, its automatic frame leaving `margin` around its subject.
+pub fn with_margin(e: &Editor, id: Id, view: &View, margin: f64) -> View {
+    let next = View { margin, ..view.clone() };
+    match ViewFramer::of(e, id, view) {
+        Ok(mut f) if f.auto => {
+            f.view = next;
+            f.refit();
+            f.shown()
+        }
+        _ => next,
+    }
 }
 
 /// View `id`, `was` so far, becoming `next`, which shows other parts or the same ones further
@@ -110,7 +130,7 @@ pub fn following(e: &Editor, id: Id, was: &View, next: View) -> View {
     }
 }
 
-/// The active view left, its last gesture kept.
+/// The view let go of, its last gesture kept.
 pub(super) fn close(e: &mut Editor, st: &mut SheetState) {
     if let Some(mut f) = st.framer.take() {
         f.commit(e);
@@ -170,7 +190,7 @@ fn eye_fitting(corners: &[DVec3], frame: &Frame, fov_y: f64, aspect: f64) -> DVe
     frame.right * middle.x + frame.up * middle.y + frame.forward * depth
 }
 
-/// The active view's place on screen: its level's axes, where its subject hangs there.
+/// The view's place on screen: its level's axes, where its subject hangs there.
 #[derive(Clone, Copy)]
 pub(super) struct On {
     lv: Paperview,
@@ -216,6 +236,7 @@ impl ViewFramer {
             return Err(t!("drawing.framer.empty"));
         };
         let mut f = ViewFramer {
+            active: false,
             id,
             view: view.clone(),
             look: look.clone(),
@@ -233,6 +254,7 @@ impl ViewFramer {
             pivot: None,
             last_fingers: None,
             pending: None,
+            bar_above: false,
             revision: e.history().revision(),
             window: egui::Rect::NOTHING,
         };
@@ -244,6 +266,11 @@ impl ViewFramer {
             Some(_) => f.fitted().is_some_and(|c| (c.lo - f.crop.lo).length() + (c.hi - f.crop.hi).length() < 1e-3),
         };
         Ok(f)
+    }
+
+    /// Can it be turned? One others are projected from cannot.
+    pub fn turns(&self) -> bool {
+        !self.projected
     }
 
     /// Where its subject hangs on the sheet.
@@ -264,25 +291,31 @@ impl ViewFramer {
         (lo + hi) / 2.0
     }
 
-    /// The frame of a view without a crop: its whole subject (a perspective's: its opening).
+    /// The frame of a view without a crop: its whole subject and its margin (a perspective's: its
+    /// opening).
     fn full(&self) -> Crop {
         let (frame, lens) = self.look.frame();
         let half = match lens {
             Some(p) => p.size / 2.0,
             None => {
                 let (lo, hi) = self.extent(&frame);
-                ((hi - lo) * self.scale / 2.0).max(DVec2::splat(0.5))
+                ((hi - lo) * self.scale / 2.0).max(DVec2::splat(0.5)) + self.view.margin
             }
         };
         Crop { lo: -half, hi: half }
     }
 
-    /// The frame around its subject; none with the eye among it.
+    /// The frame around its subject, its margin left; none with the eye among it.
     fn fitted(&self) -> Option<Crop> {
         if self.look.frame().1.is_none() {
             return Some(self.full());
         }
-        self.subject_on_paper().map(|(lo, hi)| Crop { lo, hi: hi.max(lo + DVec2::splat(MIN_FITTED)) })
+        self.subject_on_paper().map(|(lo, hi)| Crop { lo, hi: hi.max(lo + DVec2::splat(MIN_FITTED)) }.grown(self.view.margin))
+    }
+
+    /// The size its subject has in its frame: an automatic one's without its margin.
+    fn room(&self) -> DVec2 {
+        self.crop.size() - if self.auto { 2.0 * self.view.margin } else { 0.0 }
     }
 
     /// In perspective, its automatic frame and its eye taken from `was`, the view before its parts
@@ -474,7 +507,7 @@ impl ViewFramer {
             return;
         }
         self.parallel = Some((self.crop, self.auto));
-        let size = self.crop.size().max(DVec2::splat(10.0));
+        let size = self.room().max(DVec2::splat(10.0));
         let fov_y = DEFAULT_FOV;
         let eye = eye_fitting(&self.corners, &frame, fov_y, size.x / size.y);
         self.look = Look::Camera { forward: frame.forward, up: frame.up, perspective: Some(Perspective { eye, fov_y, size }) };
@@ -499,7 +532,7 @@ impl ViewFramer {
     /// Looking along a standard direction, in the projection it is in, the subject in the middle of
     /// the frame.
     fn look_along(&mut self, d: Direction) {
-        let size = self.crop.size();
+        let size = self.room().max(DVec2::splat(MIN_FITTED));
         match self.look.frame().1 {
             None => {
                 self.look = Look::Standard(d);
@@ -562,7 +595,7 @@ impl ViewFramer {
     }
 }
 
-/// What the active view takes of a frame's gestures.
+/// What the view oriented takes of a frame's gestures.
 #[derive(Clone, Copy)]
 pub(super) struct Hand<'a> {
     pub(super) nav: &'a Navigation,
@@ -571,10 +604,10 @@ pub(super) struct Hand<'a> {
     pub(super) pinch: Option<crate::kit::touch::Pinch>,
 }
 
-/// The active view steered by the pointer over its frame, as the 3D view by the navigation
-/// preferences ([`crate::kit::navigate::moves`]), the right button sliding it when the style has
-/// nothing for it, Shift with the left one moving the eye; then its bar, in `room`. Left once it is
-/// no longer what is picked, or by Enter.
+/// The view picked alone: its bar, in `room`; oriented, it is steered by the pointer over its
+/// frame, as the 3D view by the navigation preferences ([`crate::kit::navigate::moves`]), the
+/// right button sliding it when the style has nothing for it, Shift with the left one moving the
+/// eye, until Enter. Let go of once it is no longer what is picked.
 pub(super) fn steer(
     ui: &mut egui::Ui,
     e: &mut Editor,
@@ -584,43 +617,50 @@ pub(super) fn steer(
     room: egui::Rect,
     hand: Hand<'_>,
 ) {
-    let Some(mut f) = st.framer.take() else { return };
+    let alone = match (st.tool, st.selected.as_slice()) {
+        (SheetTool::Select, [id]) => Some(*id),
+        _ => None,
+    };
+    let held = st.framer.take().filter(|f| f.active || alone == Some(f.id));
+    let Some(mut f) = held.or_else(|| ViewFramer::load(e, alone?).ok()) else { return };
+    let picked = alone == Some(f.id);
     let (now, enter, press) = ui.input(|i| (i.time, i.key_pressed(egui::Key::Enter), i.pointer.any_pressed()));
     let enter = enter && st.typed.is_none() && ui.ctx().memory(|m| m.focused().is_none());
-    if st.selected != [f.id] || st.tool != SheetTool::Select || st.grip.is_some() || enter {
-        f.commit(e);
-        // A handle of its frame: it stays active, its frame set by hand.
-        if st.grip.is_none() || enter {
-            return;
-        }
+    // A handle of its frame: it stays oriented, its frame set by hand.
+    if !picked && st.grip.is_none() {
+        return f.commit(e);
     }
-    if press {
+    if enter && f.active {
+        f.commit(e);
+        f.active = false;
+    }
+    if press || st.grip.is_some() {
         // Another gesture starts, perhaps not its own.
         f.commit(e);
     }
     if f.revision != e.history().revision() {
         // Undone, or changed from its info.
         let Ok(new) = ViewFramer::load(e, f.id) else { return };
-        f = ViewFramer { parallel: f.parallel, pivot: f.pivot, ..new };
+        f = ViewFramer { active: f.active, parallel: f.parallel, pivot: f.pivot, bar_above: f.bar_above, ..new };
     }
     let half = f.crop.size() / 2.0;
     f.window = lv.rect(f.mid - half, f.mid + half);
     let before = f.shown();
-    // Its edges stay the sheet's: its handles, and a drag of them moves it.
-    let inset = GRIP_PT.min(f.window.width().min(f.window.height()) / 4.0);
-    let area = f.window.shrink(inset).intersect(stage);
-    let sense = if hand.fingers { egui::Sense::hover() } else { egui::Sense::click_and_drag() };
-    let response = ui.interact(area, egui::Id::unique("view_framer"), sense);
-    crate::kit::handles::publish(|| "view_framer".into(), area);
-    if st.grip.is_none() && area.is_positive() {
-        let on = On { lv, at: f.at() };
-        gestures(ui, &response, e, &mut f, on, hand, now);
+    if f.active {
+        // Its edges stay the sheet's: its handles, and a drag of them moves it.
+        let inset = GRIP_PT.min(f.window.width().min(f.window.height()) / 4.0);
+        let area = f.window.shrink(inset).intersect(stage);
+        let sense = if hand.fingers { egui::Sense::hover() } else { egui::Sense::click_and_drag() };
+        let response = ui.interact(area, egui::Id::unique("view_framer"), sense);
+        crate::kit::handles::publish(|| "view_framer".into(), area);
+        if st.grip.is_none() && area.is_positive() {
+            let on = On { lv, at: f.at() };
+            gestures(ui, &response, e, &mut f, on, hand, now);
+        }
     }
-    // Clear of its marks.
-    let marks = |id: &Id| e.document().drawing().element(*id).is_some_and(|el| matches!(el.kind, ElementKind::Marks(_)));
-    let tied: Vec<Id> = st.tied(e.document()).into_iter().filter(marks).collect();
-    let under = st.frames.iter().filter(|(id, _)| tied.contains(id)).map(|(_, r)| r.bottom()).fold(f.window.bottom(), f32::max);
-    let pressed = bar(ui, room, egui::pos2(f.window.center().x, under + BAR_GAP), &mut f);
+    // No bar under a drag of the view, or of anything over the sheet.
+    let dragging = st.grip.is_some() || st.moving.is_some() || st.marquee.is_some();
+    let pressed = !dragging && bar(ui, room, bar_place(ui, e, st, &mut f, room), &mut f);
     if f.shown() != before {
         f.pending = Some(now);
     }
@@ -663,7 +703,9 @@ fn gestures(ui: &egui::Ui, response: &egui::Response, e: &Editor, f: &mut ViewFr
         }
         f.last_fingers = Some(now);
     }
-    if m.orbit != DVec2::ZERO {
+    if m.orbit != DVec2::ZERO && !f.turns() {
+        f.slide(m.orbit, &on);
+    } else if m.orbit != DVec2::ZERO {
         // As its level is turned on the sheet.
         f.turn(DVec2::from_angle(-on.lv.angle() as f64).rotate(m.orbit));
     }
@@ -678,34 +720,77 @@ fn gestures(ui: &egui::Ui, response: &egui::Response, e: &Editor, f: &mut ViewFr
     {
         f.zoom_at(e, &On { at: f.at(), ..on }, p, factor_of(m.zoom));
     }
-    if response.hovered() {
-        ui.ctx().set_cursor_icon(if response.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+    if response.dragged() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+    } else if response.hovered() && f.turns() {
+        crate::kit::cursors::ask(ui.ctx(), skraft_tools::Cursor::Orbit);
+    } else if response.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
     }
 }
 
-/// The active view's bar, its top at `at` as far as `room` lets it: the directions, the lens, show
-/// all, fit; whether a button was pressed.
+fn bar_id() -> egui::Id {
+    egui::Id::unique("view_framer_bar")
+}
+
+/// Where the top middle of the bar goes: below the view and its marks, or above them when that
+/// covers another element and there is room there. Settled before the view is oriented: it does
+/// not jump under a gesture.
+fn bar_place(ui: &egui::Ui, e: &Editor, st: &SheetState, f: &mut ViewFramer, room: egui::Rect) -> egui::Pos2 {
+    let marks = |id: &Id| e.document().drawing().element(*id).is_some_and(|el| matches!(el.kind, ElementKind::Marks(_)));
+    let tied: Vec<Id> = st.tied(e.document()).into_iter().filter(marks).collect();
+    let own = |id: &Id| *id == f.id || tied.contains(id);
+    let whole = st.frames.iter().filter(|(id, _)| own(id)).fold(f.window, |w, (_, r)| w.union(*r));
+    let size = ui.ctx().memory(|m| m.area_rect(bar_id())).map_or(egui::vec2(400.0, 40.0), |r| r.size());
+    let x = f.window.center().x;
+    let (below, above) = (egui::pos2(x, whole.bottom() + BAR_GAP), egui::pos2(x, whole.top() - NAME_GAP - size.y));
+    if !f.active {
+        let rect = |top: egui::Pos2| egui::Rect::from_min_size(top - egui::vec2(size.x / 2.0, 0.0), size);
+        let covers = |r: egui::Rect| st.frames.iter().any(|(id, frame)| !own(id) && frame.intersects(r));
+        f.bar_above = covers(rect(below)) && !covers(rect(above)) && room.contains_rect(rect(above));
+    }
+    if f.bar_above { above } else { below }
+}
+
+/// The bar of the view picked, its top at `at` as far as `room` lets it: the mouse given to it, the
+/// directions, the lens, show all, fit; whether a button was pressed.
 fn bar(ui: &mut egui::Ui, room: egui::Rect, at: egui::Pos2, f: &mut ViewFramer) -> bool {
     let mut pressed = false;
-    egui::Area::new(egui::Id::unique("view_framer_bar"))
+    egui::Area::new(bar_id())
         .order(crate::kit::depth::FURNITURE)
         .pivot(egui::Align2::CENTER_TOP)
         .fixed_pos(at)
         .constrain_to(room.shrink(8.0))
         .show(ui.ctx(), |ui| {
-            egui::Frame::window(ui.style()).show(ui, |ui| {
+            // As the option bar: translucent until the pointer is over it, or the mouse the view's.
+            let frame = crate::kit::style::option_card(ui.style());
+            crate::kit::style::hover_card_over(ui, frame, bar_id().with("card"), f.active, |ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(4.0, 6.0);
                 let (frame, lens) = f.look.frame();
+                // As high as its icons from its first button on, which is lower.
+                let low = std::mem::replace(&mut ui.spacing_mut().interact_size.y, crate::kit::style::BAR_BUTTON);
                 ui.horizontal(|ui| {
+                    ui.spacing_mut().interact_size.y = low;
                     use crate::kit::style::{BAR_BUTTON, BAR_ICON, Tip};
                     use crate::kit::widgets::{IconButton, Look as ButtonLook, Segment, TextButton, segmented_sized};
+                    // Lit while the mouse is the view's: pressed again, it is the sheet's.
+                    let orient = TextButton::new(t!("drawing.framer.orient")).lit(f.active).show(ui);
+                    crate::kit::handles::publish(|| "view_framer.orient".into(), orient.rect);
+                    let tip = if f.active { t!("drawing.framer.orient_end") } else { t!("drawing.framer.orient_tip") };
+                    if orient.tip(tip).clicked() {
+                        f.active = !f.active;
+                        pressed = true;
+                    }
+                    ui.separator();
                     // The directions, none lit when the view looks along none of them.
                     let directions: Vec<Segment> = DIRECTIONS
                         .iter()
                         .map(|(d, _, icon)| {
                             let along = Frame::of(*d).forward;
                             let on = f.look == Look::Standard(*d) || (lens.is_some() && (frame.forward - along).length() < 1e-6);
-                            Segment::image(&d.label(), "", icon.clone(), on)
+                            let can = f.turns() || Look::Standard(*d).is_straight();
+                            let why = if can { String::new() } else { t!("drawing.framer.has_projections") };
+                            Segment::image(&d.label(), &why, icon.clone(), on).enabled(can)
                         })
                         .collect();
                     let id = ui.make_persistent_id("view_framer_directions");
@@ -762,8 +847,11 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            margin: 0.0,
+            border: None,
         };
         let mut f = ViewFramer {
+            active: true,
             id: Id(1),
             view,
             look,
@@ -781,6 +869,7 @@ mod tests {
             pivot: None,
             last_fingers: None,
             pending: None,
+            bar_above: false,
             revision: 0,
             window: egui::Rect::NOTHING,
         };
@@ -913,6 +1002,38 @@ mod tests {
             let View { crop, kind: ViewKind::Base { at, .. }, .. } = f.shown() else { unreachable!() };
             assert_eq!(crop.is_some(), perspective, "a perspective keeps its frame");
             assert!((at + crop.map_or(DVec2::ZERO, |c| c.middle()) - mid).length() < 1e-9, "where it was on the sheet");
+        }
+    }
+
+    #[test]
+    fn an_automatic_frame_leaves_its_margin_whatever_the_scale() {
+        for perspective in [false, true] {
+            let mut f = cube_framer(Look::Standard(Direction::Front));
+            let bare = f.crop.size();
+            f.view.margin = 3.0;
+            f.refit();
+            assert!((f.crop.size() - bare - 6.0).length() < 1e-9);
+            if perspective {
+                f.switch_to_perspective();
+                assert!((f.crop.size() - bare).abs().max_element() < 6.0 + 1e-6, "about as large");
+            }
+            let around = |f: &ViewFramer| {
+                let (lo, hi) = f.subject_on_paper().unwrap();
+                ((lo - f.crop.lo) - 3.0).length() + ((f.crop.hi - hi) - 3.0).length()
+            };
+            assert!(around(&f) < 1e-9);
+            // A direction pressed again and again: the same view, no larger.
+            f.look_along(Direction::Iso);
+            let size = f.crop.size();
+            for _ in 0..5 {
+                f.look_along(Direction::Front);
+                f.look_along(Direction::Iso);
+            }
+            assert!(perspective || (f.crop.size() - size).length() < 1e-9);
+            let place = on(&f);
+            f.zoom_at(&editor(), &place, egui::pos2(530.0, 380.0), 1.5);
+            assert!(around(&f) < 1e-9 && f.auto);
+            assert_eq!(f.shown().crop.is_some(), perspective);
         }
     }
 

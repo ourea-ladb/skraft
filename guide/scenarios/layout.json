@@ -58,12 +58,26 @@
     {"call": "ui.click", "params": {"where": {"handle": "drawing_view_explode"}}, "window": true},
     {"call": "app.wait", "params": {"idle": true}, "window": true},
     {"call": "app.wait", "params": {"idle": true}, "window": true},
+    {"note": "Moved up a little: exploded, its marks reached the sheet's bottom edge.", "call": "ui.drag", "params": {"from": {"paper": [100, 105]}, "to": {"paper": [100, 111]}, "steps": 12}, "window": true},
+    {"call": "app.wait", "params": {"idle": true}, "window": true},
     {"call": "ui.click", "params": {"where": {"paper": [285, 12]}}, "window": true},
     {"call": "app.wait", "params": {"idle": true}, "window": true},
     {"call": "app.wait", "params": {"idle": true}, "window": true},
     { "shot": "layout-03-exploded", "around": "sheet_paper:19" },
     {"note": "Its marks picked: their entity info.", "call": "ui.click", "params": {"where": {"handle": "navigator:element:21"}}, "window": true},
     {"call": "app.wait", "params": {"idle": true}, "window": true},
-    { "shot": "layout-04-marks", "around": "card:view.entity_info" }
+    { "shot": "layout-04-marks", "around": "card:view.entity_info" },
+    {"note": "A sheet a part, from the parts list: their three views, dimensioned.", "call": "app.run", "params": {"id": "workspace.parts"}, "window": true},
+    {"call": "app.wait", "params": {"idle": true}, "window": true},
+    {"call": "ui.click", "params": {"where": {"handle": "parts_list:lay_out"}}, "window": true},
+    {"call": "app.wait", "params": {"idle": true}, "window": true},
+    {"call": "ui.click", "params": {"where": {"handle": "lay_out:sheets"}}, "window": true},
+    {"call": "app.wait", "params": {"idle": true}, "window": true},
+    {"call": "ui.click", "params": {"where": {"handle": "lay_out:sheets:1"}}, "window": true},
+    {"call": "app.wait", "params": {"idle": true}, "window": true},
+    {"call": "ui.click", "params": {"where": {"handle": "lay_out.ok"}}, "window": true},
+    {"call": "app.wait", "params": {"idle": true}, "window": true},
+    {"call": "app.wait", "params": {"idle": true}, "window": true},
+    { "shot": "layout-05-part", "around": "sheet_paper:24" }
   ]
 }

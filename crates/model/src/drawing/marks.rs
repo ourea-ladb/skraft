@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::Resolved;
 use super::dims::{Sight, text_width};
 use crate::cutlist::Group;
-use crate::{EntityPath, FastMap, Id, PlacedPart};
+use crate::{EntityPath, FastMap, Id, PartsGroup, PlacedPart};
 
 /// The default text height of a view's marks (paper millimetres).
 pub const MARK_TEXT_MM: f64 = 3.0;
@@ -29,6 +29,9 @@ pub struct Marks {
     /// Its material's colour in the bubble.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub coloured: bool,
+    /// The groups marked of what its view shows ([`crate::cutlist::kept`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<PartsGroup>,
     /// Its text's height (paper millimetres); none: [`MARK_TEXT_MM`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<f64>,
@@ -47,7 +50,7 @@ pub struct MovedMark {
 
 impl Marks {
     pub fn new(view: Id) -> Self {
-        Marks { view, one_per_part: false, named: false, coloured: false, text: None, moved: Vec::new() }
+        Marks { view, one_per_part: false, named: false, coloured: false, groups: Vec::new(), text: None, moved: Vec::new() }
     }
 
     pub fn text_mm(&self) -> f64 {
@@ -113,7 +116,7 @@ struct Item {
 }
 
 /// The marks of what view `r` shows (`placed`, its subject's box centred at `centre`), of the
-/// parts list's rows of it `groups`; `frame` its frame. `box_of` gives a part's box. The parts
+/// parts list's rows marked `groups`; `frame` its frame. `box_of` gives a part's box. The parts
 /// off the frame have none. All where they stand by themselves: [`Marks::put`] moves those put
 /// by hand.
 pub fn marks(
@@ -121,7 +124,7 @@ pub fn marks(
     centre: DVec2,
     frame: (DVec2, DVec2),
     placed: &[PlacedPart],
-    groups: &[Group],
+    groups: &[&Group],
     m: &Marks,
     box_of: impl Fn(&PlacedPart) -> Option<(DVec3, DVec3)>,
 ) -> Vec<PartMark> {

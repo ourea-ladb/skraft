@@ -73,7 +73,7 @@ impl Document {
     pub fn default_template() -> Document {
         let mut t = Document::new();
         let v = DVec2::new;
-        let text = |at: DVec2, text: String, size: f64| ElementKind::Text { at, text, size };
+        let text = |at: DVec2, text: String, size: f64| ElementKind::Text { at, text, size, centred: false };
         // In the composition's axes: its bottom right corner at the origin.
         let kinds = vec![
             ElementKind::Rect { min: v(-160.0, 0.0), max: v(0.0, 36.0) },

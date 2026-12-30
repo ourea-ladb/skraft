@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 
 use super::{
-    Border, Container, Drawing, Element, ElementComposition, ElementKind, Look, Occurrence, Paper, Place, Presentation, Projection, Sheet,
-    Subject, ViewKind,
+    Border, Container, Drawing, DrawnSheet, Element, ElementComposition, ElementKind, Look, Occurrence, Paper, Place, Presentation,
+    Projection, Sheet, Subject, ViewKind,
 };
 use crate::document::{name_base, numbered_name};
 use crate::props::is_key;
@@ -157,19 +157,26 @@ impl Document {
         Ok(id)
     }
 
-    /// A sheet added last to `presentation`, holding `elements`; the view one hangs on is given
-    /// by its place among them (`Id(0)`: the first).
-    pub(crate) fn add_drawn_sheet(&mut self, presentation: Option<Id>, paper: Paper, elements: &[ElementKind]) -> Result<Id> {
-        let sheet = self.add_sheet(presentation, None, paper)?;
-        let mut ids: Vec<Id> = Vec::new();
-        for kind in elements {
-            let mut kind = kind.clone();
-            if let Some(view) = kind.hung_on_mut() {
-                *view = *ids.get(view.0 as usize).ok_or(Error::Invalid(Refusal::BadElement))?;
+    /// `sheets` added last to `presentation` (none: a new one, made for them); the first of them.
+    pub(crate) fn add_drawn_sheets(&mut self, presentation: Option<Id>, paper: Paper, sheets: &[DrawnSheet]) -> Result<Id> {
+        let presentation = match presentation {
+            Some(p) => p,
+            None => self.add_presentation(None)?,
+        };
+        let mut first = None;
+        for drawn in sheets {
+            let sheet = self.add_sheet(Some(presentation), drawn.name.as_deref(), paper)?;
+            first.get_or_insert(sheet);
+            let mut ids: Vec<Id> = Vec::new();
+            for kind in &drawn.elements {
+                let mut kind = kind.clone();
+                if let Some(view) = kind.hung_on_mut() {
+                    *view = *ids.get(view.0 as usize).ok_or(Error::Invalid(Refusal::BadElement))?;
+                }
+                ids.push(self.add_element(Container::Sheet(sheet), &kind)?);
             }
-            ids.push(self.add_element(Container::Sheet(sheet), &kind)?);
         }
-        Ok(sheet)
+        first.ok_or(Error::Invalid(Refusal::BadElement))
     }
 
     fn sheet_mut(&mut self, id: Id) -> Result<&mut Sheet> {
@@ -252,6 +259,9 @@ impl Document {
     fn check_element(&self, kind: &ElementKind, container: Container, own: Option<Id>) -> Result<()> {
         let finite = |v: DVec2| v.is_finite();
         let ok = match kind {
+            ElementKind::View(v) if !(0.0..=100.0).contains(&v.margin) || v.border.is_some_and(|w| !super::BORDER_WIDTHS.contains(&w)) => {
+                false
+            }
             ElementKind::View(v) => match &v.kind {
                 ViewKind::Base { subject, look, scale, at } => {
                     let look_ok = match look {
@@ -265,8 +275,10 @@ impl Document {
                                 })
                         }
                     };
-                    if look.frame().1.is_some() && own.is_some_and(|o| self.drawing.has_projected_views(o)) {
-                        return Err(Error::Invalid(Refusal::ProjectedFromPerspective));
+                    // One turned already, from an older file, keeps its look.
+                    let same = |o| matches!(self.drawing.view(o).map(|v| &v.kind), Some(ViewKind::Base { look: l, .. }) if l == look);
+                    if !look.is_straight() && own.is_some_and(|o| self.drawing.has_projected_views(o) && !same(o)) {
+                        return Err(Error::Invalid(Refusal::ProjectedFromTurned));
                     }
                     let subject_ok = match subject {
                         Subject::Model => true,
@@ -283,9 +295,12 @@ impl Document {
                     if Some(*base) == own || own.is_some_and(|o| self.drawing.projections_of(o).contains(base)) {
                         return Err(Error::Invalid(Refusal::ProjectionLoop));
                     }
+                    let same = |o| matches!(self.drawing.view(o).map(|v| &v.kind), Some(ViewKind::Projected { base: b, .. }) if b == base);
                     match self.drawing.resolve(*base) {
                         None => return Err(Error::NotFound(*base)),
-                        Some(r) if r.perspective.is_some() => return Err(Error::Invalid(Refusal::ProjectedFromPerspective)),
+                        Some(r) if !r.is_straight() && !own.is_some_and(same) => {
+                            return Err(Error::Invalid(Refusal::ProjectedFromTurned));
+                        }
                         Some(_) => {
                             self.check_beside(*base, container)?;
                             distance.is_finite()

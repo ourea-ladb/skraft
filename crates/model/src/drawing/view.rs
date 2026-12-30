@@ -30,7 +30,28 @@ pub struct View {
     /// ([`super::Shown`], docs/ui/drawing.md#exploded-views).
     #[serde(default, skip_serializing_if = "is_default")]
     pub explode: DVec3,
+    /// What an automatic frame leaves around what it shows (paper millimetres,
+    /// docs/ui/drawing.md#adjusting-a-view); a `crop` has none.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub margin: f64,
+    /// The width of the line drawn on its frame, if any (paper millimetres,
+    /// docs/ui/drawing.md#view-borders).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border: Option<f64>,
 }
+
+impl View {
+    /// What others align with of its frame `lo`–`hi`: the frame where it shows (its border) or is
+    /// held (set by hand, or in perspective); else what it surrounds, without its margin, which
+    /// nothing on paper shows.
+    pub fn aligned(&self, (lo, hi): (DVec2, DVec2)) -> (DVec2, DVec2) {
+        let margin = if self.border.is_none() && self.crop.is_none() { self.margin } else { 0.0 };
+        (lo + margin, hi - margin)
+    }
+}
+
+/// The margin of a new view's frame (paper millimetres).
+pub const VIEW_MARGIN: f64 = 2.0;
 
 /// A view's frame on the paper, in millimetres from the point of the sheet its subject hangs on
 /// (`ViewKind::Base::at`).
@@ -47,6 +68,11 @@ impl Crop {
 
     pub fn middle(self) -> DVec2 {
         (self.lo + self.hi) / 2.0
+    }
+
+    /// It with `margin` more on each side.
+    pub fn grown(self, margin: f64) -> Crop {
+        Crop { lo: self.lo - margin, hi: self.hi + margin }
     }
 
     /// The same part of the subject at `k` times the scale.
@@ -138,6 +164,12 @@ pub enum Look {
 }
 
 impl Look {
+    /// In parallel along an axis ([`Frame::is_straight`]).
+    pub fn is_straight(&self) -> bool {
+        let (frame, perspective) = self.frame();
+        perspective.is_none() && frame.is_straight()
+    }
+
     /// The axes it looks along, and its perspective if any.
     pub fn frame(&self) -> (Frame, Option<Perspective>) {
         match self {
@@ -307,6 +339,11 @@ impl Frame {
             _ => DVec3::Z,
         };
         Frame::looking(f, up)
+    }
+
+    /// Does it look along an axis, upright on another: may a view be projected from it?
+    pub fn is_straight(&self) -> bool {
+        [self.forward, self.up].iter().all(|v| v.abs().max_element() > 1.0 - 1e-9)
     }
 
     /// The frame of the view projected from this one to `side`.

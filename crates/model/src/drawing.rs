@@ -8,6 +8,7 @@ pub mod dims;
 mod explode;
 pub mod marks;
 mod ops;
+mod overall;
 mod parts;
 mod template;
 mod view;
@@ -21,7 +22,9 @@ pub use explode::{EXPLODE_MAX, Shown};
 pub use marks::{MARK_TEXT_MM, Marks, MovedMark, PartMark};
 pub use ops::FieldOn;
 pub use parts::{PartsTable, TABLE_TEXT_MM, TableColumn};
-pub use view::{Crop, Direction, Frame, GroupPick, Look, PartsGroup, Perspective, Projection, Side, Subject, View, ViewKind, ViewStyle};
+pub use view::{
+    Crop, Direction, Frame, GroupPick, Look, PartsGroup, Perspective, Projection, Side, Subject, VIEW_MARGIN, View, ViewKind, ViewStyle,
+};
 
 use crate::{DimKind, Dimension, Id, Orient, Props};
 
@@ -102,7 +105,7 @@ pub struct Sheet {
     pub props: Props,
 }
 
-/// A sheet's frame: a rectangle `margin` millimetres inside its paper, `width` wide.
+/// A line `width` millimetres wide around a sheet, `margin` inside its paper.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Border {
     pub margin: f64,
@@ -112,13 +115,12 @@ pub struct Border {
 impl Border {
     /// Well formed on `paper`: a line of 0.05 to 10 mm, leaving some paper inside.
     fn fits(self, paper: Paper) -> bool {
-        self.margin.is_finite()
-            && self.margin >= 0.0
-            && 2.0 * self.margin < paper.width.min(paper.height)
-            && self.width.is_finite()
-            && (0.05..=10.0).contains(&self.width)
+        self.margin >= 0.0 && 2.0 * self.margin < paper.width.min(paper.height) && BORDER_WIDTHS.contains(&self.width)
     }
 }
+
+/// How wide a sheet's border or a view's may be (paper millimetres).
+const BORDER_WIDTHS: std::ops::RangeInclusive<f64> = 0.05..=10.0;
 
 /// A paper's size in millimetres, landscape when wider than high.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -137,8 +139,22 @@ impl Paper {
     /// A blank sheet's paper when nothing gives another (docs/ui/drawing.md#presentations).
     pub const DEFAULT: Paper = Paper::A4;
 
+    /// The sizes offered, by their names, landscape.
+    pub const SIZES: [(&'static str, Paper); 5] =
+        [("A4", Paper::A4), ("A3", Paper::A3), ("A2", Paper::A2), ("A1", Paper::A1), ("A0", Paper::A0)];
+
     pub fn size(self) -> DVec2 {
         DVec2::new(self.width, self.height)
+    }
+
+    /// Is it higher than wide?
+    pub fn is_portrait(self) -> bool {
+        self.height > self.width
+    }
+
+    /// It in portrait, or in landscape.
+    pub fn oriented(self, portrait: bool) -> Paper {
+        if self.is_portrait() == portrait { self } else { Paper { width: self.height, height: self.width } }
     }
 
     fn is_valid(self) -> bool {
@@ -183,6 +199,15 @@ impl Element {
     }
 }
 
+/// A sheet to add with what it holds.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DrawnSheet {
+    /// « Feuille n » when none.
+    pub name: Option<String>,
+    /// In their order: what hangs on a view gives it by its place among them (`Id(0)`: the first).
+    pub elements: Vec<ElementKind>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ElementKind {
@@ -192,6 +217,9 @@ pub enum ElementKind {
         at: DVec2,
         text: String,
         size: f64,
+        /// `at` is its middle: it stays there whatever its fields hold.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        centred: bool,
     },
     Line {
         from: DVec2,
@@ -370,8 +398,17 @@ pub struct Resolved<'a> {
     pub at: DVec2,
     /// Its frame around `at`, when it is not the whole subject (a base view's alone).
     pub crop: Option<Crop>,
+    /// What its frame leaves around its subject when it has no `crop`.
+    pub margin: f64,
     /// How far apart its base view moves its parts ([`Shown`]).
     pub explode: DVec3,
+}
+
+impl Resolved<'_> {
+    /// Drawn in parallel along an axis ([`Frame::is_straight`]).
+    pub fn is_straight(&self) -> bool {
+        self.perspective.is_none() && self.frame.is_straight()
+    }
 }
 
 /// The most nested projections (a projected view of a projected view…).
@@ -492,7 +529,7 @@ impl Drawing {
     fn resolve_with(&self, id: Id, projection: impl FnOnce() -> Projection) -> Option<Resolved<'_>> {
         let mut chain = Vec::new();
         let mut view = self.view(id)?;
-        let crop = view.crop;
+        let (crop, margin) = (view.crop, view.margin);
         loop {
             match &view.kind {
                 ViewKind::Base { subject, look, scale, at } => {
@@ -506,7 +543,7 @@ impl Drawing {
                             at += Side::dir(side) * distance;
                         }
                     }
-                    return Some(Resolved { subject, frame, perspective, scale: *scale, at, crop, explode: view.explode });
+                    return Some(Resolved { subject, frame, perspective, scale: *scale, at, crop, margin, explode: view.explode });
                 }
                 ViewKind::Projected { base, side, distance } => {
                     if chain.len() >= MAX_CHAIN {
@@ -772,7 +809,9 @@ impl ElementKind {
     pub fn dragged(&self, offset: DVec2) -> ElementKind {
         match self {
             ElementKind::View(v) => ElementKind::View(View { kind: v.kind.dragged(offset), ..v.clone() }),
-            ElementKind::Text { at, text, size } => ElementKind::Text { at: *at + offset, text: text.clone(), size: *size },
+            ElementKind::Text { at, text, size, centred } => {
+                ElementKind::Text { at: *at + offset, text: text.clone(), size: *size, centred: *centred }
+            }
             ElementKind::Line { from, to } => ElementKind::Line { from: *from + offset, to: *to + offset },
             ElementKind::Rect { min, max } => ElementKind::Rect { min: *min + offset, max: *max + offset },
             ElementKind::Circle { center, radius } => ElementKind::Circle { center: *center + offset, radius: *radius },

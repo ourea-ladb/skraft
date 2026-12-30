@@ -33,6 +33,8 @@ fn base(look: Look) -> ElementKind {
         transparent: false,
         tangent_edges: Default::default(),
         explode: DVec3::ZERO,
+        margin: 0.0,
+        border: None,
     })
 }
 
@@ -49,6 +51,8 @@ fn projected(base: Id, side: Side) -> ElementKind {
         transparent: false,
         tangent_edges: Default::default(),
         explode: DVec3::ZERO,
+        margin: 0.0,
+        border: None,
     })
 }
 
@@ -61,7 +65,7 @@ fn line() -> ElementKind {
 }
 
 fn text(at: DVec2) -> ElementKind {
-    ElementKind::Text { at, text: "{client}".into(), size: 3.5 }
+    ElementKind::Text { at, text: "{client}".into(), size: 3.5, centred: false }
 }
 
 pub(super) fn occurrence(composition: Id, place: Place) -> ElementKind {
@@ -187,9 +191,31 @@ fn views_refuse_loops_perspective_bases_and_bad_values() {
         perspective: Some(Perspective { eye: DVec3::new(-1000.0, -1000.0, 800.0), fov_y: 0.6, size: DVec2::new(120.0, 80.0) }),
     };
     let err = h.apply(Operation::SetElement { element: front, kind: base(persp.clone()) }).unwrap_err();
-    assert!(matches!(err, Error::Invalid(Refusal::ProjectedFromPerspective)), "a base with projected views stays parallel");
+    assert!(matches!(err, Error::Invalid(Refusal::ProjectedFromTurned)), "a base with projected views stays straight");
+    let turned = Look::Camera { forward: DVec3::new(1.0, 1.0, -0.5), up: DVec3::Z, perspective: None };
+    for look in [Look::Standard(Direction::Iso), turned] {
+        let err = h.apply(Operation::SetElement { element: front, kind: base(look.clone()) }).unwrap_err();
+        assert!(matches!(err, Error::Invalid(Refusal::ProjectedFromTurned)), "nor turned");
+        let own = add(&mut h, s, base(look)).unwrap();
+        assert!(matches!(add(&mut h, s, projected(own, Side::Right)).unwrap_err(), Error::Invalid(Refusal::ProjectedFromTurned)));
+    }
+    // Along an axis, whether it is named or not.
+    let along = Look::Camera { forward: -DVec3::X, up: DVec3::Z, perspective: None };
+    h.apply(Operation::SetElement { element: front, kind: base(along) }).unwrap();
+    h.apply(Operation::SetElement { element: front, kind: base(Look::Standard(Direction::Front)) }).unwrap();
+    // A file made while it could be turned: both views still change, but not to another turn.
+    let mut json: serde_json::Value = serde_json::from_str(&h.document().to_json().unwrap()).unwrap();
+    let elements = json.pointer_mut("/document/drawing/presentations/0/sheets/0/elements").unwrap().as_array_mut().unwrap();
+    elements[0]["kind"]["view"]["kind"]["base"]["look"] = serde_json::to_value(Look::Standard(Direction::Iso)).unwrap();
+    let mut old = History::new(Document::from_json(&json.to_string()).unwrap());
+    for id in [front, right] {
+        let mut v = old.document().drawing().view(id).unwrap().clone();
+        v.transparent = true;
+        old.apply(Operation::SetElement { element: id, kind: ElementKind::View(v) }).unwrap();
+    }
+    old.apply(Operation::SetElement { element: front, kind: base(Look::Standard(Direction::Top)) }).unwrap();
     let p = add(&mut h, s, base(persp)).unwrap();
-    assert!(matches!(add(&mut h, s, projected(p, Side::Right)).unwrap_err(), Error::Invalid(Refusal::ProjectedFromPerspective)));
+    assert!(matches!(add(&mut h, s, projected(p, Side::Right)).unwrap_err(), Error::Invalid(Refusal::ProjectedFromTurned)));
     assert!(matches!(add(&mut h, s, projected(Id(9999), Side::Right)).unwrap_err(), Error::NotFound(Id(9999))));
     let mut zero = base(Look::Standard(Direction::Top));
     if let ElementKind::View(View { kind: ViewKind::Base { scale, .. }, .. }) = &mut zero {
@@ -204,6 +230,8 @@ fn views_refuse_loops_perspective_bases_and_bad_values() {
         transparent: false,
         tangent_edges: Default::default(),
         explode: DVec3::ZERO,
+        margin: 0.0,
+        border: None,
     });
     assert!(matches!(add(&mut h, s, gone).unwrap_err(), Error::Invalid(Refusal::BadElement)));
 }
@@ -669,7 +697,8 @@ fn field_names_are_read_from_the_texts_through_the_occurrences() {
     let mut h = History::new(Document::new());
     let s = sheet(&mut h);
     let (b, _) = composition_with(&mut h, s, text(DVec2::ZERO), "Cartouche");
-    let (_, outer) = composition_with(&mut h, s, ElementKind::Text { at: DVec2::ONE, text: "{indice}".into(), size: 3.0 }, "Autre");
+    let (_, outer) =
+        composition_with(&mut h, s, ElementKind::Text { at: DVec2::ONE, text: "{indice}".into(), size: 3.0, centred: false }, "Autre");
     let inner = add(&mut h, s, occurrence(b, Place::free(DVec2::ZERO))).unwrap();
     let g = compose(&mut h, vec![outer, inner], None);
     let d = h.document().drawing();
@@ -709,6 +738,8 @@ fn a_drawing_goes_through_the_file() {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            margin: 0.0,
+            border: None,
         }),
     )
     .unwrap();
@@ -1218,6 +1249,9 @@ fn a_view_counts_its_parts_under_the_whole_models_numbers() {
     assert_eq!(one.iter().map(|r| (r.1, r.2.clone())).collect::<Vec<_>>(), [(1, number(shelf))]);
     let own = rows(&Subject::Component(of(side)));
     assert_eq!(own.iter().map(|r| (r.1, r.2.clone())).collect::<Vec<_>>(), [(1, number(side))]);
+    // By itself, a part tells how many the model has.
+    let own = rows(&Subject::Component(of(shelf)));
+    assert_eq!(own.iter().map(|r| (r.1, r.2.clone())).collect::<Vec<_>>(), [(2, number(shelf))]);
 }
 
 #[test]
@@ -1234,8 +1268,16 @@ fn each_part_a_view_shows_has_its_mark() {
         let placed = doc.subject_parts(r.subject);
         // The whole seen from the front: 800 by 900, at 1:10.
         let half = DVec2::new(40.0, 45.0);
-        let frame = (r.at - half, r.at + half);
-        let mut out = drawing::marks::marks(&r, DVec2::new(400.0, 450.0), frame, &placed, &groups, m, |p| p.shape.vertex_bounds());
+        let half = half + r.margin;
+        let mut out = drawing::marks::marks(
+            &r,
+            DVec2::new(400.0, 450.0),
+            (r.at - half, r.at + half),
+            &placed,
+            &cutlist::kept(doc, &groups, &m.groups),
+            m,
+            |p| p.shape.vertex_bounds(),
+        );
         m.put(&mut out);
         out
     };
@@ -1247,7 +1289,22 @@ fn each_part_a_view_shows_has_its_mark() {
     assert_ne!(of(shelf).text, of(side).text);
     assert!(near(of(shelf).anchor, DVec2::new(0.0, -44.1)), "the middle of the part, from where the view stands: {:?}", of(shelf));
     assert!(all.iter().all(|x| x.at.x.abs() > 40.0 || x.at.y.abs() > 45.0), "off the view");
+    // A margin around what the view shows: they stand out of it, on the same parts.
+    let plain = h.document().drawing().view(view).unwrap().clone();
+    let framed = |h: &mut History, margin, border| {
+        h.apply(Operation::SetElement { element: view, kind: ElementKind::View(View { margin, border, ..plain.clone() }) })
+    };
+    framed(&mut h, 20.0, Some(0.25)).unwrap();
+    let out = marks(&h, &m);
+    assert!(out.iter().all(|x| x.at.x.abs() > 60.0 || x.at.y.abs() > 65.0), "off its frame");
+    assert!(all.iter().zip(&out).all(|(a, b)| near(a.anchor, b.anchor)));
+    for (margin, border) in [(-1.0, Some(0.25)), (2.0, Some(0.0)), (f64::NAN, None)] {
+        assert!(framed(&mut h, margin, border).is_err());
+    }
+    h.apply(Operation::SetElement { element: view, kind: ElementKind::View(plain) }).unwrap();
     assert_eq!(marks(&h, &Marks { one_per_part: true, ..m.clone() }).len(), 2);
+    assert_eq!(marks(&h, &Marks { groups: vec![crate::PartsGroup::Bare], ..m.clone() }).len(), 3, "its only group");
+    assert!(marks(&h, &Marks { groups: vec![crate::PartsGroup::Bought], ..m.clone() }).is_empty(), "a group it does not show");
     let named = marks(&h, &Marks { named: true, ..m.clone() });
     assert!(named.iter().all(|x| !x.round && x.text.contains(" · ")));
     // One put by hand stays, the others where they were; kept by the file.
@@ -1340,11 +1397,19 @@ fn a_drawn_sheet_shows_a_materials_group_as_it_is_now() {
     let view = ElementKind::View(View { kind: ViewKind::Base { subject: subject.clone(), look, scale, at }, ..base });
     let elements = vec![view, ElementKind::Marks(Marks::new(Id(0))), ElementKind::PartsTable(PartsTable::new(Id(0), DVec2::ZERO))];
     let before = h.document().drawing().clone();
-    let add = |elements| Operation::AddDrawnSheet { presentation: None, paper: Paper::DEFAULT, elements };
-    let sheet = h.apply(add(elements)).unwrap().sheet.unwrap();
+    let drawn = |elements| crate::DrawnSheet { name: Some("Caisson".into()), elements };
+    let add = |sheets| Operation::AddDrawnSheets { presentation: None, paper: Paper::DEFAULT, sheets };
+    let sheet = h.apply(add(vec![drawn(elements.clone()), drawn(elements)])).unwrap().sheet.unwrap();
     let made = h.document().drawing().elements_in(Container::Sheet(sheet)).unwrap().to_vec();
     assert_eq!(made.iter().filter(|e| e.kind.hung_on() == Some(made[0].id)).count(), 2, "what hangs on the view follows it");
-    assert!(h.apply(add(vec![ElementKind::Marks(Marks::new(Id(3)))])).is_err(), "no such view");
+    let own = h.document().drawing().presentation_of(sheet).unwrap();
+    assert_eq!(own.sheets[0].name, "Caisson");
+    assert!(before.presentation(own.id).is_none() && own.sheets.len() == 2, "in a presentation made for them");
+    assert_eq!(own.sheets[0].id, sheet, "the first told");
+    let other = own.sheets[1].elements.clone();
+    assert!(other[1..].iter().all(|e| e.kind.hung_on() == Some(other[0].id)), "each on its own view");
+    assert!(h.apply(add(vec![drawn(vec![ElementKind::Marks(Marks::new(Id(3)))])])).is_err(), "no such view");
+    assert!(h.apply(add(Vec::new())).is_err(), "nothing to add");
     let shown = |h: &History| {
         let mut ids: Vec<Id> = h.document().subject_parts(&subject).iter().map(|p| p.path.entity).collect();
         ids.sort();
@@ -1375,4 +1440,97 @@ fn a_drawn_sheet_shows_a_materials_group_as_it_is_now() {
     h.undo();
     h.undo();
     assert_eq!(h.document().drawing(), &before, "undone at once");
+}
+
+/// The overall dimensions of round shapes, square and turned: their true size, on the side asked;
+/// none of a sphere, whose far points are on no vertex nor circle.
+#[test]
+fn an_overall_dimension_reaches_the_farthest_points() {
+    let corner = |x: f64, y: f64, bulge: f64| kernel::profile::Corner { p: DVec2::new(x, y), bulge, fillet: 0.0, id: 0 };
+    let origin = DVec3::ZERO;
+    let disc = Primitive::Cylinder { origin, radius: 100.0, height: 18.0 };
+    // A board 300 long between two half circles of 50.
+    let profile = vec![corner(0.0, 0.0, 0.0), corner(300.0, 0.0, 1.0), corner(300.0, 100.0, 0.0), corner(0.0, 100.0, 1.0)];
+    let board = Primitive::Prism { origin, profile, height: 18.0 };
+    let ball = Primitive::Sphere { center: origin, radius: 50.0 };
+    let turn = 37f64.to_radians();
+    let cases = [
+        (disc.clone(), 0.0, Some([200.0, 200.0])),
+        (disc, turn, Some([200.0, 200.0])),
+        (board.clone(), 0.0, Some([400.0, 100.0])),
+        (board, turn, Some([300.0 * turn.cos() + 100.0, 300.0 * turn.sin() + 100.0])),
+        (ball, 0.0, None),
+    ];
+    for (primitive, angle, sizes) in cases {
+        let mut h = History::new(Document::new());
+        let context = h.document().root();
+        let placement = DAffine3::from_rotation_z(angle);
+        h.apply(Operation::AddPrimitive { context, primitive, placement, material: None }).unwrap();
+        let s = sheet(&mut h);
+        let view = add(&mut h, s, base(Look::Standard(Direction::Top))).unwrap();
+        let doc = h.document();
+        let r = doc.drawing().resolve(view).unwrap();
+        let placed = doc.subject_parts(&r);
+        let half = DVec2::splat(200.0);
+        let made = |side| {
+            let bounds = |s: &std::sync::Arc<kernel::Solid>| s.bounds().ok();
+            doc.overall_dimension(&r, view, &placed, (-half, half), (side, 8.0), bounds)
+        };
+        for (k, side) in [Side::Above, Side::Left, Side::Below, Side::Right].into_iter().enumerate() {
+            let Some(sizes) = sizes else {
+                assert!(made(side).is_none(), "a sphere");
+                continue;
+            };
+            let dim = made(side).unwrap();
+            let shape = drawing::dims::shape(doc, &r, DVec2::ZERO, &dim);
+            let value = shape.value.unwrap();
+            assert!(!shape.orphan && (value - sizes[k % 2]).abs() < 1e-6, "{value} for {}", sizes[k % 2]);
+            // Its line 8 mm past the box, 20 mm of paper from where the view stands.
+            let off = (shape.grip - r.at).dot(Side::dir(side));
+            assert!((off - 28.0).abs() < 1e-6, "{off}");
+        }
+    }
+}
+
+/// A board stretched: its overall dimension reads its new length, its ends square or round.
+#[test]
+fn an_overall_dimension_follows_its_part() {
+    for bulge in [0.0, 1.0] {
+        let mut h = History::new(Document::new());
+        let context = h.document().root();
+        let corner = |x: f64, y: f64, bulge: f64| kernel::profile::Corner { p: DVec2::new(x, y), bulge, fillet: 0.0, id: 0 };
+        let profile = vec![corner(0.0, 0.0, 0.0), corner(300.0, 0.0, bulge), corner(300.0, 100.0, 0.0), corner(0.0, 100.0, bulge)];
+        let primitive = Primitive::Prism { origin: DVec3::ZERO, profile, height: 18.0 };
+        let add_board = Operation::AddPrimitive { context, primitive, placement: DAffine3::IDENTITY, material: None };
+        let board = h.apply(add_board).unwrap().created[0];
+        let s = sheet(&mut h);
+        let view = add(&mut h, s, base(Look::Standard(Direction::Top))).unwrap();
+        let dim = {
+            let doc = h.document();
+            let r = doc.drawing().resolve(view).unwrap();
+            let half = DVec2::splat(200.0);
+            let bounds = |s: &std::sync::Arc<kernel::Solid>| s.bounds().ok();
+            doc.overall_dimension(&r, view, &doc.subject_parts(&r), (-half, half), (Side::Above, 8.0), bounds).unwrap()
+        };
+        let read = |h: &History| {
+            let r = h.document().drawing().resolve(view).unwrap();
+            let shape = drawing::dims::shape(h.document(), &r, DVec2::ZERO, &dim);
+            assert!(!shape.orphan);
+            shape.value.unwrap()
+        };
+        let length = 300.0 + 100.0 * bulge;
+        assert!((read(&h) - length).abs() < 1e-6);
+        h.apply(Operation::Stretch {
+            context: vec![],
+            occurrences: vec![board],
+            frame: DAffine3::IDENTITY,
+            axis: DVec3::X,
+            cuts: vec![150.0],
+            moves: vec![0.0, 50.0],
+            scope: Scope::All,
+            cutters: None,
+        })
+        .unwrap();
+        assert!((read(&h) - length - 50.0).abs() < 1e-6, "{}", read(&h));
+    }
 }

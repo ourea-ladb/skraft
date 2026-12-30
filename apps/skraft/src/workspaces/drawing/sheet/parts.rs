@@ -4,14 +4,14 @@
 use std::sync::Arc;
 
 use egui::{Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
-use skraft_model::cutlist::{self, Group, GroupKind};
+use skraft_model::cutlist::{self, Group};
 use skraft_model::{Marks, PartMark, PartsTable, TableColumn};
 
 use super::*;
 use crate::kit::paper::{self, Canvas, Edges, Table, Title};
 use crate::workspaces::common::parts_table::{Column, chip, table_of, title, title_text};
 
-/// What marks are laid out from: what they show, how their view looks and its scale.
+/// What marks are laid out from: what they show, how their view looks, its scale.
 type MarksKey = (Marks, LookKey, u64);
 
 /// What the parts list says of the document and of what its views show, kept while the document
@@ -67,8 +67,9 @@ impl PartsCache {
     }
 
     /// Table `t` laid out for a view of `subject` not there yet.
-    pub fn measured(ctx: &egui::Context, e: &Editor, subject: &Subject, t: &PartsTable) -> LaidTable {
-        LaidTable::new(&ctx.debug_painter(), e, &PartsCache::default().groups_of(e, subject), t)
+    pub fn measured(&mut self, ctx: &egui::Context, e: &Editor, subject: &Subject, t: &PartsTable) -> LaidTable {
+        self.refresh(e);
+        LaidTable::new(&ctx.debug_painter(), e, &self.groups_of(e, subject), t)
     }
 
     /// Table `t` of `d` laid out, its texts measured by `ctx`'s fonts.
@@ -111,14 +112,9 @@ impl LaidTable {
     fn new(c: &dyn Canvas, e: &Editor, groups: &[Group], t: &PartsTable) -> LaidTable {
         let units = &e.document().settings().units;
         let columns: Vec<Column> = t.columns().map(column_of).collect();
-        let kept = |g: &&Group| match (&g.kind, t.material) {
-            (_, None) => true,
-            (GroupKind::Material { material, .. }, Some(m)) => *material == m,
-            _ => false,
-        };
-        let groups: Vec<&Group> = groups.iter().filter(kept).collect();
+        let groups = cutlist::kept(e.document(), groups, &t.groups);
         let mut tables = Vec::new();
-        if t.by_material {
+        if t.by_group {
             tables.extend(groups.iter().map(|g| {
                 let (name, dim) = title(g, units);
                 let (text, from) = title_text(&name, dim.as_deref());
@@ -261,6 +257,7 @@ impl ViewsCache {
             None => {
                 let frame = frame_of(&r, data.bx3.map(|(lo, hi)| (lo.truncate(), hi.truncate())));
                 let bounds = |p: &skraft_model::PlacedPart| e.scene().box_of(&p.shape);
+                let groups = cutlist::kept(e.document(), &groups, &m.groups);
                 let laid = Arc::new(skraft_model::drawing::marks::marks(&r, data.centre()?, frame, &data.placed, &groups, m, bounds));
                 self.parts.marks.push((key, laid.clone()));
                 laid

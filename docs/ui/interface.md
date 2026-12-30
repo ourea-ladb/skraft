@@ -597,7 +597,7 @@ egui layer itself (`kit/guard.rs` checks it):
 | Role | egui layer | What |
 |---|---|---|
 | `MARKS` | `Background` | where a dragged card or pin would land |
-| `FURNITURE` | `Middle` | the cards, docked or floating, the windows (the Preferences, the journal…), the steps bar and the validation, the bar of a view being adjusted |
+| `FURNITURE` | `Middle` | the cards, docked or floating, the windows (the Preferences, the journal…), the steps bar and the validation, the bar of a view selected on a sheet |
 | `TRANSIENT` | `Foreground` | the modal boxes, the command palette, the menus and popups, the keypad, the loupe, the toasts |
 | `TIPS` | `Tooltip` | the tips, a dragged row's ghost, the zoom label, a dropped file's mark |
 
@@ -1070,7 +1070,7 @@ out in 0.18 s (`widgets::segmented`). Each choice and each field comes after its
 grey like a caption), the groups apart by separators but for two fields side by side, their
 names enough to part them; the lone toggles come last, together, after a separator and with no
 name (an "Options" before icons said nothing: dropped 2026-12-21). The fills and outlines — the marks, a
-button hovered, the length fields' ground and outline — fade with their card while it is
+button hovered, a text button's ground, the length fields' ground and outline — fade with their card while it is
 translucent (`style::fill_alpha`), their ink not; a toggle's swatch (« Pipette »'s material)
 keeps its colour. A rail around each choice and each toggle (the values of a choice in one
 hollow track, a toggle a rail of one cell) was tried (2026-11-18) and dropped for the ribbon's

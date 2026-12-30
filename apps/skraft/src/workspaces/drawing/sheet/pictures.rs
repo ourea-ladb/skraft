@@ -181,7 +181,7 @@ pub fn lens_camera(
     (view, cropped_proj(window, proj, lens.size / 2.0))
 }
 
-/// The camera seeing the box `(lo, hi)` (in `r`'s frame: x, y, depth) exactly across, parallel.
+/// The camera seeing what `r`'s frame does of the box `(lo, hi)` (in its axes: x, y, depth), parallel.
 fn picture_camera(r: &Resolved<'_>, (lo, hi): (DVec3, DVec3)) -> (DMat4, glam::Mat4) {
     let f = &r.frame;
     if let Some(p) = r.perspective {
@@ -203,7 +203,9 @@ fn picture_camera(r: &Resolved<'_>, (lo, hi): (DVec3, DVec3)) -> (DMat4, glam::M
         far as f32,
         near as f32,
     );
-    (view, cropped_proj(r.crop, proj, half.truncate() * r.scale))
+    let half = half.truncate() * r.scale;
+    let around = || (r.margin > 0.0).then(|| skraft_model::Crop { lo: -half, hi: half }.grown(r.margin));
+    (view, cropped_proj(r.crop.or_else(around), proj, half))
 }
 
 /// `proj`, whose picture is `half` wide and high about its centre on the paper, seeing `crop` alone.
@@ -371,13 +373,14 @@ pub fn printed(
 }
 
 /// [`e_key`]'s.
-pub(super) type LookKey = [u64; 22];
+pub(super) type LookKey = [u64; 23];
 
 /// What of a view's look changes its picture and lines: how far apart its parts are, its
 /// direction, and a perspective's eye, opening and frame.
 pub(super) fn e_key(r: &Resolved<'_>) -> LookKey {
     let f = &r.frame;
     let mut k = LookKey::default();
+    k[22] = r.margin.to_bits();
     k[19..22].copy_from_slice(&r.explode.to_array().map(f64::to_bits));
     for (i, v) in [f.right, f.up, f.forward].iter().enumerate() {
         k[3 * i..3 * i + 3].copy_from_slice(&v.to_array().map(f64::to_bits));

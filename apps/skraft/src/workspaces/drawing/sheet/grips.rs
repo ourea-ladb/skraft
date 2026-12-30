@@ -170,10 +170,10 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
             ViewKind::Projected { .. } => g.kind.clone(),
         },
         // A text's height: its top where the pointer is, its baseline staying.
-        (ElementKind::Text { at, text, size }, Handle::Size) => {
+        (ElementKind::Text { at, text, size, centred }, Handle::Size) => {
             let k = (p.y - at.y) / (g.hi.y - at.y).max(1e-9);
             let size = ((size * k).clamp(0.5, 200.0) * 10.0).round() / 10.0;
-            ElementKind::Text { at: *at, text: text.clone(), size }
+            ElementKind::Text { at: *at, text: text.clone(), size, centred: *centred }
         }
         // A parts list's text height: its right side where the pointer is.
         (ElementKind::PartsTable(t), Handle::Size) => {
@@ -240,10 +240,8 @@ impl Grip {
     /// A text's height handle with its top where the font's proportions put it: drawn small, a
     /// text's box is rounded to the pixel, and scaling from it would miss the grid.
     pub(super) fn with_true_text_top(mut self, painter: &egui::Painter) -> Self {
-        if let (ElementKind::Text { at, text, size }, Handle::Size) = (&self.kind, self.handle) {
-            const LARGE: f32 = 100.0;
-            let galley = painter.layout_no_wrap(text.clone(), egui::FontId::proportional(LARGE), egui::Color32::BLACK);
-            let top = at.y + size * (galley.size().y / LARGE) as f64;
+        if let (ElementKind::Text { at, text, size, .. }, Handle::Size) = (&self.kind, self.handle) {
+            let top = at.y + text_box(painter.ctx(), text, *size).y;
             (self.start.y, self.hi.y) = (top, top);
         }
         self
@@ -392,12 +390,12 @@ pub(super) fn typed_kind(g: &Grip, text: &str, units: &skraft_model::Units) -> R
             }
             ViewKind::Projected { .. } => Err(refused()),
         },
-        (ElementKind::Text { at, text: words, .. }, Handle::Size, Some(vcb)) => {
+        (ElementKind::Text { at, text: words, centred, .. }, Handle::Size, Some(vcb)) => {
             let size = lengths(vcb)?[0].abs();
             if !(0.5..=200.0).contains(&size) {
                 return Err(refused());
             }
-            Ok(ElementKind::Text { at: *at, text: words.clone(), size })
+            Ok(ElementKind::Text { at: *at, text: words.clone(), size, centred: *centred })
         }
         (ElementKind::PartsTable(t), Handle::Size, Some(vcb)) => {
             let size = lengths(vcb)?[0].abs();

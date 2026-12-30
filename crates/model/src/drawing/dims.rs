@@ -272,6 +272,20 @@ pub fn linear_ends(s: &Sight, a: Option<Found>, b: Option<Found>, a_at: DVec3, b
     LinearEnds { a, b, extended }
 }
 
+/// What a dimension along `u` goes to, of the anchors found: a circular edge gives its point the
+/// farthest from the other's (an overall dimension's, docs/ui/drawing.md#overall-dimensions).
+fn far_sides(u: Option<DVec3>, a: Option<Found>, b: Option<Found>) -> (Option<Found>, Option<Found>) {
+    let round = |x: &Option<Found>| matches!(x, Some(Found::Edge(EdgeShape::Circle { .. })));
+    let Some(u) = u.filter(|_| round(&a) || round(&b)) else { return (a, b) };
+    let to = |x: Option<Found>, dir: DVec3| match x {
+        Some(Found::Edge(edge @ EdgeShape::Circle { .. })) => Some(Found::Point(edge.farthest(dir))),
+        x => x,
+    };
+    let span = |(a, b): &(Option<Found>, Option<Found>)| a.zip(*b).map_or(0.0, |(a, b)| (b.point() - a.point()).dot(u).abs());
+    let (forth, back) = ((to(a, -u), to(b, u)), (to(a, u), to(b, -u)));
+    if span(&forth) >= span(&back) { forth } else { back }
+}
+
 /// A direction of the subject's axes as the sheet shows it, where `l` is.
 fn on_paper(l: &Local, v: DVec3) -> DVec2 {
     DVec2::new(v.dot(l.x), v.dot(l.y))
@@ -598,7 +612,8 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
     let mut s = DimShape { text_mm, ..DimShape::default() };
     match &dim.kind {
         DimKind::Linear { a, b, orient, offset, across, diameter } => {
-            let ends = linear_ends(&sight, find(a), find(b), a.at, b.at);
+            let (found_a, found_b) = far_sides(linear_dir(&sight, *orient, DVec3::ZERO), find(a), find(b));
+            let ends = linear_ends(&sight, found_a, found_b, a.at, b.at);
             let (pa3, pb3) = (ends.a, ends.b);
             let (sa, sb) = (see(pa3), see(pb3));
             // An edge extended to the foot past its end.

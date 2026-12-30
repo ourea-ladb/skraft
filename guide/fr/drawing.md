@@ -21,7 +21,7 @@ toutes les feuilles.
 Les feuilles sont rangées en présentations : un jeu de feuilles pour quelqu'un, l'atelier ou un
 client, numérotées à part. « Nouvelle présentation » en crée une, avec une feuille A4 en paysage ;
 « Nouvelle feuille » ajoute une feuille à la présentation affichée, du format de sa dernière
-feuille. Le « Format », l'« Orientation », la « Grille » et le « Cadre » (sa « Marge », son
+feuille. Le « Format », l'« Orientation », la « Grille » et la « Bordure » (sa « Marge », son
 « Trait ») d'une feuille se règlent dans les infos sur l'entité. Ceux d'une présentation disent
 de quel côté vont ses vues projetées : « Projection » « Européenne » (la vue de dessus sous la
 vue de face) ou « Américaine » (au-dessus).
@@ -68,8 +68,8 @@ l'on est entré. Un double clic, ou F2, renomme une présentation, une feuille o
 
    ![La vue suit le pointeur](../images/fr/drawing-04-place.png)
 
-3. Cliquer pour la poser. C'est une vue de face ; sa direction, son échelle et son nom se
-   changent dans les infos sur l'entité.
+3. Cliquer pour la poser. C'est une vue de face ; sa direction se change dans
+   [sa barre](#régler-une-vue), son échelle et son nom dans les infos sur l'entité.
 
 Sur la feuille, une vue ne montre que son dessin. Le pointeur au-dessus, l'outil « Sélectionner »
 actif, son cadre apparaît en pointillés avec son nom ; sélectionnée, son cadre est plein, avec son
@@ -99,7 +99,7 @@ place » le laisse tourné comme dans le modèle.
 
 ## Les vues projetées
 
-« Vue projetée », la vue de base sélectionnée, en projection parallèle : le pointeur d'un côté de la vue montre, en
+« Vue projetée », la vue de base sélectionnée : le pointeur d'un côté de la vue montre, en
 pointillés, la vue projetée de ce côté, alignée sur elle. Un clic la pose ; d'autres clics en
 posent d'autres, Espace termine.
 
@@ -110,6 +110,10 @@ se déplace que le long de son côté. Elle prend le style de sa vue de base. Le
 sont en pointillés gris.
 
 ![Trois vues du bloc percé](../images/fr/drawing-06-views.png)
+
+La vue de base doit être une vue droite : de face, de dessus ou d'un autre côté. On ne projette rien
+d'une vue isométrique, en perspective ou tournée à la main. Une vue dont on a tiré des vues projetées
+reste droite.
 
 ## Le style d'une vue
 
@@ -129,6 +133,9 @@ Une vue cache ce qui est dessous, sur le blanc du papier. Cocher « Fond transpa
 infos sur l'entité, le laisse voir : un cadre, un trait ou une autre vue qu'elle chevauche. Une
 vue projetée prend le fond de sa vue de base quand elle est créée.
 
+Cocher « Bordure », au même endroit, trace un trait sur [le cadre](#le-cadre) de la vue. « Trait » est son
+épaisseur. La bordure suit le cadre quand il change de taille.
+
 **Les arêtes tangentes** — entre un arrondi et les faces qu'il raccorde — sont dessinées en
 trait fin et gris, pour ne pas faire croire à une arête vive ; une arête tangente vue par la
 tranche reste un contour, en trait fort. « Arêtes tangentes », dans les infos sur l'entité de la
@@ -140,12 +147,25 @@ base quand elle est créée.
 
 ## Régler une vue
 
-Un double clic sur une vue, ou « Cadrer la vue », la rend active là où elle est : le reste de la
-feuille reste visible, ses repères et ses cotes suivent.
+Sélectionner une vue affiche sa barre. Ses boutons agissent tout de suite :
 
-![La vue de face tournée sur la feuille, sa barre dessous](../images/fr/drawing-08-frame.png)
+- les directions, avec les mêmes icônes que la vue 3D ;
+- la perspective, ou la vue parallèle ;
+- « Tout montrer » et « Ajuster le cadre », quand [le cadre](#le-cadre) est libre.
 
-- Glisser sur la vue la fait tourner.
+Si des vues sont projetées de celle-ci, seules les directions droites sont proposées, sans perspective. Une
+vue projetée n'a pas de barre : elle suit sa vue de base.
+
+### Orienter une vue à la souris
+
+Dans la barre, « Orienter » donne la souris à la vue. Un double clic sur la vue, ou « Orienter la vue »
+dans le ruban, fait la même chose. La vue tourne là où elle est, ses vues projetées, ses repères et ses cotes
+la suivent. Le reste de la feuille s'estompe.
+
+![Une vue tournée sur la feuille, le reste estompé, avec sa barre](../images/fr/drawing-08-frame.png)
+
+- Glisser sur la vue la fait tourner. Si des vues en sont projetées, elle ne tourne pas : glisser déplace
+  ce qu'elle montre dans son cadre.
 - La molette l'agrandit ou la réduit.
 - Le bouton droit fait glisser ce qu'elle montre dans son cadre.
 - Maj et glisser déplacent le point de vue.
@@ -153,19 +173,16 @@ feuille reste visible, ses repères et ses cotes suivent.
 Les autres boutons de la souris et le trackpad font comme dans la vue 3D, selon votre style de
 navigation ([La vue](view.md)). En dehors de la vue, la molette zoome toujours sur la feuille.
 
-La barre sous la vue la met dans une direction normalisée, avec les mêmes icônes que la vue 3D, et
-la passe en perspective ou en parallèle. Une vue dont on a tiré des vues projetées reste en
-parallèle.
-
-Pour terminer, cliquer à côté, ou appuyer sur Entrée ou Échap. Il n'y a rien à valider : chaque
-geste s'annule séparément. Sur une vue projetée, c'est sa vue de base qui devient active.
+Pour terminer, cliquer de nouveau sur « Orienter », appuyer sur Entrée ou Échap, ou cliquer à côté. Il n'y
+a rien à valider : chaque geste s'annule séparément. Un double clic sur une vue projetée oriente sa vue de
+base.
 
 ### Le cadre
 
 Le « Cadre » d'une vue, dans ses infos sur l'entité, est « Automatique » ou « Libre ».
 
 - « Automatique », comme à la création : il entoure toujours ce que montre la vue, et s'adapte quand
-  on la tourne ou l'agrandit.
+  on la tourne ou l'agrandit. « Marge » est l'espace laissé autour : 2 mm pour une nouvelle vue.
 - « Libre » : c'est une fenêtre qui ne bouge plus. Il le devient quand on tire une des poignées à ses
   coins, ou quand on fait glisser ce qu'il montre. Pratique pour ne montrer qu'un détail.
 
@@ -206,6 +223,7 @@ Un clic sur un repère les sélectionne tous. Leurs infos sur l'entité règlent
 - « Texte » : « Numéro », ou « Numéro et nom » ;
 - « Un par pièce » : un seul repère pour les exemplaires d'une même pièce, au lieu d'un sur chacun ;
 - « Couleur » : la bulle prend la couleur du matériau ;
+- « Groupes » : ne garder que les repères de certains groupes de la liste des pièces ;
 - « Taille » : la hauteur du texte sur le papier, 3 mm au départ.
 
 Une bulle se déplace en la tirant ; « Replacer » les remet toutes à leur place automatique.
@@ -218,13 +236,14 @@ Quand deux pièces différentes de la vue portent le même numéro, les infos l'
 « Nomenclature » (groupe « Pièces ») pose un tableau des pièces que montre la vue sélectionnée, avec
 les mêmes numéros que ses repères. Cliquer sur la feuille pour placer son coin haut gauche.
 
-Dans ses infos sur l'entité, « Colonnes » choisit celles qu'on affiche, « Par matériau » fait un
-tableau par matériau, et « Matériau » n'en garde qu'un.
+Dans ses infos sur l'entité, « Colonnes » choisit celles qu'on affiche, « Par groupe » fait un
+tableau par groupe de la liste des pièces (un matériau et son épaisseur), et « Groupes » n'en garde que
+certains.
 
 La vue, ses cotes, ses repères et sa nomenclature vont ensemble : en sélectionner un entoure les autres
 de pointillés. « Contenu », dans les infos de chacun, change les pièces de la vue, et tout suit.
 
-Pour obtenir d'un coup une feuille avec la vue, ses repères et sa nomenclature, partir de la
+Pour obtenir d'un coup une feuille avec ses vues, ses cotes, ses repères et sa nomenclature, partir de la
 [liste des pièces](parts.md#mettre-en-plan).
 
 ## Imprimer

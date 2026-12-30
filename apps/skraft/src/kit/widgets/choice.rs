@@ -245,17 +245,19 @@ impl Choices<'_> {
     /// A check box, `under` the one above it (indented, enabled only while that one is on: a
     /// kind among another's): changed?
     pub(crate) fn check(&mut self, on: &mut bool, label: impl Into<egui::WidgetText>, under: Option<bool>) -> bool {
-        match under {
-            None => self.ui.checkbox(on, label).changed(),
+        let r = match under {
+            None => self.ui.checkbox(on, label),
             Some(enabled) => {
                 self.ui
                     .horizontal(|ui| {
                         ui.add_space(ui.spacing().indent);
-                        ui.add_enabled(enabled, egui::Checkbox::new(on, label)).changed()
+                        ui.add_enabled(enabled, egui::Checkbox::new(on, label))
                     })
                     .inner
             }
-        }
+        };
+        self.publish(&r);
+        r.changed()
     }
 
     /// A line between two groups of values.

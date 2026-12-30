@@ -15,7 +15,7 @@ use crate::document::{
     Behavior, BlendMode, Document, EntityPath, Family, GuideShape, Id, MaterialKind, Rates, Sign, Source, StdDim, Texture, TypeSpec,
     identity, is_identity,
 };
-use crate::drawing::{Border, Container, ElementKind, FieldOn, Paper, Projection};
+use crate::drawing::{Border, Container, DrawnSheet, ElementKind, FieldOn, Paper, Projection};
 use crate::io::assets::Asset;
 use crate::props::{PropDef, PropTarget, Value};
 use crate::settings::Settings;
@@ -654,9 +654,8 @@ pub enum Operation {
     /// A sheet added last to `presentation` (none: the first, made if there is none); named
     /// « Feuille n » when `name` is none.
     AddSheet { presentation: Option<Id>, name: Option<String>, paper: Paper },
-    /// A sheet added likewise, holding `elements` in their order: what hangs on a view gives it by
-    /// its place among them (`Id(0)`: the first).
-    AddDrawnSheet { presentation: Option<Id>, paper: Paper, elements: Vec<ElementKind> },
+    /// `sheets` added last to a presentation (none: a new one, made for them), in their order.
+    AddDrawnSheets { presentation: Option<Id>, paper: Paper, sheets: Vec<DrawnSheet> },
     /// A sheet renamed, or its paper, grid or border changed.
     SetSheet {
         sheet: Id,
@@ -761,7 +760,8 @@ impl Operation {
             Operation::Boolean { op: Boolean::Difference, .. } => t!("operation.difference"),
             Operation::Boolean { op: Boolean::Intersection, .. } => t!("operation.intersection"),
             Operation::SetSettings(_) => t!("operation.settings"),
-            Operation::AddSheet { .. } | Operation::AddDrawnSheet { .. } => t!("operation.add_sheet"),
+            Operation::AddDrawnSheets { sheets, .. } if sheets.len() > 1 => t!("operation.add_sheets"),
+            Operation::AddSheet { .. } | Operation::AddDrawnSheets { .. } => t!("operation.add_sheet"),
             Operation::SetSheet { .. } => t!("operation.set_sheet"),
             Operation::DeleteSheet { .. } => t!("operation.delete_sheet"),
             Operation::MoveSheet { .. } => t!("operation.move_sheet"),
