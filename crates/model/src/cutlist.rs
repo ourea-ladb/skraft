@@ -292,18 +292,16 @@ fn in_sheet(doc: &Document, material: Option<Id>) -> bool {
     matches!(spec, Some(Spec::Material { kind: MaterialSpec::Sheet { .. }, .. }))
 }
 
+/// Is `part` cut from a sheet, then bent: seen laid flat on the cutting diagrams?
+pub fn cut_flat(doc: &Document, part: &crate::Part) -> bool {
+    part.shape().known_bent().is_some_and(|b| b.flat.is_some()) && in_sheet(doc, part.material)
+}
+
 /// The length, width and thickness of the sheet `bent` is made from, the part's box being
-/// `stands`: along the part's length and width as it stands, so that the grain keeps its
-/// direction. Bent about its blue axis, standing on its edge, it develops along the longer of the
-/// two others.
+/// `stands` ([`length_along_bend`](skraft_kernel::Flat::length_along_bend)).
 fn laid_flat(bent: &Bent, stands: [f64; 3]) -> Option<[f64; 3]> {
     let f = bent.flat?;
-    let along_width = match f.axis.abs().max_position() {
-        0 => true,
-        1 => false,
-        _ => stands[1] > stands[0],
-    };
-    let [l, w] = if along_width { [f.along, f.developed] } else { [f.developed, f.along] };
+    let [l, w] = if f.length_along_bend(stands) { [f.along, f.developed] } else { [f.developed, f.along] };
     Some([l, w, bent.thickness])
 }
 

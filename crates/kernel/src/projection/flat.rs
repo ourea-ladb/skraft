@@ -92,7 +92,7 @@ fn chords(ring: &[DVec2]) -> impl Iterator<Item = (DVec2, DVec2)> + '_ {
 }
 
 /// Where the chords of closed rings cross the level `y`, in order.
-pub(super) fn across(chords: impl Iterator<Item = (DVec2, DVec2)>, y: f64) -> Vec<f64> {
+pub fn across(chords: impl Iterator<Item = (DVec2, DVec2)>, y: f64) -> Vec<f64> {
     let crossed = chords.filter(|(a, b)| (a.y > y) != (b.y > y));
     let mut across: Vec<f64> = crossed.map(|(a, b)| a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)).collect();
     across.sort_by(f64::total_cmp);

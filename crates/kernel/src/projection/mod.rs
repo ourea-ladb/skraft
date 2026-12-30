@@ -9,7 +9,7 @@ pub use solidcore_record::Region2;
 #[cfg(feature = "engine")]
 pub(crate) use flat::point;
 pub(crate) use flat::side;
-pub use flat::{loop_bounds, loop_points, parted, polygon};
+pub use flat::{across, loop_bounds, loop_points, parted, polygon};
 
 #[cfg(feature = "engine")]
 mod blank;
@@ -24,6 +24,13 @@ mod read;
 mod slanted;
 #[cfg(feature = "engine")]
 mod tiling;
+#[cfg(feature = "engine")]
+mod unbent;
+
+/// A face covering less than this share of its own area, seen flat, is nearer a wall than a floor.
+const STEEP: f64 = 0.5;
+/// How near the points a depth is read at follow a curved border (mm).
+const SHAPED_SAG: f64 = 0.1;
 
 /// How to project a solid.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -50,6 +57,11 @@ pub struct ProjectionTask {
     /// is left out, another part being there. None: as drawn. A bore stays whole.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reach: Option<f64>,
+    /// A sheet bent about parallel lines, seen as it was before it was bent
+    /// (docs/model/projection.md#bent-sheets): from the frame's Z, its length and width as the
+    /// parts list has them. Its bodies, bent too, tell nothing: `tools` and `blank` are left out.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub laid_flat: bool,
 }
 
 /// What a part is before its machinings: its blanks joined, limited by its intersections (the
@@ -106,6 +118,13 @@ pub struct Projection {
     pub machinings: Vec<Machining>,
     /// Its whole round holes that do not run along the view.
     pub cross_bores: Vec<CrossBore>,
+    /// The faces turned to the view that others hide: what an undercut, or a groove in an edge, clears.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub undercuts: Vec<Shaped>,
+    /// The outline's borders, holes included, parted by whether their walls stand square to the
+    /// sheet; empty when all do. Told of a sheet laid flat only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub borders: Vec<Border>,
     pub missed: Missed,
 }
 
@@ -162,6 +181,10 @@ pub struct Round {
 }
 
 impl Round {
+    fn steep(&self) -> bool {
+        steep(&self.mesh)
+    }
+
     /// Its depth at `p`, by its mesh.
     pub fn depth_at(&self, p: DVec2) -> f64 {
         flat::on_mesh(&self.mesh, p).map_or(self.depths[0], |d| d.clamp(self.depths[0], self.depths[1]))
@@ -182,7 +205,62 @@ pub struct Missed {
     pub blank: bool,
 }
 
+/// A place that no tool going straight down clears to one depth, seen flat.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Shaped {
+    pub region: Region2,
+    /// Its shallowest and its deepest.
+    pub depths: [f64; 2],
+    /// Is it a drill's tip, told with its bore already?
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tip: bool,
+    /// Is it nearer a wall than a floor: its depths are those of the place beside it?
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub steep: bool,
+}
+
+/// A stretch of the outline, open.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Border {
+    pub points: Vec<DVec2>,
+    /// Do its walls lean once the sheet is laid flat? It is then to be trimmed after the bend.
+    pub askew: bool,
+}
+
 impl Projection {
+    /// Is something to be made from the side seen: more than what runs through, whose walls may
+    /// show, and what is made from the edges?
+    pub fn machined_here(&self) -> bool {
+        let curved = self.rounds.iter().any(|r| !r.steep());
+        self.machinings.iter().any(|m| !m.through) || !(self.slopes.is_empty() && self.cones.is_empty()) || curved
+    }
+
+    /// All that is no machining of one depth cut square from the view: slopes, countersinks,
+    /// rounds, undercuts, bores in the edges, and the machinings whose walls lean.
+    pub fn shaped(&self) -> Vec<Shaped> {
+        let corners = |r: &Region2| loop_points(&r.outer, SHAPED_SAG);
+        let range = |depths: Vec<f64>| depths.into_iter().fold([f64::INFINITY, 0.0_f64], |[lo, hi], d| [lo.min(d.max(0.0)), hi.max(d)]);
+        let slopes = self.slopes.iter().map(|s| Shaped {
+            region: s.region.clone(),
+            depths: range(corners(&s.region).into_iter().map(|p| s.depth_at(p)).collect()),
+            tip: false,
+            steep: false,
+        });
+        let cones = self.cones.iter().map(|c| Shaped {
+            region: c.region.clone(),
+            depths: range(c.radii.map(|r| c.depth_at(r)).to_vec()),
+            tip: c.radii[0] == 0.0 && c.grade < 0.0,
+            steep: false,
+        });
+        let rounds = self.rounds.iter().map(|r| Shaped { region: r.region.clone(), depths: r.depths, tip: false, steep: r.steep() });
+        let bores = self.cross_bores.iter().filter_map(|b| b.seen(self.top));
+        let askew = self.machinings.iter().filter(|m| m.askew).flat_map(|m| {
+            let depth = if m.through { self.thickness } else { m.depth };
+            m.trace.iter().map(move |r| Shaped { region: r.clone(), depths: [depth; 2], tip: false, steep: false })
+        });
+        slopes.chain(cones).chain(rounds).chain(self.undercuts.iter().cloned()).chain(bores).chain(askew).collect()
+    }
+
     /// The contour to cut: the blanks' when it is told, the finished part's otherwise.
     pub fn contour(&self) -> &[Region2] {
         if self.blank.is_empty() { &self.outline } else { &self.blank }
@@ -204,6 +282,10 @@ pub struct Machining {
     /// Were some drawn farther than [`ProjectionTask::reach`], and stopped there?
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stopped: bool,
+    /// Do its walls lean once the sheet is laid flat (cut straight in it, bent)? It is then to be
+    /// made, or trimmed, after the bend.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub askew: bool,
 }
 
 /// One go of a machining's tool.
@@ -249,4 +331,23 @@ pub struct CrossBore {
     pub axis: DVec3,
     pub radius: f64,
     pub length: f64,
+}
+
+impl CrossBore {
+    /// What it covers seen flat, under a part whose top is at `top`; none along the view.
+    pub fn seen(&self, top: f64) -> Option<Shaped> {
+        let (from, to) = (self.from, self.from + self.axis.normalize_or_zero() * self.length);
+        let side = (to - from).truncate().try_normalize()?.perp() * self.radius;
+        let [a, b] = [from, to].map(DVec3::truncate);
+        let region = Region2 { outer: polygon(&[a - side, b - side, b + side, a + side]), holes: vec![] };
+        let deep = [top - from.z.max(to.z) - self.radius, top - from.z.min(to.z) + self.radius];
+        Some(Shaped { region, depths: deep.map(|d| d.max(0.0)), tip: false, steep: false })
+    }
+}
+
+/// Is a face of this mesh nearer a wall than a floor?
+fn steep(mesh: &[[DVec3; 3]]) -> bool {
+    let sides = mesh.iter().map(|[a, b, c]| (*b - *a).cross(*c - *a));
+    let [flat, whole] = sides.fold([0.0; 2], |[flat, whole], n| [flat + n.z.abs(), whole + n.length()]);
+    flat < STEEP * whole
 }

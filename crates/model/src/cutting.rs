@@ -143,6 +143,15 @@ impl PartShapes {
             PartShapes::BackFace => Some(DVec3::NEG_Z),
         }
     }
+
+    /// The side behind the one seen.
+    pub fn behind(self) -> PartShapes {
+        match self {
+            PartShapes::Rectangle => PartShapes::Rectangle,
+            PartShapes::Face => PartShapes::BackFace,
+            PartShapes::BackFace => PartShapes::Face,
+        }
+    }
 }
 
 /// The settings of « Guillotine ».

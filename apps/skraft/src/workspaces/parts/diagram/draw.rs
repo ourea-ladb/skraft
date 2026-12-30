@@ -8,6 +8,7 @@
 use egui::{Align2, Color32, FontId, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use glam::{DMat2, DVec2};
 use skraft_model::cutting::{FirstCuts, Origin};
+use skraft_model::kernel::projection::across;
 use skraft_packing::sheet::guillotine::SawCut;
 use skraft_theme::{Mode, part_colors, to_srgba8};
 use skraft_tools::{FlatArea, FlatPart};
@@ -266,15 +267,52 @@ pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32
     c.rect(within, fill.gamma_multiply(AROUND), Stroke::new(line, outline.gamma_multiply(AROUND)));
     let laid = laid(shape.turned, shape.mirrored).as_mat2() * scale;
     // The screen's Y runs down.
-    let place = |a: &FlatArea| a.points.iter().map(|p| laid * *p).map(|p| r.center() + vec2(p.x, -p.y)).collect();
-    let mut area = |a: &FlatArea, fill, stroke| c.area(place(a), &a.rings, &a.triangles, fill, stroke);
-    area(&shape.flat.outline, fill, Stroke::new(line, outline));
+    let on = |points: &[glam::Vec2]| points.iter().map(|p| laid * *p).map(|p| r.center() + vec2(p.x, -p.y)).collect::<Vec<Pos2>>();
+    let mut area = |a: &FlatArea, fill, stroke| c.area(on(&a.points), &a.rings, &a.triangles, fill, stroke);
+    let borders = &shape.flat.borders;
+    area(&shape.flat.outline, fill, if borders.is_empty() { Stroke::new(line, outline) } else { Stroke::NONE });
     if shape.floors {
         for floor in &shape.flat.floors {
             area(floor, outline.gamma_multiply(FLOOR), Stroke::new(line * 0.6, outline));
         }
     }
+    for (points, askew) in borders {
+        let (points, stroke) = (on(points), Stroke::new(line, outline));
+        if *askew { c.dashed(&points, stroke, DASH, GAP) } else { c.line(&points, stroke) }
+    }
+    if shape.floors {
+        for s in &shape.flat.shaped {
+            let points = on(&s.area.points);
+            let rings: Vec<Vec<Pos2>> = s.area.rings.iter().map(|r| points[r.clone()].to_vec()).collect();
+            hatches(c, &rings, HATCH, Stroke::new(line * 0.6, outline.gamma_multiply(HATCHED)));
+            for mut ring in rings.into_iter().filter(|_| !s.through) {
+                ring.extend(ring.first().copied());
+                c.dashed(&ring, Stroke::new(line * 0.8, outline), DASH, GAP);
+            }
+        }
+    }
 }
+
+/// The mark of a part something of which is not drawn, in its corner across from the origin's.
+pub(super) fn untold(c: &mut dyn Canvas, look: &Look, r: Rect, origin: Origin) {
+    if r.width() < 24.0 || r.height() < 16.0 {
+        return;
+    }
+    let half = vec2(5.0, 4.5);
+    let x = if origin.right() { r.left() + PAD + half.x } else { r.right() - PAD - half.x };
+    let y = if origin.bottom() { r.top() + PAD + half.y } else { r.bottom() - PAD - half.y };
+    let at = pos2(x, y);
+    let ring = [at + vec2(0.0, -half.y), at + vec2(half.x, half.y), at + vec2(-half.x, half.y)];
+    c.area(ring.to_vec(), std::slice::from_ref(&(0..ring.len())), &[[0, 1, 2]], look.ground, Stroke::new(1.2, look.error));
+    c.line(&[at + vec2(0.0, -1.5), at + vec2(0.0, 1.2)], Stroke::new(1.2, look.error));
+    c.line(&[at + vec2(0.0, 2.3), at + vec2(0.0, 3.3)], Stroke::new(1.2, look.error));
+}
+
+/// The dashes of what is not cut square to one depth (points), its hatches' step and strength.
+const DASH: f32 = 4.0;
+const GAP: f32 = 2.5;
+const HATCH: f32 = 4.0;
+const HATCHED: f32 = 0.7;
 
 /// A lit part's outline, and the line of the ground's colour within it (points).
 const LIT: f32 = 2.5;
@@ -471,21 +509,30 @@ pub(super) fn at_least(r: Rect, side: f32) -> Rect {
     Rect::from_center_size(r.center(), vec2(r.width().max(side), r.height().max(side)))
 }
 
+/// Hatches rising to the right within the closed `rings`, their holes spared, `step` points apart
+/// along the screen's x: those of two areas in line with one another.
+fn hatches(c: &mut dyn Canvas, rings: &[Vec<Pos2>], step: f32, stroke: Stroke) {
+    // Upright, a hatch is a level: how far right it starts, and how far it goes.
+    let turned = |p: &Pos2| DVec2::new(f64::from(p.x), f64::from(p.x + p.y));
+    let chords: Vec<(DVec2, DVec2)> =
+        rings.iter().flat_map(|r| (0..r.len()).map(|i| (turned(&r[i]), turned(&r[(i + 1) % r.len()])))).collect();
+    let (lo, hi) = chords.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), (a, _)| (lo.min(a.y), hi.max(a.y)));
+    let step = f64::from(step);
+    let mut level = (lo / step).ceil() * step;
+    while level < hi {
+        for w in across(chords.iter().copied(), level).chunks_exact(2) {
+            let at = |x: f64| pos2(x as f32, (level - x) as f32);
+            c.line(&[at(w[0]), at(w[1])], stroke);
+        }
+        level += step;
+    }
+}
+
 /// A kept offcut: hatched within `r`, its hatches cut at its sides.
 pub(super) fn hatch(c: &mut dyn Canvas, r: Rect, ink: Color32, line: f32) {
     // Light, for its sizes to be read over it.
     let stroke = Stroke::new(line, ink.gamma_multiply(0.25));
-    let step = 7.0;
-    let h = r.height();
-    let mut x = r.left() - h;
-    while x < r.right() && h > 0.0 {
-        // From (x, bottom) up to (x + h, top), within the sides.
-        let (t0, t1) = (((r.left() - x) / h).max(0.0), ((r.right() - x) / h).min(1.0));
-        if t1 > t0 {
-            c.line(&[pos2(x + t0 * h, r.bottom() - t0 * h), pos2(x + t1 * h, r.bottom() - t1 * h)], stroke);
-        }
-        x += step;
-    }
+    hatches(c, &[vec![r.left_bottom(), r.right_bottom(), r.right_top(), r.left_top()]], 7.0, stroke);
     c.rect(r.shrink(line / 2.0), Color32::TRANSPARENT, Stroke::new(line, ink));
 }
 

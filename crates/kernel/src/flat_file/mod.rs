@@ -206,7 +206,8 @@ impl FlatDrawing {
         let (through, mut blind): (Vec<_>, Vec<_>) = machinings.partition(|(_, m)| m.through);
         blind.sort_by(|a, b| a.1.depth.total_cmp(&b.1.depth));
         let machined = |d: &mut FlatDrawing, machinings: Vec<(&Laid, &Machining)>| {
-            for (l, m) in machinings {
+            // One whose walls lean is shaped.
+            for (l, m) in machinings.into_iter().filter(|(_, m)| !m.askew) {
                 let depth = if m.through { l.part.thickness } else { m.depth };
                 for c in &m.cuts {
                     let diameter = c.bore.as_ref().map(|b| 2.0 * b.radius);
@@ -216,11 +217,8 @@ impl FlatDrawing {
         };
         machined(self, blind);
         for l in parts {
-            let p = l.part;
-            let shaped =
-                (p.slopes.iter().map(|s| &s.region)).chain(p.cones.iter().map(|c| &c.region)).chain(p.rounds.iter().map(|r| &r.region));
-            for region in shaped {
-                self.add(&layout.shaped, None, 0.0, &l.at, region.loops());
+            for s in l.part.shaped() {
+                self.add(&layout.shaped, None, 0.0, &l.at, s.region.loops());
             }
         }
         machined(self, through);

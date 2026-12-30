@@ -13,8 +13,9 @@ use super::curved::{curved, straight_cone};
 use super::flat::{at, side, v};
 use super::machinings::{Depth, Filled, Tool, machinings, stop};
 use super::slanted::{Height, LEAN, Laying, slanted};
-use super::tiling::{Cover, Tiling, area, bounds, facets, inside, polygons, slack};
-use super::{Cone, CrossBore, Level, Missed, Projection, ProjectionTask, Round, Slope};
+use super::tiling::{Cover, Tiling, area, bounds, covers, facets, inside, polygons, slack};
+use super::unbent::Leaning;
+use super::{Cone, CrossBore, Level, Missed, Projection, ProjectionTask, Round, Shaped, Slope};
 use crate::clip::{self, Paths};
 use crate::engine::guarded;
 use crate::profile::Side;
@@ -27,8 +28,10 @@ pub(super) const LEVEL: f64 = 1e-5;
 const ROUGH: f64 = 1e-3;
 /// Hidden faces of less than this in all are none (mm²).
 const HIDDEN: f64 = 0.01;
+/// A hidden place narrower is two borders that do not quite meet (mm).
+const THIN: f64 = 0.1;
 
-fn err(message: impl std::fmt::Display) -> Error {
+pub(super) fn err(message: impl std::fmt::Display) -> Error {
     Error::Kernel { call: CALL.into(), message: message.to_string() }
 }
 
@@ -57,7 +60,11 @@ pub(super) struct Seen {
     /// Faces not along the view that could not be laid on it, the cross bores' apart.
     pub other: Vec<u32>,
     pub hidden: f64,
+    /// The faces hidden, where they are.
+    pub undercuts: Vec<Shaped>,
     pub cross_bores: Vec<CrossBore>,
+    /// The walls that lean, of a sheet laid flat.
+    pub leaning: Leaning,
 }
 
 /// The plane a frame's view is laid on.
@@ -131,17 +138,17 @@ pub(super) fn seen(solid: &Solid, frame: &DAffine3) -> Result<Seen> {
     }
     let level = |f: &Face| if let Height::Flat(at) = &f.height { *at } else { f64::NEG_INFINITY };
     faces.sort_by(|a, b| level(b).total_cmp(&level(a)));
-    let (faces, hidden) = uncovered(faces)?;
-    Ok(Seen { top, bottom, faces, under, other, hidden, cross_bores })
+    let (faces, hidden, undercuts) = uncovered(faces, top)?;
+    Ok(Seen { top, bottom, faces, under, other, hidden, undercuts, cross_bores, leaning: Leaning::default() })
 }
 
-/// The faces less what lies under a higher one, and the area hidden so. Decided on polygons; only
+/// The faces less what lies under a higher one, and the area hidden so, with where. Decided on polygons; only
 /// the regions really under another are cut, exactly.
-fn uncovered(faces: Vec<Face>) -> Result<(Vec<Face>, f64)> {
+fn uncovered(faces: Vec<Face>, top: f64) -> Result<(Vec<Face>, f64, Vec<Shaped>)> {
     let paths: Vec<Paths> = faces.iter().map(|f| polygons([&f.region])).collect();
     let all: Paths = paths.iter().flatten().cloned().collect();
     if area(&all) - area(&clip::union(clip::Fill::NonZero, &all)) < HIDDEN {
-        return Ok((faces, 0.0));
+        return Ok((faces, 0.0, vec![]));
     }
     let boxes: Vec<_> = paths.iter().map(bounds).collect();
     let mut over: Vec<Vec<usize>> = vec![Vec::new(); faces.len()];
@@ -164,18 +171,52 @@ fn uncovered(faces: Vec<Face>) -> Result<(Vec<Face>, f64)> {
             }
         }
     }
-    let (mut out, mut hidden) = (Vec::new(), 0.0);
+    let (mut out, mut hidden, mut undercuts) = (Vec::new(), 0.0, Vec::new());
     for (i, face) in faces.iter().enumerate() {
         if over[i].is_empty() {
             out.push(Face { region: face.region.clone(), height: face.height.clone() });
             continue;
         }
+        let above: Paths = over[i].iter().flat_map(|&j| paths[j].iter().cloned()).collect();
+        undercuts.extend(undercut(&clip::intersection(clip::Fill::NonZero, &paths[i], &above), &face.height, top, THIN));
         let over: Vec<Region2> = over[i].iter().map(|&j| faces[j].region.clone()).collect();
         let left = less(&face.region, &over)?;
         hidden += area(&paths[i]) - area(&polygons(&left));
         out.extend(left.into_iter().filter(|r| area(&polygons([r])) > HIDDEN).map(|region| Face { region, height: face.height.clone() }));
     }
-    Ok((out, hidden))
+    Ok((out, hidden, undercuts))
+}
+
+/// The pieces `hidden` of a face at `height`, those not `wide` (mm) left out; none of a
+/// wall: it is of the place it goes round, made from another side.
+pub(super) fn undercut(hidden: &Paths, height: &Height, top: f64, wide: f64) -> Vec<Shaped> {
+    if height.is_wall() {
+        return vec![];
+    }
+    let round = |p: &clip::Path| (0..p.len()).map(|i| DVec2::from(p[i]).distance(p[(i + 1) % p.len()].into())).sum::<f64>();
+    // A ring as thin is one: its hole counted with it.
+    let (outer, holes): (Vec<&clip::Path>, Vec<&clip::Path>) = hidden.iter().partition(|p| clip::is_positive(p));
+    let mut kept = Vec::new();
+    for p in outer {
+        let own = vec![p.clone()];
+        let within: Vec<&clip::Path> = holes.iter().copied().filter(|h| h.first().is_some_and(|q| covers(&own, (*q).into()))).collect();
+        let all = || std::iter::once(p).chain(within.iter().copied());
+        if 2.0 * all().map(clip::area).sum::<f64>() > wide * all().map(round).sum::<f64>() {
+            kept.extend(all());
+        }
+    }
+    let loops = kept.into_iter().map(|p| super::polygon(&p.iter().map(|q| (*q).into()).collect::<Vec<DVec2>>()));
+    let regions = Tiling::sorted(loops.collect()).unwrap_or_default();
+    let depths = |r: &Region2| match height {
+        Height::Round(mesh) => heights(mesh).map(|z| top - z),
+        Height::Flat(at) => [top - at; 2],
+        _ => facets(&r.outer)
+            .into_iter()
+            .map(|p| top - height.over(p.into()))
+            .fold([f64::INFINITY, 0.0], |[lo, hi], d| [lo.min(d), hi.max(d)]),
+    };
+    let sorted = |[a, b]: [f64; 2]| [a.min(b).max(0.0), a.max(b)];
+    regions.into_iter().map(|region| Shaped { depths: sorted(depths(&region)), region, tip: false, steep: false }).collect()
 }
 
 /// The region less the others.
@@ -238,7 +279,13 @@ impl Solid {
     /// A solid without a planar face turned to the view, or one the kernel cannot read.
     pub fn project(&self, task: &ProjectionTask, tools: &[&Solid]) -> Result<Projection> {
         guarded(CALL, || {
-            let s = seen(self, &task.frame)?;
+            let unbent;
+            let (s, task, tools) = if task.laid_flat {
+                unbent = ProjectionTask { tools: vec![], limited: vec![], blank: None, ..task.clone() };
+                (super::unbent::seen(self, &task.frame)?, &unbent, &[][..])
+            } else {
+                (seen(self, &task.frame)?, task, tools)
+            };
             let mut regions: Vec<Region2> = s.faces.iter().map(|f| f.region.clone()).collect();
             let mut tiling = Tiling::new(&regions);
             let mut holes = tiling.fill_holes().ok_or_else(unclosed)?;
@@ -313,13 +360,19 @@ impl Solid {
             }
             let through = |d: &Depth| d.floor && d.from >= thickness - LEVEL;
             let covered: Vec<bool> = depths.iter().map(|d| !through(d)).collect();
-            let outline = tiling.cover(&covered).ok_or_else(unclosed)?.into_iter().map(|c| c.region).collect();
+            let outline: Vec<Region2> = tiling.cover(&covered).ok_or_else(unclosed)?.into_iter().map(|c| c.region).collect();
             let filled = tiling.cover(&vec![true; tiling.regions]).ok_or_else(unclosed)?;
             let filled: Vec<Region2> = filled.into_iter().map(|c| c.region).collect();
 
             let prisms = || Ok(bodies()?.0.iter().filter(|t| t.prism).cloned().collect());
-            let machinings = machinings(&tiling, &Filled::new(&filled, &blank_outline), &depths, thickness, s.top, task.overflow, prisms)?
-                .ok_or_else(unclosed)?;
+            let mut machinings =
+                machinings(&tiling, &Filled::new(&filled, &blank_outline), &depths, thickness, s.top, task.overflow, prisms)?
+                    .ok_or_else(unclosed)?;
+
+            for m in &mut machinings {
+                m.askew = s.leaning.walls(&m.trace);
+            }
+            let borders = s.leaning.borders(&outline);
 
             let mut levels: Vec<Level> = Vec::new();
             let (mut slopes, mut cones, mut rounds) = (Vec::new(), Vec::new(), Vec::new());
@@ -359,6 +412,8 @@ impl Solid {
                 rounds,
                 machinings,
                 cross_bores: s.cross_bores,
+                undercuts: s.undercuts,
+                borders,
                 missed,
             };
             if let (Some(reach), Some(bounds)) = (task.reach, seen.bounds()) {
@@ -424,6 +479,20 @@ fn reach(region: &Region2, centre: DVec2) -> [f64; 2] {
 /// The whole round holes not along the view, in the frame, and their faces.
 pub(super) fn cross_bores(solid: &Solid, frame: &DAffine3) -> Result<(Vec<CrossBore>, Vec<usize>)> {
     let inverse = frame.inverse();
+    let (mut out, mut faces) = (Vec::new(), Vec::new());
+    for (bore, of) in round_holes(solid)? {
+        let axis = inverse.transform_vector3(bore.axis);
+        if axis.x.hypot(axis.y) < 1e-6 {
+            continue;
+        }
+        faces.extend(of);
+        out.push(CrossBore { from: inverse.transform_point3(bore.from), axis, ..bore });
+    }
+    Ok((out, faces))
+}
+
+/// The whole round holes, in the solid's axes, each with its faces.
+pub(super) fn round_holes(solid: &Solid) -> Result<Vec<(CrossBore, Vec<usize>)>> {
     let mut record = Cow::Borrowed(solid.record());
     for (i, f) in solid.record().faces.iter().enumerate() {
         if let Some(cylinder) = straight_cone(&f.surface) {
@@ -431,14 +500,7 @@ pub(super) fn cross_bores(solid: &Solid, frame: &DAffine3) -> Result<(Vec<CrossB
         }
     }
     let found = solidcore_ops::like_features::like_features(&record).map_err(err)?;
-    let (mut out, mut faces) = (Vec::new(), Vec::new());
-    for f in found.into_iter().flatten().filter(|f| f.inward) {
-        let axis = inverse.transform_vector3(DVec3::from_array(f.axis));
-        if axis.x.hypot(axis.y) < 1e-6 {
-            continue;
-        }
-        faces.extend(&f.faces);
-        out.push(CrossBore { from: inverse.transform_point3(DVec3::from_array(f.origin)), axis, radius: f.radius, length: f.length });
-    }
-    Ok((out, faces))
+    let inward = found.into_iter().flatten().filter(|f| f.inward);
+    let bore = |origin, axis, radius, length| CrossBore { from: DVec3::from_array(origin), axis: DVec3::from_array(axis), radius, length };
+    Ok(inward.map(|f| (bore(f.origin, f.axis, f.radius, f.length), f.faces)).collect())
 }

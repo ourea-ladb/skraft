@@ -78,7 +78,7 @@ pub(super) fn machinings(
         };
         let machining = |of: &[&Told], cuts: Vec<Cut>| {
             let trace = of.iter().map(|t| t.cover.region.clone()).collect();
-            Machining { depth, through, open: of.iter().any(|t| t.open), trace, cuts, stopped: false }
+            Machining { depth, through, open: of.iter().any(|t| t.open), trace, cuts, stopped: false, askew: false }
         };
         let tools = tools.as_deref().unwrap_or(&[]);
         for of in cleared_together(&told, tools, |tool| place(&[]).owns(tool)) {

@@ -30,12 +30,56 @@ pub struct Flat {
     pub along: f64,
 }
 
+impl Flat {
+    /// Does the part's length run along the bend's lines, its width then developed? By the part's
+    /// axes, for the grain to keep its direction; standing on its edge, bent about its blue axis,
+    /// it develops along the longer of the two others. `stands`: its box as it stands.
+    pub fn length_along_bend(&self, stands: [f64; 3]) -> bool {
+        match self.axis.abs().max_position() {
+            0 => true,
+            1 => false,
+            _ => stands[1] > stands[0],
+        }
+    }
+}
+
+/// A bent sheet's section across its bend, and where each point of it goes laid flat.
+pub(crate) struct Section {
+    pub axis: DVec3,
+    x: DVec3,
+    y: DVec3,
+    points: Vec<Point>,
+    /// Its two sides, each stretch once.
+    arcs: Vec<Arc2>,
+    /// The arcs near each square of the section as wide as the sheet is thick.
+    near: HashMap<[i64; 2], Vec<usize>>,
+    pub thickness: f64,
+    /// Its ends, along the middle of the thickness and along the axis.
+    pub across: [f64; 2],
+    pub along: [f64; 2],
+}
+
+/// Where a point of a bent sheet goes.
+pub(crate) struct Place {
+    /// Along the middle of the thickness, developed.
+    pub at: f64,
+    /// Along the bend's axis.
+    pub along: f64,
+    /// Under the outer side ([`Skins::side`]).
+    pub depth: f64,
+    /// The sheet's outward normal there, on that side.
+    pub normal: DVec3,
+}
+
 /// How far from square to the bend's lines a skin's normal may be.
 const SQUARE: f64 = 1e-3;
 /// How far apart (mm) two ways round a skin may give a point's place: past it, it closes on itself.
 const SAME_PLACE: f64 = 0.05;
 /// From how many points of each piece of a skin the other skin is looked for.
 const SAMPLES: usize = 24;
+
+/// The least a stretch the section is kept by measures, a share of the thickness.
+const STRETCH: f64 = 0.02;
 
 /// A stretch of a skin's section: its ends, with their normals.
 struct Arc2 {
@@ -66,6 +110,14 @@ impl Mesh {
     }
 
     fn laid_flat(&self, skins: &Skins) -> Option<Bent> {
+        let s = self.section(skins)?;
+        let size = |[lo, hi]: [f64; 2]| hi - lo;
+        Some(Bent { thickness: s.thickness, flat: Some(Flat { axis: s.axis, developed: size(s.across), along: size(s.along) }) })
+    }
+
+    /// The section of the bent sheet of these skins, laid out along the middle of its thickness;
+    /// none when it cannot be laid flat.
+    pub(crate) fn section(&self, skins: &Skins) -> Option<Section> {
         let axis = self.bend_axis(skins)?;
         // The section's plane.
         let x = axis.any_orthonormal_vector();
@@ -155,13 +207,21 @@ impl Mesh {
             }
         }
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
-        for p in &points {
-            let at = p.at + offset[p.piece]?;
-            (lo, hi) = (lo.min(at), hi.max(at));
+        for p in &mut points {
+            p.at += offset[p.piece]?;
+            (lo, hi) = (lo.min(p.at), hi.max(p.at));
         }
         let heights = self.positions.iter().map(|p| DVec3::from_array(p.map(f64::from)).dot(axis));
         let (down, up) = heights.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), h| (lo.min(h), hi.max(h)));
-        Some(Bent { thickness: 2.0 * half, flat: Some(Flat { axis, developed: hi - lo, along: up - down }) })
+        let mut section = Section::new([axis, x, y], points, 2.0 * half, [lo, hi], [down, up]);
+        // An end shaped past both skins (a tongue, a rounded edge) counts in the length.
+        for (t, _) in self.tri_face.iter().enumerate().filter(|(_, f)| !skins.side.contains_key(f)) {
+            for (p, _) in self.corners(t) {
+                let Some(place) = section.place(p) else { continue };
+                section.across = [section.across[0].min(place.at), section.across[1].max(place.at)];
+            }
+        }
+        Some(section)
     }
 
     /// The direction every normal of the skins is square to; none when there is none.
@@ -177,6 +237,111 @@ impl Mesh {
             DVec3::AXES.into_iter().find(|a| a.dot(axis).abs() > 1.0 - 1e-9).unwrap_or(axis)
         })
     }
+}
+
+impl Section {
+    fn new([axis, x, y]: [DVec3; 3], points: Vec<Point>, thickness: f64, across: [f64; 2], along: [f64; 2]) -> Section {
+        // The mesh joins a point to many others, by edges over one another in the section: from
+        // each to the next is enough, a little farther than a hole's border puts them.
+        let least = STRETCH * thickness;
+        let mut order: Vec<usize> = (0..points.len()).collect();
+        order.sort_by(|&a, &b| (points[a].piece.cmp(&points[b].piece)).then(points[a].at.total_cmp(&points[b].at)));
+        let mut arcs: Vec<Arc2> = Vec::new();
+        for piece in order.chunk_by(|&a, &b| points[a].piece == points[b].piece) {
+            let mut from = piece[0];
+            for (k, &to) in piece.iter().enumerate().skip(1) {
+                let last = k + 1 == piece.len();
+                let far = points[from].p.distance(points[to].p);
+                if far > least || last && far > 1e-6 {
+                    arcs.push(Arc2 { ends: [from, to], turn: points[from].n.angle_to(points[to].n) });
+                    from = to;
+                }
+            }
+        }
+        let mut near: HashMap<[i64; 2], Vec<usize>> = HashMap::new();
+        for (i, arc) in arcs.iter().enumerate() {
+            let [a, b] = arc.ends.map(|k| points[k].p);
+            // An arc stands off its chord by less than its length.
+            let reach = DVec2::splat(thickness + 0.5 * arc.turn.abs() * a.distance(b));
+            let (lo, hi) = (cell(a.min(b) - reach, thickness), cell(a.max(b) + reach, thickness));
+            for u in lo[0]..=hi[0] {
+                for v in lo[1]..=hi[1] {
+                    near.entry([u, v]).or_default().push(i);
+                }
+            }
+        }
+        Section { axis, x, y, points, arcs, near, thickness, across, along }
+    }
+
+    /// The way the sheet develops at a place, as it stands bent.
+    pub fn onward(&self, p: &Place) -> DVec3 {
+        let ahead = self.points.iter().filter(|q| q.outer).min_by(|a, b| (a.at - p.at).abs().total_cmp(&(b.at - p.at).abs()));
+        let Some(q) = ahead else { return self.x };
+        // One way round the outer side: the way [`step`] counts from it.
+        let on = q.n.perp();
+        self.x * on.x + self.y * on.y
+    }
+
+    /// Where a line square to the bend's axis, or nearly, goes through the middle of the sheet; none when it does not.
+    pub fn met(&self, from: DVec3, way: DVec3) -> Option<Place> {
+        let flat = |v: DVec3| DVec2::new(v.dot(self.x), v.dot(self.y));
+        let (o, d) = (flat(from), flat(way));
+        if d.length() < 0.5 {
+            return None;
+        }
+        // The skins it crosses, then the middle of them where it is square to one.
+        let crossed = self.arcs.iter().filter_map(|arc| {
+            let (a, b) = (&self.points[arc.ends[0]], &self.points[arc.ends[1]]);
+            let (u, v) = (d.perp_dot(a.p - o), d.perp_dot(b.p - o));
+            if !a.outer || u * v > 0.0 || u == v {
+                return None;
+            }
+            let p = a.p.lerp(b.p, u / (u - v));
+            let n = (a.n + b.n).normalize_or_zero();
+            let t = (p - n * (0.5 * self.thickness) - o).dot(d) / d.length_squared();
+            Some((n.perp_dot(d.normalize()).abs(), t))
+        });
+        let (_, t) = crossed.min_by(|a, b| a.0.total_cmp(&b.0))?;
+        self.place(from + way * t)
+    }
+
+    /// Where the point `p` of the sheet goes; none off its two sides, nor farther than a thickness past
+    /// the ends of both, where the sheet is taken to go on as it bends there.
+    pub fn place(&self, p: DVec3) -> Option<Place> {
+        let q = DVec2::new(p.dot(self.x), p.dot(self.y));
+        let mut best: Option<(f64, Place)> = None;
+        for arc in self.near.get(&cell(q, self.thickness)).into_iter().flatten().map(|&i| &self.arcs[i]) {
+            let (a, b) = (&self.points[arc.ends[0]], &self.points[arc.ends[1]]);
+            let chord = b.p - a.p;
+            let facing = (a.n + b.n).normalize_or_zero();
+            let h = 0.5 * arc.turn;
+            // How far on the way from `a` to `b` it stands, and off the skin along its normal.
+            let (share, off, normal) = if h.abs() < 1e-9 {
+                ((q - a.p).dot(chord) / chord.length_squared(), (q - a.p).dot(facing), facing)
+            } else {
+                let r = 0.5 * chord.length() / h.sin().abs();
+                let bulge = (b.n - a.n).dot(chord).signum();
+                let from = q - (a.p + chord * 0.5 - facing * (bulge * r * h.cos()));
+                ((a.p - q + from).angle_to(from) / arc.turn, bulge * (from.length() - r), from.normalize_or_zero() * bulge)
+            };
+            let depth = if a.outer { -off } else { self.thickness + off };
+            let step = step(a, b, arc.turn, 0.5 * self.thickness);
+            let past = (share - 1.0).max(-share).max(0.0) * step.abs();
+            let aside = (depth - self.thickness).max(-depth).max(0.0);
+            // The outer side's word, where both have one.
+            let score = past + aside + if a.outer { 0.0 } else { 1e-3 };
+            if aside < SAME_PLACE && past < self.thickness && best.as_ref().is_none_or(|b| score < b.0) {
+                let normal = if a.outer { normal } else { -normal };
+                let normal = self.x * normal.x + self.y * normal.y;
+                best = Some((score, Place { at: a.at + step * share, along: p.dot(self.axis), depth, normal }));
+            }
+        }
+        best.map(|b| b.1)
+    }
+}
+
+fn cell(p: DVec2, size: f64) -> [i64; 2] {
+    (p / size).floor().as_i64vec2().to_array()
 }
 
 /// How far along the middle of the thickness `b` is from `a`, `half` a thickness inside both:

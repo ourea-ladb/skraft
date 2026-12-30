@@ -340,9 +340,11 @@ pub fn show(
     };
     let shapes = shapes(editor, &group, &inst, settings.shapes);
     if !shapes.missing.is_empty() {
-        actions.push(Action::SeeFlat(shapes.missing, settings.shapes));
+        actions.push(Action::SeeFlat(shapes.missing.clone(), settings.shapes));
     }
-    let shapes = shapes.flat;
+    if !shapes.missing_behind.is_empty() {
+        actions.push(Action::SeeFlat(shapes.missing_behind.clone(), settings.shapes.behind()));
+    }
     let Some(solved) = solutions.get(inst, ui.ctx()) else {
         computing(ui);
         return;
@@ -362,6 +364,12 @@ pub fn show(
 struct Shapes {
     /// By the group's row; none: its rectangle.
     flat: Vec<Option<Arc<FlatPart>>>,
+    /// Those of which something is not drawn, by the group's row.
+    untold: Vec<bool>,
+    /// Those machined from their other side too, by the group's row.
+    behind: Vec<bool>,
+    /// The parts not seen from their other side yet.
+    missing_behind: Vec<Id>,
     /// The parts not seen flat yet.
     missing: Vec<Id>,
 }
@@ -381,8 +389,15 @@ fn shapes(editor: &Editor, group: &Group, instance: &Instance, side: PartShapes)
         if flat.is_none() {
             out.missing.push(r.component);
         }
+        let behind = editor.flat_part(r.component, side.behind());
+        if behind.is_none() {
+            out.missing_behind.push(r.component);
+        }
+        out.behind.push(behind.flatten().is_some_and(|f| f.machined));
         let whole = |f: &&Arc<FlatPart>| r.dims.is_some_and(|[l, w, _]| f.size.abs_diff_eq(DVec2::new(l, w), SAME_SIZE));
-        out.flat.push(flat.flatten().filter(whole).cloned());
+        let drawn = flat.flatten().filter(whole).cloned();
+        out.untold.push(flat.is_some() && drawn.as_ref().is_none_or(|f| f.partial));
+        out.flat.push(drawn);
     }
     out
 }
@@ -454,10 +469,9 @@ pub fn pdf(
     // What is printed is what the diagram will show: its shapes waited for as its solution.
     let shapes = shapes(editor, &group, &inst, settings.shapes);
     let diagram = solutions.solved(inst, egui_ctx)?;
-    if !shapes.missing.is_empty() {
+    if !(shapes.missing.is_empty() && shapes.missing_behind.is_empty()) {
         return Err(t!("parts_list.diagram.computing"));
     }
-    let shapes = shapes.flat;
     let currency = doc.settings().currency.symbol().to_owned();
     let ctx = Ctx { group: &group, units, settings: &settings, currency: &currency, shapes: &shapes, lit: None };
     let heading = crate::kit::paper::Heading {
@@ -476,8 +490,8 @@ struct Ctx<'a> {
     units: &'a Units,
     settings: &'a CuttingSettings,
     currency: &'a str,
-    /// Its rows' shapes, in their order; none: their rectangles.
-    shapes: &'a [Option<Arc<FlatPart>>],
+    /// Its rows' shapes, in their order.
+    shapes: &'a Shapes,
     /// The component of the row hovered under the sheet shown (the frame before): its pieces lit.
     lit: Option<RowKey>,
 }
@@ -485,8 +499,57 @@ struct Ctx<'a> {
 impl Ctx<'_> {
     /// The shape row `row` is drawn by, `turned` in its sheet; none: its rectangle.
     fn shape(&self, row: usize, turned: bool, floors: bool) -> Option<draw::Shape<'_>> {
-        let flat = self.shapes.get(row)?.as_deref()?;
+        let flat = self.shapes.flat.get(row)?.as_deref()?;
         Some(draw::Shape { flat, turned, mirrored: self.group.rows[row].mirrored, floors })
+    }
+
+    /// Is something of row `row` not drawn?
+    fn untold(&self, row: usize) -> bool {
+        self.shapes.untold.get(row).is_some_and(|u| *u)
+    }
+
+    /// Is row `row` machined from its other side too, which its drawing does not show?
+    fn behind(&self, row: usize) -> bool {
+        self.shapes.behind.get(row).is_some_and(|b| *b)
+    }
+
+    /// The shape of row `row`, when it has places hatched or borders dashed.
+    fn hatched(&self, row: usize) -> Option<&FlatPart> {
+        let flat = self.shapes.flat.get(row)?.as_deref()?;
+        (!flat.shaped.is_empty() || !flat.borders.is_empty()).then_some(flat)
+    }
+
+    /// What its drawing says that a glance does not: what its hatches are, and how deep; what is
+    /// not drawn.
+    fn notes(&self, row: usize) -> Vec<String> {
+        let mut out = Vec::new();
+        if let Some(flat) = self.hatched(row) {
+            out.push(if flat.laid_flat { t!("parts_list.diagram.shaped_bent") } else { t!("parts_list.diagram.shaped") });
+            let mut depths: Vec<String> = Vec::new();
+            for s in flat.shaped.iter().filter(|s| !s.steep) {
+                let [lo, hi] = s.depths.map(|d| self.units.format((d * 10.0).round() / 10.0));
+                let told = match (s.through, lo == hi) {
+                    (true, _) => t!("parts_list.diagram.shaped_through"),
+                    (_, true) => hi,
+                    _ => t!("parts_list.diagram.shaped_range", from = lo, to = hi),
+                };
+                if !depths.contains(&told) {
+                    depths.push(told);
+                }
+            }
+            if !depths.is_empty() {
+                let more = if depths.len() > SHAPED_TOLD { ", …" } else { "" };
+                depths.truncate(SHAPED_TOLD);
+                out.push(format!("{} : {}{more}", t!("parts_list.diagram.shaped_depths"), depths.join(", ")));
+            }
+        }
+        if self.behind(row) {
+            out.push(t!("parts_list.diagram.behind"));
+        }
+        if self.untold(row) {
+            out.push(t!("parts_list.diagram.untold"));
+        }
+        out
     }
 }
 
@@ -582,8 +645,10 @@ fn draw_bin(
     lit.cut = cut_hovers.iter().position(egui::Response::hovered);
     bins.paint(painter, look, frame, ctx, k, lit);
     for (j, (response, row)) in pieces.into_iter().enumerate() {
+        let notes = if response.hovered() { ctx.notes(row) } else { Vec::new() };
         let row = &ctx.group.rows[row];
-        let response = response.on_hover_text(format!("{} · {}", row.number_text(), row.name));
+        let name = format!("{} · {}", row.number_text(), row.name);
+        let response = if notes.is_empty() { response.on_hover_text(name) } else { response.tip_more(&name, &notes.join("\n")) };
         // Hovered: its occurrence marked in the view, on each identical bin.
         if response.hovered() {
             *hovered = Some(set.iter().filter_map(|s| row.paths.get(copy[*s][j]).cloned()).collect());
@@ -611,6 +676,9 @@ fn draw_bin(
         cut_hovers[i].clone().tip_more(&title, &more);
     }
 }
+
+/// How many depths of a part's hatched places its tip tells.
+const SHAPED_TOLD: usize = 4;
 
 /// A bin's cuts drawn, `lit` lit, the first ones when `highlight` (`firsts`: a guillotine's).
 fn paint_kerfs(c: &mut dyn Canvas, look: &Look, frame: &Frame, kerfs: &[Kerf], firsts: bool, highlight: bool, lit: Option<usize>) {
@@ -1306,6 +1374,9 @@ impl Bins for Sheets {
             draw::dimensions(c, look, r, [(&x_text, x_cut), (&y_text, y_cut)], Some(at), look.ink, origin);
             if p.turned {
                 draw::turned(c, look, r, origin);
+            }
+            if ctx.untold(self.rows[p.item]) {
+                draw::untold(c, look, r, origin);
             }
         }
         // The saw's cuts, over the parts: a guillotine solution's.
