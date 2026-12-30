@@ -78,7 +78,7 @@ La boîte a une ligne par sorte de tracé.
 | « Perçage traversant » | Un perçage de part en part | `PERCAGE_15.0_TRAVERSANT` |
 | « Perçage borgne » | Un perçage qui s'arrête dans la pièce | `PERCAGE_15.0_11.0` |
 | « Poche » | Une rainure ou un autre creux à fond plat | `POCHE_11.0` |
-| « Relief » | Les pentes, les fraisures et les arrondis, qui n'ont pas une seule profondeur | `RELIEF` |
+| « Relief » | Ce qui n'a pas une seule profondeur (pentes, fraisures, arrondis), ce qui est caché ou percé dans un chant | `RELIEF` |
 | « Texte » | Le nom de la pièce, en son milieu | `TEXTE` |
 
 - **La case** : décochée, le tracé n'est pas dans le fichier, et il ne se dessine plus sur la pièce.
@@ -124,8 +124,8 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 - « Le contour du brut ne peut pas être lu : celui de la pièce finie est écrit » : les entailles du
   bord sont dans le contour.
 - « Une partie creusée par en dessous est cachée de ce côté » : cet usinage ne se fait pas d'en
-  haut, il n'est pas dans le fichier.
-- « Les perçages dans les chants ne se voient pas de ce côté » : ils ne sont pas dans le fichier.
+  haut, il est sur le calque « Relief ».
+- « Les perçages dans les chants ne se voient pas de ce côté » : ils sont sur le calque « Relief ».
 - « Un débord entamerait la pièce : il est laissé de côté » : la poche s'arrête au bord.
 - « Le débord ne peut pas être négatif » : taper 0 pour n'en avoir aucun.
 
