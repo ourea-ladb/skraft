@@ -2495,7 +2495,7 @@ tool:
     option:
       size_tip: "Le rayon des arrondis, gardé pour les suivants"
     hint:
-      pick: "Cliquer les arêtes à arrondir, d'un corps de la pièce ouverte ou d'une pièce · double-clic : toute la chaîne tangente · taper le rayon"
+      pick: "Cliquer les arêtes à arrondir, d'un corps de la pièce ouverte ou d'une pièce · Maj : une seule arête, sans celles qui la prolongent · taper le rayon"
   # Chamfers them.
   chamfer:
     name: "Chanfreiner"
@@ -2503,7 +2503,7 @@ tool:
     option:
       size_tip: "La distance des chanfreins, gardée pour les suivants"
     hint:
-      pick: "Cliquer les arêtes à chanfreiner, d'un corps de la pièce ouverte ou d'une pièce · double-clic : toute la chaîne tangente · taper la distance"
+      pick: "Cliquer les arêtes à chanfreiner, d'un corps de la pièce ouverte ou d'une pièce · Maj : une seule arête, sans celles qui la prolongent · taper la distance"
   # Leans faces about the plane of a fixed face (docs/tools/taper.md).
   taper:
     name: "Effiler"

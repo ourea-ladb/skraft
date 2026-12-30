@@ -3,7 +3,7 @@
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_model::EntityPath;
-use skraft_model::kernel::{SnapCurve, Snaps};
+use skraft_model::kernel::{Join, SnapCurve, Snaps};
 
 use super::curves::{drawn, on_curve};
 use super::{APERTURE_PX, Curve, near_ray};
@@ -116,25 +116,21 @@ fn outward(c: &SnapCurve, at: DVec3) -> Option<DVec3> {
             let tangent = |t: f64| -x * t.sin() + y * t.cos();
             if at.distance(SnapCurve::arc_point(center, x, y, radius, 0.0)) < 1e-6 { Some(-tangent(0.0)) } else { Some(tangent(sweep)) }
         }
-        SnapCurve::Polyline { ref points, .. } => {
-            let n = points.len();
-            if n < 2 {
-                return None;
-            }
-            if at.distance(points[0]) < 1e-6 {
-                (points[0] - points[1]).try_normalize()
-            } else {
-                (points[n - 1] - points[n - 2]).try_normalize()
-            }
-        }
+        // Its samples' chords lean off it: only the tangents its faces tell.
+        SnapCurve::Polyline { ref points, tangents, .. } => tangents[usize::from(at.distance(*points.first()?) >= 1e-6)],
     }
 }
 
+/// The most an edge may turn from running straight on into the next of its chain (2°, as
+/// SolidCraft's fillet picks: an imported arc meets its lines to its file's precision).
+const RUNS_ON: f64 = 2.0 * std::f64::consts::PI / 180.0;
+
 /// The edges of the solid `of` was hit on that run on from it tangentially, at either end,
-/// one after another (the round tools' double click): `of` first.
+/// one after another (what the round tools take in one click): `of` first. Only edges with
+/// something to round, convex or concave as the one they run on from.
 pub fn tangent_chain(scene: &DisplayScene, of: &EdgeHit) -> Vec<EdgeHit> {
     let Some(part) = scene
-        .inferable_where(|_| true)
+        .inferable_where(|(lo, hi)| of.middle.cmpge(*lo - 1.0).all() && of.middle.cmple(*hi + 1.0).all())
         .into_iter()
         .find(|(p, _, piece)| p.entity_path() == of.path && *piece == of.piece)
         .map(|(_, m, _)| m)
@@ -148,20 +144,27 @@ pub fn tangent_chain(scene: &DisplayScene, of: &EdgeHit) -> Vec<EdgeHit> {
 fn chain_in(snaps: &Snaps, of: &EdgeHit) -> Vec<EdgeHit> {
     let edges = &snaps.edges;
     let Some(start) = edges.iter().position(|e| e.id == of.edge) else { return vec![of.clone()] };
+    if edges[start].join == Join::Smooth {
+        return vec![of.clone()];
+    }
+    // The edges with something to round and their ends, read once: walked at each hover.
+    let open: Vec<(usize, Vec<DVec3>)> =
+        edges.iter().enumerate().filter(|(_, e)| e.join != Join::Smooth).map(|(i, e)| (i, e.curve.ends())).collect();
+    let alike = |a: Join, b: Join| a == b || a == Join::Unknown || b == Join::Unknown;
     let mut chain = vec![start];
-    let mut ends: Vec<DVec3> = edges[start].curve.ends();
-    while let Some(at) = ends.pop() {
-        let Some(&from) = chain.iter().find(|&&i| edges[i].curve.ends().iter().any(|e| e.distance(at) < 1e-6)) else { continue };
+    let mut ends: Vec<(usize, DVec3)> = edges[start].curve.ends().into_iter().map(|at| (start, at)).collect();
+    while let Some((from, at)) = ends.pop() {
         let Some(out) = outward(&edges[from].curve, at) else { continue };
-        // The edge leaving that end along the same tangent, not taken yet.
-        let next = (0..edges.len()).find(|&j| {
-            !chain.contains(&j)
-                && edges[j].curve.ends().iter().any(|e| e.distance(at) < 1e-6)
-                && outward(&edges[j].curve, at).is_some_and(|o| o.dot(out) < -1.0 + 1e-6)
-        });
-        if let Some(j) = next {
+        // The edge leaving that end the straightest, not taken yet.
+        let next = open
+            .iter()
+            .filter(|(j, e)| e.iter().any(|e| e.distance(at) < 1e-6) && alike(edges[from].join, edges[*j].join) && !chain.contains(j))
+            .filter_map(|(j, e)| Some((*j, e, -outward(&edges[*j].curve, at)?.dot(out))))
+            .filter(|(.., along)| *along > RUNS_ON.cos())
+            .max_by(|a, b| a.2.total_cmp(&b.2));
+        if let Some((j, e, _)) = next {
             chain.push(j);
-            ends.extend(edges[j].curve.ends().into_iter().filter(|e| e.distance(at) >= 1e-6));
+            ends.extend(e.iter().filter(|e| e.distance(at) >= 1e-6).map(|e| (j, *e)));
         }
     }
     chain.into_iter().filter_map(|i| hit(&of.path, of.piece, &of.transform, snaps, i)).collect()

@@ -19,12 +19,24 @@ SketchUp): the interaction is Skraft's.
   bodies (each body's own, as its recipe is shown); else the edges of the parts' shapes. A
   linked body's are never taken (they follow its source, [Links](../model/bodies.md#links)):
   with no other edge there, the cursor `select-refused` and a tip naming its source.
-- **A click** takes the edge, or lets it go when taken. All the edges are of one body or one
-  part: once one is taken, only the edges of its body or part light and are taken (the others
-  still hide what lies behind them); Esc lets them all go to pick on another. **A double click** takes its whole tangent
-  chain (`infer::tangent_chain`: the edges running on from it with the same tangent at their
-  shared ends, on the display's snap edges) — the kernel refuses a round that stops inside a
-  tangent chain.
+- **A click** takes the edge with its **tangent chain**, or lets them go when all are taken
+  (some only: the click completes them); the hover lights what it would take. All the edges are
+  of one body or one part: once one is taken, only the edges of its body or part light and are
+  taken (the others still hide what lies behind them); Esc lets them all go to pick on another.
+- **One edge alone**: Shift held. The kernel builds a round that stops inside a chain. An option
+  in the bar would say Shift twice, for a rare need.
+- **Why** the chain by default (decided 2026-12-30): an outline is nearly always rounded whole,
+  and a corner rounded in two operations comes out as in one (issue #81): the upright edge runs
+  on into the mitre of the two rounds above it, which stayed sharp when the edge was taken alone.
+- **The chain** (`infer::tangent_chain`) is walked when a click takes it, never again: an edge
+  the part gains later does not join, and a node's edges picked again are those it has. It runs
+  on at each end into the straightest edge, turning 2° at most, but not into an edge whose faces
+  are tangent (nothing to round), nor from a convex edge into a concave one. The kernel says how
+  an edge's faces meet (`SnapEdge::join`), and a sampled curve's own tangents at its ends, square
+  to its faces' normals there: a chord of its samples leans several degrees off it.
+  A round taken along another's mitre or arcs is named by the faces that one makes: that one
+  taken away, the names are lost and the node is in error
+  ([Editing a node](#editing-a-node)).
 - **The size** (the radius, the distance) is typed in the measurements box at any time, or in
   the option bar: a saved option of each tool (`size`), 2 mm at first, the next round taking it
   again.
