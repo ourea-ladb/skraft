@@ -12,12 +12,15 @@ Où : onglet « Construire », groupe « Remodeler ». Pas de raccourci par déf
 
    ![« Chanfreiner » dans le groupe « Remodeler » du ruban](../images/fr/chamfer-01-tool.png)
 
-2. Cliquer les arêtes à chanfreiner. Un double-clic prend toute une suite d'arêtes qui se
-   prolongent.
+2. Cliquer les arêtes à chanfreiner. Un clic prend aussi les arêtes qui prolongent celle
+   cliquée sans cassure.
 3. Taper la distance : `10`, puis Entrée. Le résultat s'affiche avant d'être appliqué.
 4. Entrée applique le chanfrein.
 
    ![Le plateau aux bouts chanfreinés](../images/fr/chamfer-02-chamfered.png)
+
+Les arêtes qu'un clic prendrait s'allument au survol. Pour n'en prendre qu'une, ou n'en
+retirer qu'une, garder Maj enfoncée en cliquant.
 
 Toutes les arêtes choisies doivent être d'une même pièce, ou d'un même corps dans une pièce
 ouverte. Le chanfrein reste modifiable : on le retrouve en ouvrant la pièce, où sa distance se
@@ -58,8 +61,8 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 
 | Étape | Touche | Effet |
 |---|---|---|
-| Choix des arêtes | clic | Ajouter une arête, ou retirer une arête déjà choisie |
-| Choix des arêtes | double-clic | Prendre toute la suite d'arêtes qui se prolongent sans cassure |
+| Choix des arêtes | clic | Ajouter une arête et celles qui la prolongent, ou les retirer si elles sont déjà choisies |
+| Choix des arêtes | Maj + clic | Ajouter ou retirer une seule arête |
 | Choix des arêtes | Cmd, appui bref | Basculer la « Portée » : « Celui-ci » |
 | Choix des arêtes | Entrée | Appliquer le chanfrein |
 | Choix des arêtes | Échap | Retirer toutes les arêtes choisies |
