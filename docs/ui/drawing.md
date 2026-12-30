@@ -13,7 +13,8 @@ Decision records: [Drawing: free sheets in the document, for the workshop and fo
 [Drawing: a tree of presentations, sheets and definitions, no layers](../decisions/0049-drawing-a-tree-of-presentations-and-definitions.md),
 [Drawing: every sheet on one board, one of them active](../decisions/0050-drawing-every-sheet-on-one-board.md),
 [Drawing: a view adjusted where it is on the sheet](../decisions/0098-drawing-a-view-adjusted-on-the-sheet.md),
-[Drawing: the parts of a view on its sheet](../decisions/0099-drawing-the-parts-of-a-view-on-its-sheet.md)
+[Drawing: the parts of a view on its sheet](../decisions/0099-drawing-the-parts-of-a-view-on-its-sheet.md),
+[Drawing: what a view shows, two filters](../decisions/0100-drawing-what-a-view-shows-two-filters.md)
 
 ## The drawing in the document
 
@@ -110,14 +111,29 @@ part the view shows, 5 to 15 times longer on an exploded view or a group's.
 ### Choosing what a view shows
 
 « Nouvelle vue » and the « Contenu » field of a base view's entity info open one dialog
-(`view_picker::ViewPicker`, decision 0051): « Le modèle », the parts list's groups, then the
-model's tree, its occurrences with their thumbnails, unfolded by their chevron, a search listing the matches flat. Rows are
-ticked, several at once; a row ticked holds what is under it, shown as ticked. Nothing ticked is
-the whole model, one occurrence its component in its own axes, several the occurrences where they
-stand. For a new view the 3D selection (or the part open) comes ticked; it is then placed by a
+(`view_picker::ViewPicker`, [decision 0100](../decisions/0100-drawing-what-a-view-shows-two-filters.md)): two lists side
+by side, one above the other in a narrow window, each a filter. The view shows what passes both.
+
+- **« Dans le modèle »**, its tree: the occurrences with their thumbnails, unfolded by their chevron. A row
+  ticked takes in what it holds, ticked fainter. Unticking one of those shares its module out: the others
+  stay ticked. Ticking the last one back makes the module whole again.
+- **« Groupes de pièces »**, the parts list's groups, the same computation (`cutlist::groups`), unfolded to their parts: a component, all its
+  occurrences. They are ticked in the same way.
+- Nothing ticked in a list filters nothing; « Tout » or « Tous », beside its title, clears it.
+- **Each line counts** what the other list lets through (« 5 sur 11 »), and is faint when that is nothing.
+- **The search** filters both lists, the tree's matches listed flat.
+- **The sentence** under them says what the view will show, and whether it follows the model: a module
+  or a group does, parts ticked one by one do not. When the two lists have nothing in
+  common, the view cannot be placed.
+- **One occurrence alone**, without a group, is seen in its own axes (`Subject::Component`) or as it is placed
+  (`Subject::Occurrences`), as chosen beside the sentence.
+
+What is chosen is kept as `Subject::Model`, `Component`, `Occurrences` or, as soon as a group is ticked,
+`Groups` (the groups, or one component of them, `GroupPick`; the occurrences they are taken in).
+
+For a new view the 3D selection (or the part open) comes ticked; it is then placed by a
 click, its frame following the pointer over the active sheet, at the largest standard scale
-fitting half the paper, Esc giving up. A group chosen stays one, following the model, until a row
-is ticked or unticked: the view then shows the rows ticked. A view's marks and parts lists have the
+fitting half the paper, Esc giving up. A view's marks and parts lists have the
 « Contenu » field too, their view's.
 
 A view whose content changes keeps its scale and place, and its frame when it is free: what it

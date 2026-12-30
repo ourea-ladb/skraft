@@ -1,6 +1,6 @@
 # Drawing: a view's content and point of view chosen from the sheet
 
-- Status: accepted (2026-11-23; built; a perspective view dimensioned since [0075](0075-dimensions-on-perspective-views.md); a view adjusted on the sheet, without a focal length, since [0098](0098-drawing-a-view-adjusted-on-the-sheet.md))
+- Status: accepted (2026-11-23; built; a perspective view dimensioned since [0075](0075-dimensions-on-perspective-views.md); a view adjusted on the sheet, without a focal length, since [0098](0098-drawing-a-view-adjusted-on-the-sheet.md); the dialog's two lists since [0100](0100-drawing-what-a-view-shows-two-filters.md))
 - Design: [Drawing](../ui/drawing.md#views)
 - Amends [Drawing: free sheets in the document](0048-drawing-sheets-in-the-document.md), where a
   view is added from the selection and takes the 3D camera of the moment

@@ -15,7 +15,7 @@ use skraft_kernel::Solid;
 use serde::{Deserialize, Serialize};
 
 use crate::document::{ComponentKind, Document, EntityPath, Fit, Id, Listed, MaterialSpec, Spec, Std, StdDim};
-use crate::{FastMap, PartsGroup, Source, Subject, Units};
+use crate::{FastMap, GroupPick, PartsGroup, Source, Subject, Units};
 
 /// The parts list's options, the document's (docs/ui/parts-list.md#sorting): how it sorts its
 /// groups and their rows — each an ordered list of keys, the first deciding, the next ones
@@ -475,18 +475,24 @@ pub fn shown(
     part_of(doc, rows_of(doc, doc.listed_in(subject), bounds), s, all)
 }
 
-/// The occurrences of what group `of` gathers, as the model is now.
-pub fn paths_in_group(doc: &Document, of: &PartsGroup) -> Vec<EntityPath> {
+/// The occurrences any of `picks` gathers, as the model is now.
+pub fn paths_in_groups(doc: &Document, picks: &[GroupPick]) -> Vec<EntityPath> {
     let tolerance = tolerance(&doc.settings().units);
     let mut rows = rows(doc, |s| s.known_bounds());
-    if let PartsGroup::Material { material, .. } = of {
-        rows.retain(|r| r.material == Some(*material));
+    rows.retain(|r| {
+        picks.iter().any(|p| match p.group {
+            PartsGroup::Material { material, .. } => r.material == Some(material),
+            _ => true,
+        })
+    });
+    let mut out = Vec::new();
+    for g in groups(doc, rows, tolerance) {
+        let group = g.kind.group();
+        let of: Vec<&GroupPick> = picks.iter().filter(|p| p.group.is(&group, tolerance)).collect();
+        let picked = |r: &Row| of.iter().any(|p| p.component.is_none_or(|c| c == r.component));
+        out.extend(g.rows.into_iter().filter(picked).flat_map(|r| r.paths));
     }
-    let same = |g: &Group| match (of, g.kind.group()) {
-        (PartsGroup::Material { dim, .. }, PartsGroup::Material { dim: d, .. }) => d.close(dim, tolerance),
-        (of, group) => *of == group,
-    };
-    groups(doc, rows, tolerance).into_iter().filter(same).flat_map(|g| g.rows).flat_map(|r| r.paths).collect()
+    out
 }
 
 /// Gives the rows of `groups` (what a selection or a search leaves) their numbers in `whole`

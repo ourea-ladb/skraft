@@ -415,7 +415,7 @@ A group's own button, after « Calepinage… » (`parts_list_lay_out:<k>`), does
   one per part, none) and the parts list (one table, one per material, none). The parts offered are
   the whole model, those the list shows when a selection, a search or a hidden group leaves some out, and those
   checked; the last of these that applies comes chosen.
-- **From a group**, the view shows the group as a rule (`Subject::Group`), which follows the model; its
+- **From a group**, the view shows the group as a rule (`Subject::Groups`), which follows the model; its
   parts checked, when there are some, as a fixed list, the box saying so with the same notice as
   the cutting diagram's.
 - **The sheet** (`sheet::lay_out`, `Operation::AddDrawnSheet`, one step to undo) goes to the

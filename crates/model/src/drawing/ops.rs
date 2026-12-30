@@ -24,6 +24,16 @@ pub enum FieldOn {
     Occurrence(Id),
 }
 
+/// Those of `parts` placed at `paths` or under them.
+fn parts_at(mut parts: Vec<PlacedPart>, paths: &[EntityPath]) -> Vec<PlacedPart> {
+    let chains: FastSet<Vec<Id>> = paths.iter().map(|p| p.chain().collect()).collect();
+    parts.retain(|p| {
+        let chain: Vec<Id> = p.path.chain().collect();
+        (1..=chain.len()).any(|n| chains.contains(&chain[..n]))
+    });
+    parts
+}
+
 impl Document {
     pub fn drawing(&self) -> &Drawing {
         &self.drawing
@@ -52,23 +62,15 @@ impl Document {
                 }
                 Err(_) => Vec::new(),
             },
-            Subject::Occurrences(paths) => self.parts_at(paths),
-            Subject::Group(g) => self.parts_at(&crate::cutlist::paths_in_group(self, g)),
+            Subject::Occurrences(paths) => parts_at(self.placed_parts(), paths),
+            Subject::Groups { groups, within } => {
+                let parts = parts_at(self.placed_parts(), &crate::cutlist::paths_in_groups(self, groups));
+                if within.is_empty() { parts } else { parts_at(parts, within) }
+            }
         };
         out.retain(|p| p.hidden_at.is_none());
         super::explode::move_apart(self, &mut out, explode);
         out
-    }
-
-    /// The parts placed at `paths` or under them.
-    fn parts_at(&self, paths: &[EntityPath]) -> Vec<PlacedPart> {
-        let chains: FastSet<Vec<Id>> = paths.iter().map(|p| p.chain().collect()).collect();
-        let mut all = self.placed_parts();
-        all.retain(|p| {
-            let chain: Vec<Id> = p.path.chain().collect();
-            (1..=chain.len()).any(|n| chains.contains(&chain[..n]))
-        });
-        all
     }
 
     pub(super) fn drawing_mut(&mut self) -> &mut Drawing {
@@ -267,8 +269,9 @@ impl Document {
                         return Err(Error::Invalid(Refusal::ProjectedFromPerspective));
                     }
                     let subject_ok = match subject {
+                        Subject::Model => true,
                         // A material gone leaves it empty, to be set to another.
-                        Subject::Model | Subject::Group(_) => true,
+                        Subject::Groups { groups, .. } => !groups.is_empty(),
                         Subject::Component(c) => self.components.contains_key(c),
                         Subject::Occurrences(paths) => !paths.is_empty(),
                     };

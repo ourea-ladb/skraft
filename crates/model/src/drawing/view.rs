@@ -76,8 +76,31 @@ pub enum Subject {
     Component(Id),
     /// These occurrences, where they stand in the model.
     Occurrences(Vec<EntityPath>),
-    /// The parts of a group of the parts list, where they stand, as the model is now.
-    Group(PartsGroup),
+    /// The parts any of these picks of the parts list gathers, under one of these occurrences
+    /// (none: in the whole model), where they stand, as the model is now.
+    Groups { groups: Vec<GroupPick>, within: Vec<EntityPath> },
+}
+
+/// What a view takes of a group of the parts list: the whole of it, or one component's parts.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GroupPick {
+    pub group: PartsGroup,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<Id>,
+}
+
+impl GroupPick {
+    /// All of `group`.
+    pub fn whole(group: PartsGroup) -> Self {
+        GroupPick { group, component: None }
+    }
+}
+
+impl From<PartsGroup> for Subject {
+    /// The whole of a group, in the whole model.
+    fn from(group: PartsGroup) -> Self {
+        Subject::Groups { groups: vec![GroupPick::whole(group)], within: Vec::new() }
+    }
 }
 
 /// A group of the parts list.
@@ -90,6 +113,18 @@ pub enum PartsGroup {
     Bare,
     /// The components bought.
     Bought,
+}
+
+impl PartsGroup {
+    /// Is it `other`, their dimensions `tolerance` near (mm)?
+    pub fn is(&self, other: &PartsGroup, tolerance: f64) -> bool {
+        match (self, other) {
+            (PartsGroup::Material { material, dim }, PartsGroup::Material { material: m, dim: d }) => {
+                material == m && d.close(dim, tolerance)
+            }
+            _ => self == other,
+        }
+    }
 }
 
 /// From where a base view looks.

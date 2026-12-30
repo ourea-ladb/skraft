@@ -105,4 +105,5 @@ state and link the records behind it.
 | 0096 | [Machinings that cut the outline are written apart from it, by the tree of bodies](0096-machinings-apart-from-the-outline.md) | accepted (2026-12-29; built) |
 | 0097 | [The parts list's sort and numbering are the document's](0097-parts-list-options-in-the-document.md) | accepted (2026-12-29; built) |
 | 0098 | [Drawing: a view adjusted where it is on the sheet](0098-drawing-a-view-adjusted-on-the-sheet.md) | accepted (2026-12-29; built) |
-| 0099 | [Drawing: the parts of a view on its sheet](0099-drawing-the-parts-of-a-view-on-its-sheet.md) | accepted (2026-12-29; built) |
+| 0099 | [Drawing: the parts of a view on its sheet](0099-drawing-the-parts-of-a-view-on-its-sheet.md) | accepted (2026-12-29; built; amended 2026-12-30 by 0100) |
+| 0100 | [Drawing: what a view shows, two filters](0100-drawing-what-a-view-shows-two-filters.md) | accepted (2026-12-30; built) |

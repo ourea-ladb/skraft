@@ -680,12 +680,7 @@ fn view_subject_row(
     field: f32,
 ) {
     ui.label(t!("panel.entity_info.subject"));
-    let shows = match subject {
-        Subject::Model => t!("drawing.subject.model"),
-        Subject::Component(c) => doc.component(*c).map_or_else(|_| "—".into(), |c| c.name.clone()),
-        Subject::Occurrences(paths) => t!("drawing.subject.occurrences", count = paths.len()),
-        Subject::Group(g) => crate::workspaces::common::parts_table::group_name(doc, g),
-    };
+    let shows = crate::workspaces::drawing::dialogs::view_picker::subject_name(doc, subject);
     // Changed in the dialog a new view is chosen in (decision 0051).
     let change = crate::kit::widgets::TextButton::new(shows).size(egui::vec2(field, ui.spacing().interact_size.y)).show(ui);
     crate::kit::handles::publish(|| "view_subject".into(), change.rect);
