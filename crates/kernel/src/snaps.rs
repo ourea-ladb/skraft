@@ -47,6 +47,31 @@ pub struct SnapEdge {
     /// Index of the edge in the record.
     pub id: u32,
     pub curve: SnapCurve,
+    /// How its two faces meet along it.
+    #[serde(default)]
+    pub join: Join,
+}
+
+/// How an edge's two faces meet along it: what a chain of edges to round runs on along
+/// (docs/tools/rounds.md#picking-the-edges).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Join {
+    /// Not known: not between two faces, closed, or no solid's edge.
+    #[default]
+    Unknown,
+    /// Tangentially all along: nothing to round.
+    Smooth,
+    Convex,
+    Concave,
+}
+
+/// What an edge's faces say of it ([`Join`]), and its unit tangents at its polyline's first and
+/// last points, pointing out of it: square to both faces' normals there, so exact where the
+/// polyline is only sampled; none where its faces are tangent.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct EdgeJoin {
+    pub join: Join,
+    pub tangents: [Option<DVec3>; 2],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -56,8 +81,14 @@ pub enum SnapCurve {
     /// A circular arc `center + radius (cos θ x + sin θ y)`, θ ∈ [0, sweep] (a full circle when
     /// `sweep` is 2π). `x` and `y` are orthonormal.
     Arc { center: DVec3, x: DVec3, y: DVec3, radius: f64, sweep: f64 },
-    /// Anything else, sampled; `center` for an ellipse.
-    Polyline { points: Vec<DVec3>, center: Option<DVec3> },
+    /// Anything else, sampled; `center` for an ellipse. `tangents`: the curve's own at the first
+    /// and the last points, unit, pointing out of it, where its faces tell them.
+    Polyline {
+        points: Vec<DVec3>,
+        center: Option<DVec3>,
+        #[serde(default)]
+        tangents: [Option<DVec3>; 2],
+    },
 }
 
 const TAU: f64 = std::f64::consts::TAU;
@@ -125,8 +156,8 @@ fn v3(p: [f64; 3]) -> DVec3 {
 
 impl Snaps {
     /// Snap features of `record`. `polylines[i]` is the mesher's polyline of edge `i` and
-    /// `visible[i]` whether the viewport draws it.
-    pub(crate) fn build(record: &Record, polylines: &[Vec<DVec3>], visible: &[bool]) -> Self {
+    /// `visible[i]` whether the viewport draws it, `joins[i]` how its faces meet.
+    pub(crate) fn build(record: &Record, polylines: &[Vec<DVec3>], visible: &[bool], joins: &[EdgeJoin]) -> Self {
         let mut vertex_used = vec![false; record.vertices.len()];
         let mut edges = Vec::new();
         for (i, e) in record.edges.iter().enumerate() {
@@ -140,6 +171,7 @@ impl Snaps {
             };
             let (a, b) = (v3(vs.point), v3(vt.point));
             let closed = s == t;
+            let EdgeJoin { join, tangents } = joins.get(i).copied().unwrap_or_default();
             let curve = match &e.curve {
                 Curve::Line { .. } if !closed => Some(SnapCurve::Segment { a, b }),
                 Curve::Polyline { points } if points.len() == 2 && !closed => Some(SnapCurve::Segment { a, b }),
@@ -161,13 +193,13 @@ impl Snaps {
                     arc(o, n, *radius, a, poly, closed)
                 }
                 Curve::Ellipse { frame, .. } if poly.len() >= 2 => {
-                    Some(SnapCurve::Polyline { points: poly.to_vec(), center: Some(v3(frame.origin)) })
+                    Some(SnapCurve::Polyline { points: poly.to_vec(), center: Some(v3(frame.origin)), tangents })
                 }
                 _ => None,
             };
             let curve = match curve {
                 Some(c) => c,
-                None if poly.len() >= 2 => SnapCurve::Polyline { points: poly.to_vec(), center: None },
+                None if poly.len() >= 2 => SnapCurve::Polyline { points: poly.to_vec(), center: None, tangents },
                 None => continue,
             };
             // The vertex of a closed edge is only where the curve was cut: not a point to infer.
@@ -175,7 +207,7 @@ impl Snaps {
                 vertex_used[s as usize] = true;
                 vertex_used[t as usize] = true;
             }
-            edges.push(SnapEdge { id: i as u32, curve });
+            edges.push(SnapEdge { id: i as u32, curve, join });
         }
         let vertices = record.vertices.iter().zip(&vertex_used).filter(|(_, used)| **used).map(|(v, _)| v3(v.point)).collect();
         let planes = record.faces.iter().map(|f| plane_of(&f.surface)).collect();

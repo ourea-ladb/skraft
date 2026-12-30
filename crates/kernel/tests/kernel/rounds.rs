@@ -453,3 +453,21 @@ fn a_corner_balls_joins_are_tangent() {
         }
     }
 }
+
+/// How each edge's faces meet, and a sampled edge's own tangents at its ends: what a chain of
+/// edges to round runs on along (docs/tools/rounds.md#picking-the-edges).
+#[test]
+fn edges_say_how_their_faces_meet_and_where_they_run_on() {
+    use skraft_kernel::Join;
+    let joins = |s: &Solid| {
+        let snaps = s.display().unwrap().snaps;
+        let count = |j: Join| snaps.edges.iter().filter(|e| e.join == j).count();
+        (count(Join::Convex), count(Join::Concave), count(Join::Smooth), count(Join::Unknown))
+    };
+    let block = Solid::new_box(DVec3::ZERO, DVec3::new(100.0, 60.0, 20.0)).unwrap();
+    assert_eq!(joins(&block), (12, 0, 0, 0));
+    // A blind pocket: its rim convex, its uprights and its floor's edges concave.
+    let pocket = Solid::new_box(DVec3::new(30.0, 20.0, 10.0), DVec3::new(30.0, 20.0, 20.0)).unwrap();
+    let cut = block.boolean(&pocket, BooleanOp::Difference).unwrap();
+    assert_eq!(joins(&cut), (16, 8, 0, 0));
+}

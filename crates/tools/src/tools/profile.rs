@@ -354,7 +354,7 @@ fn staying(cx: &Cx<'_>, b: &BodyProfile, moving: &[usize], z: f64) -> Snaps {
                     SnapCurve::Arc { center: w(c), x: dir(c, x), y: dir(c, x.perp() * sweep.signum()), radius: r, sweep: sweep.abs() }
                 }
             };
-            SnapEdge { id: i as u32, curve }
+            SnapEdge { id: i as u32, curve, join: Default::default() }
         })
         .collect();
     Snaps { vertices, edges, planes: Vec::new(), centres: Vec::new() }
