@@ -37,7 +37,7 @@ Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici
 10. **La marque du pilotage distant.** Pâle tant qu'il est arrêté ; un clic ouvre son menu, qui
    le met en route pour un script ou un [assistant d'IA](ai-assistant.md) ([Le pilotage
    distant](advanced.md#le-pilotage-distant)).
-11. **Les « Préférences ».** Les réglages de l'application, rangés en onglets : « Général »,
+11. **Les [« Préférences »](preferences.md).** Les réglages de l'application, rangés en onglets : « Général »,
     « Modèle », « Navigation », « Interface », « Rendu » et « Raccourcis ».
 
 Au centre, la **vue** montre le modèle en 3D, avec ses trois axes : rouge, vert et bleu (la
