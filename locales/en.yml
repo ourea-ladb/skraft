@@ -2297,7 +2297,7 @@ tool:
     option:
       size_tip: "The radius of the round. It is kept for the next ones"
     hint:
-      pick: "Click the edges to round, on a part or on a body of the open part · double-click: all the tangent edges · type the radius"
+      pick: "Click the edges to round, on a part or on a body of the open part · Shift: only one edge, without the edges that continue it · type the radius"
   # Chamfers them.
   chamfer:
     name: "Chamfer"
@@ -2305,7 +2305,7 @@ tool:
     option:
       size_tip: "The distance of the chamfer. It is kept for the next ones"
     hint:
-      pick: "Click the edges to chamfer, on a part or on a body of the open part · double-click: all the tangent edges · type the distance"
+      pick: "Click the edges to chamfer, on a part or on a body of the open part · Shift: only one edge, without the edges that continue it · type the distance"
   # Leans faces about the plane of a fixed face (docs/tools/taper.md).
   taper:
     name: "Taper"

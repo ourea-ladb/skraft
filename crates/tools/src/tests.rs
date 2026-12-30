@@ -9539,6 +9539,114 @@ fn round_tool_picks_edges_previews_and_applies() {
     assert!(e.preview().blend.is_none(), "the picks gone once applied");
 }
 
+/// How many edges the round previewed takes.
+fn edges_previewed(e: &Editor) -> usize {
+    match e.preview().blend.map(|p| p.op) {
+        Some(Operation::Blend { picks, .. } | Operation::SetBlend { picks, .. }) => picks.len(),
+        _ => 0,
+    }
+}
+
+/// Rounds the edges at `picks` of the closed part `path`, `size` their radius.
+fn round_edges(e: &mut Editor, path: &EntityPath, size: f64, picks: Vec<DVec3>) {
+    let occurrences = e.document().resolve_part(path).unwrap().1.children.iter().map(|b| b.id).collect();
+    let blend = skraft_model::kernel::names::Blend::Round;
+    e.apply(Operation::Blend { target: path.clone(), occurrences, blend, size, picks, scope: Scope::All }).unwrap();
+    e.poll();
+    e.select(Vec::new());
+}
+
+/// A board 200 × 100 × 20 in the round tool, its four upright edges rounded 10.
+fn board_with_round_corners(e: &mut Editor) {
+    let path = EntityPath::root(draw_box(e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20"));
+    let picks = [(0.0, 0.0), (200.0, 0.0), (200.0, 100.0), (0.0, 100.0)].map(|(x, y)| DVec3::new(x, y, 10.0)).to_vec();
+    round_edges(e, &path, 10.0, picks);
+    e.set_tool(ToolKind::Round);
+}
+
+#[test]
+fn round_tool_takes_the_edges_running_on() {
+    let mut e = top_editor(Document::new());
+    board_with_round_corners(&mut e);
+    // Not from straight above: the bottom's outline would lie under the top's.
+    e.camera.set_standard_view(
+        StandardView::Iso,
+        glam::DMat3::IDENTITY,
+        Some((DVec3::ZERO, DVec3::new(200.0, 100.0, 20.0))),
+        crate::camera::ViewArea::full(e.viewport_size()),
+    );
+    let side = DVec3::new(100.0, 0.0, 20.0);
+    // The top's whole outline: four sides, four arcs; clicked elsewhere on it, let go.
+    click(&mut e, side);
+    assert_eq!(edges_previewed(&e), 8);
+    // A double click's second one lets nothing go.
+    e.input(ToolInput::DoubleClick { px: px(&e, side), mods: Modifiers::default() });
+    assert_eq!(edges_previewed(&e), 8);
+    // Shift: one edge alone let go, then the click completes the chain.
+    e.set_shift(true);
+    click(&mut e, side);
+    assert_eq!(edges_previewed(&e), 7);
+    e.set_shift(false);
+    click(&mut e, side);
+    assert_eq!(edges_previewed(&e), 8);
+    click(&mut e, DVec3::new(200.0, 50.0, 20.0));
+    assert_eq!(edges_previewed(&e), 0);
+    // Shift: one edge alone taken.
+    e.set_shift(true);
+    click(&mut e, side);
+    e.set_shift(false);
+    assert_eq!(edges_previewed(&e), 1);
+    click(&mut e, side);
+    click(&mut e, side);
+    assert_eq!(edges_previewed(&e), 0);
+}
+
+/// From straight above, the bottom's edges lie under the top's: the top's are taken.
+#[test]
+fn round_tool_seen_from_above_takes_the_top_s_edges() {
+    let mut e = top_editor(Document::new());
+    board_with_round_corners(&mut e);
+    let d = 10.0 * (1.0 - 0.5f64.sqrt());
+    for (x, y) in [(100.0, 0.0), (200.0, 50.0), (100.0, 100.0), (0.0, 50.0), (d, d), (200.0 - d, 100.0 - d)] {
+        click(&mut e, DVec3::new(x, y, 20.0));
+        let Some(Operation::Blend { picks, .. }) = e.preview().blend.map(|p| p.op) else { panic!("nothing taken at {x}, {y}") };
+        assert_eq!(picks.len(), 8, "at {x}, {y}");
+        assert!(picks.iter().all(|p| (p.z - 20.0).abs() < 1e-6), "at {x}, {y}: {picks:?}");
+        click(&mut e, DVec3::new(x, y, 20.0));
+        assert_eq!(edges_previewed(&e), 0, "at {x}, {y}");
+    }
+}
+
+/// Issue #81: a corner's edges rounded in two operations, the upright one last, make the
+/// corner one operation makes — the mitre of the first two rounds runs on from it.
+#[test]
+fn an_edge_rounded_after_its_corner_s_others_rounds_their_mitre() {
+    let volume = |first: &[DVec3], then: Option<DVec3>| {
+        let mut e = top_editor(Document::new());
+        let path = EntityPath::root(draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20"));
+        round_edges(&mut e, &path, 3.0, first.to_vec());
+        if let Some(p) = then {
+            // Seen from before the corner, not from straight above it.
+            e.camera.set_standard_view(
+                StandardView::Iso,
+                glam::DMat3::from_rotation_z(-std::f64::consts::FRAC_PI_2),
+                Some((DVec3::ZERO, DVec3::new(60.0, 60.0, 20.0))),
+                crate::camera::ViewArea::full(e.viewport_size()),
+            );
+            e.set_tool(ToolKind::Round);
+            e.input(ToolInput::Vcb("3".into()));
+            click(&mut e, p);
+            assert_eq!(edges_previewed(&e), 2, "the upright edge and the mitre");
+            key(&mut e, Key::Enter);
+            e.poll();
+        }
+        e.document().resolve_part(&path).unwrap().1.shape().volume().unwrap()
+    };
+    let (up, tops) = (DVec3::new(0.0, 0.0, 10.0), [DVec3::new(100.0, 0.0, 20.0), DVec3::new(0.0, 50.0, 20.0)]);
+    let (one, two) = (volume(&[up, tops[0], tops[1]], None), volume(&tops, Some(up)));
+    assert!((one - two).abs() < 1e-3, "{one} vs {two}");
+}
+
 #[test]
 fn round_tool_picks_a_node_s_edges_again_in_it() {
     let mut e = top_editor(Document::new());

@@ -1,5 +1,5 @@
 //! « Arrondir » and « Chanfreiner » (docs/tools/rounds.md): edges of one body of the open part,
-//! or of a closed part's shape, picked one by one (a double click: their tangent chain), the
+//! or of a closed part's shape, picked with those running on from them (Shift: alone), the
 //! size typed; the kernel previews the result, Enter applies it — a body node wrapping that
 //! body, or the part's bodies (docs/decisions/0042-body-nodes-operators.md).
 
@@ -21,7 +21,8 @@ pub struct BlendTool {
     blend: Blend,
     /// The radius or the distance (mm).
     size: f64,
-    hover: Option<EdgeHit>,
+    /// The edges a click would take or let go: the one under the cursor first, then its chain.
+    hover: Vec<EdgeHit>,
     /// Why the edge under the cursor is not taken: a linked body's, its source named
     /// (docs/model/bodies.md#links).
     refused: Option<String>,
@@ -49,7 +50,7 @@ pub fn option_default(key: &str) -> Option<f64> {
 
 impl BlendTool {
     pub fn new(blend: Blend) -> Self {
-        BlendTool { blend, size: SIZE, hover: None, refused: None, picks: Vec::new(), node: NodeEdit::default(), size_typed: false }
+        BlendTool { blend, size: SIZE, hover: Vec::new(), refused: None, picks: Vec::new(), node: NodeEdit::default(), size_typed: false }
     }
 
     /// The body node open (the composition open is one), a round's or a chamfer's: the path to what
@@ -156,6 +157,12 @@ impl BlendTool {
         tangent_chain(cx.scene, e)
     }
 
+    /// The edges a click on `e` takes or lets go, `e` first: its chain, or with Shift
+    /// held it alone.
+    fn taken(cx: &Cx<'_>, e: EdgeHit) -> Vec<EdgeHit> {
+        if cx.shift_down { vec![e] } else { Self::chain(cx, &e) }
+    }
+
     /// The size saved, or the first one's.
     fn size(cx: &Cx<'_>) -> f64 {
         Some(cx.length(SIZE_OPTION)).filter(|s| *s > 0.0).unwrap_or(SIZE)
@@ -233,29 +240,15 @@ impl Tool for BlendTool {
                 if !self.node.on() {
                     self.size = Self::size(cx);
                 }
-                self.hover = self.edge(cx, *px);
-                self.refused = if self.hover.is_none() { Self::refusal(cx, *px) } else { None };
+                self.hover = self.edge(cx, *px).map_or_else(Vec::new, |e| Self::taken(cx, e));
+                self.refused = if self.hover.is_empty() { Self::refusal(cx, *px) } else { None };
             }
             ToolInput::Click { px, .. } => {
                 if let Some(e) = self.edge(cx, *px) {
-                    self.toggle(vec![e]);
+                    self.toggle(Self::taken(cx, e));
                 } else if self.node.on() && cx.pick(*px).is_none() {
                     // A node edited, a click on nothing: off its box, validated and left.
                     return vec![Command::LeaveNode(*px)];
-                }
-            }
-            ToolInput::DoubleClick { px, .. } => {
-                // The click before took the edge: the double click takes its whole chain.
-                if let Some(e) = self.edge(cx, *px) {
-                    let chain = Self::chain(cx, &e);
-                    if !self.picks.iter().any(|p| p.edge == e.edge && Self::same_owner(p, &e)) {
-                        self.toggle(vec![e]);
-                    }
-                    let rest: Vec<EdgeHit> =
-                        chain.into_iter().filter(|c| !self.picks.iter().any(|p| p.edge == c.edge && Self::same_owner(p, c))).collect();
-                    if !rest.is_empty() {
-                        self.toggle(rest);
-                    }
                 }
             }
             // Kept as the tool's option: the next round takes it again.
@@ -295,7 +288,7 @@ impl Tool for BlendTool {
             for p in loading.as_ref().unwrap_or(&self.picks) {
                 d.pen(Pen::new(Color::Theme(ThemeColor::Selected)).bold().over()).polyline(&p.drawn);
             }
-            if let Some(h) = &self.hover {
+            for h in &self.hover {
                 d.pen(Pen::new(Color::Theme(ThemeColor::Hover)).bold().over()).polyline(&h.drawn);
             }
         }
@@ -361,7 +354,7 @@ impl Tool for BlendTool {
             icon: None,
             swatch: None,
         }];
-        options.extend(node_tool::scope_option(cx, self.picks.first().or(self.hover.as_ref()).map(|p| &p.path)));
+        options.extend(node_tool::scope_option(cx, self.picks.first().or(self.hover.first()).map(|p| &p.path)));
         options
     }
 
@@ -394,7 +387,7 @@ impl Tool for BlendTool {
     }
 
     fn leave(&mut self) {
-        self.hover = None;
+        self.hover.clear();
         self.refused = None;
     }
 
@@ -405,7 +398,7 @@ impl Tool for BlendTool {
 
     fn reset(&mut self) {
         self.picks.clear();
-        self.hover = None;
+        self.hover.clear();
         self.refused = None;
         self.node.reset();
         self.size_typed = false;

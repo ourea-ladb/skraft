@@ -318,7 +318,7 @@ An edge joining two faces that run on without an angle — a round and the faces
 rounds in a row — is drawn softer than a sharp one: it tells where a face ends without
 drawing a crease the eye would read as one.
 
-- **Which edges** (the kernel, `smooth_edges` in `engine.rs`, with the display mesh):
+- **Which edges** (the kernel, `edge_joins` in `engine.rs`, with the display mesh):
   a drawn edge between two distinct faces whose normals, at each of its points, differ by
   0.1° at most (`TANGENT_ANGLE`: strict, a slight crease stays sharp). The mesher gives each
   face its own vertices with its surface's exact normal, so the edge's points are compared on

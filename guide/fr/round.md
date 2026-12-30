@@ -12,7 +12,7 @@ Où : onglet « Construire », groupe « Remodeler ». Pas de raccourci par déf
    ![« Arrondir » dans le groupe « Remodeler » du ruban](../images/fr/round-01-tool.png)
 
 2. Cliquer les arêtes à arrondir, ici les deux grandes arêtes du dessus d'un plateau. Un
-   double-clic prend toute une suite d'arêtes qui se prolongent.
+   clic prend aussi les arêtes qui prolongent celle cliquée sans cassure.
 3. Taper le rayon : `6`, puis Entrée. Le résultat s'affiche avant d'être appliqué.
 
    ![Les deux arêtes choisies, l'arrondi en aperçu](../images/fr/round-02-edges.png)
@@ -20,6 +20,12 @@ Où : onglet « Construire », groupe « Remodeler ». Pas de raccourci par déf
 4. Entrée applique l'arrondi.
 
    ![Le plateau aux arêtes arrondies](../images/fr/round-03-rounded.png)
+
+Sur un plateau aux angles arrondis, un seul clic prend ainsi tout le contour du dessus. Les
+arêtes qu'un clic prendrait s'allument au survol. Pour n'en prendre qu'une, ou n'en retirer
+qu'une, garder Maj enfoncée en cliquant.
+
+![Tout le contour s'allume au survol d'une de ses arêtes](../images/fr/round-05-tangent.png)
 
 Toutes les arêtes choisies doivent être d'une même pièce, ou d'un même corps dans une pièce
 ouverte. L'arrondi reste modifiable : on le retrouve en ouvrant la pièce, où son rayon se
@@ -59,8 +65,8 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 
 | Étape | Touche | Effet |
 |---|---|---|
-| Choix des arêtes | clic | Ajouter une arête, ou retirer une arête déjà choisie |
-| Choix des arêtes | double-clic | Prendre toute la suite d'arêtes qui se prolongent sans cassure |
+| Choix des arêtes | clic | Ajouter une arête et celles qui la prolongent, ou les retirer si elles sont déjà choisies |
+| Choix des arêtes | Maj + clic | Ajouter ou retirer une seule arête |
 | Choix des arêtes | Cmd, appui bref | Basculer la « Portée » : « Celui-ci » |
 | Choix des arêtes | Entrée | Appliquer l'arrondi |
 | Choix des arêtes | Échap | Retirer toutes les arêtes choisies |

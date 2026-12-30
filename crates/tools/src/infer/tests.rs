@@ -1002,7 +1002,8 @@ fn an_upright_guide_seen_end_on_still_crosses() {
 fn a_line_crosses_what_the_tool_draws() {
     let e = top_editor(DVec3::ZERO);
     let curve = skraft_kernel::SnapCurve::Segment { a: DVec3::new(300.0, -400.0, 0.0), b: DVec3::new(300.0, 900.0, 0.0) };
-    let own = skraft_kernel::Snaps { edges: vec![skraft_kernel::SnapEdge { id: 0, curve }], ..Default::default() };
+    let own =
+        skraft_kernel::Snaps { edges: vec![skraft_kernel::SnapEdge { id: 0, curve, join: Default::default() }], ..Default::default() };
     let keep = |_: &Owner<'_>| true;
     let q = Query {
         keep: &keep,
