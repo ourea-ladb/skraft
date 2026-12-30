@@ -57,8 +57,19 @@ largeur.
 ![Un panneau cintré et un panneau droit, tous deux de 19 : le premier est donné à plat](../images/fr/parts-19-bent.png)
 
 La longueur est prise au milieu de l'épaisseur, pour une pièce faite d'une seule feuille : à corriger
-si on la cintre autrement, par des rainures au dos ou en collant plusieurs plis sur un moule. Le
-calepinage la dessine comme un simple rectangle, sans ses découpes.
+si on la cintre autrement, par des rainures au dos ou en collant plusieurs plis sur un moule.
+
+Le calepinage la dessine à plat, avec ses découpes, et ses fichiers [DXF et
+SVG](#exporter-le-calepinage-en-dxf-ou-en-svg) aussi :
+
+- **En trait plein**, ce qui peut se faire dans la feuille à plat, avant le cintrage : un perçage
+  d'équerre à la surface, une rainure qui suit la courbe.
+- **En hachures ou en tirets**, ce qui se fait ou se reprend après le cintrage. Une fenêtre découpée tout
+  droit à travers le panneau cintré n'a pas ses bords d'équerre une fois à plat : elle est dessinée au plus
+  étroit, pour qu'il reste du bois à reprendre. Une rainure tout droit dans la courbe n'a pas la même
+  profondeur partout, et des bouts qui ne sont pas d'équerre à la surface sont à recouper.
+
+![Un panneau cintré et son calepinage : le perçage en trait plein, la fenêtre, la rainure et les bouts hachurés](../images/fr/parts-20-bent-shapes.png)
 
 Gardent les dimensions de la boîte qui les contient : une pièce en bois massif, taillée dans la masse,
 et un panneau que Skraft ne sait pas dérouler, comme un cône ou un tube fermé. Pour ce panneau,
@@ -194,6 +205,14 @@ reste visible autour, plus pâle. Sous « Affichage », dans l'onglet « Configu
 
 ![Une équerre et une planche percée dessinées dans leur rectangle de débit](../images/fr/parts-15-shapes.png)
 
+Ce qu'un outil ne peut pas creuser d'en haut à une seule profondeur est **hachuré, bordé de tirets** : une
+pente, une fraisure, un arrondi, une rainure ou un perçage dans un chant. Au survol de la pièce, l'infobulle
+dit ce que sont ces hachures et leurs profondeurs. Elle prévient aussi quand la pièce est « Aussi usinée sur
+l'autre face, non dessinée ici » : « Contre-face » montre alors ces usinages.
+
+Un triangle rouge dans le coin d'une pièce signale un dessin incomplet : une partie de sa forme n'a pas pu
+être lue. Vérifier ses usinages dans la vue 3D.
+
 Ce choix ne change que le dessin, à l'écran, à l'impression et dans les [fichiers DXF et
 SVG](#exporter-le-calepinage-en-dxf-ou-en-svg) : les pièces sont toujours placées
 par leur rectangle. Une pièce dont la forme se calcule encore, ou ne peut pas l'être, est dessinée
@@ -227,7 +246,8 @@ les cotes placées selon l'origine, les traits de scie, les premières coupes en
 calepinage les met en évidence. En haut du cadre, son numéro parmi tous (« 3 / 4 ») ; des
 panneaux identiques n'apparaissent qu'une fois, numérotés ensemble (« 1 … 2 / 4 ») avec leur
 nombre dans le coin (« × 2 »). À côté du dessin en paysage, dessous en portrait, le tableau de
-ses pièces ; en bas du cadre, son rendement. Un panneau occupe une page ; les barres se suivent
+ses pièces ; en bas du cadre, son rendement et, s'il y en a, ce que veulent dire les hachures et le
+triangle, et les pièces usinées aussi sur l'autre face. Un panneau occupe une page ; les barres se suivent
 tant qu'elles tiennent. Tous sont à la même échelle.
 
 Les pages sont faites pour l'atelier : encre noire sur fond blanc, sans aplat gris, des marges
@@ -274,8 +294,10 @@ celle du calepinage.
 - **Un usinage dessiné plus loin que l'espacement** y est arrêté, pour la même raison. Seul un perçage
   reste entier.
 - **Le zéro du fichier** est au coin en bas à gauche du panneau.
+- **Ce qui est hachuré sur le calepinage** va sur le calque « Relief », à part de ce qui se découpe à plat.
 - « Fichiers à vérifier » s'affiche quand des pièces ont des usinages sur l'autre face, un usinage
-  arrêté à l'espacement, un perçage qui le dépasse, ou une forme qui n'a pas pu être lue.
+  arrêté à l'espacement, un perçage qui le dépasse, ou une forme qui n'a pas pu être lue, en tout ou en
+  partie.
 - Les barres ne s'exportent qu'en PDF.
 
 ## Trier

@@ -6,11 +6,12 @@ use std::time::{Duration, Instant};
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_kernel::drawing::part_lines;
+use skraft_kernel::flat_file::{FlatDrawing, FlatFormat};
 use skraft_kernel::names::{Blend, NodeOp, TreeBody, TreeNode};
 use skraft_kernel::profile::{Corner, bulge_of, polygon, ring_triangles};
 use skraft_kernel::projection::{Blank, Bore, Cone, Machining, Projection, ProjectionTask, Slope, ToolSource, loop_bounds, loop_points};
 use skraft_kernel::record::{Loop2, Region2, Seg2};
-use skraft_kernel::{BooleanOp, ExportBody, ExportProduct, Job, Output, Solid, StepExport, Task, run};
+use skraft_kernel::{BooleanOp, ExportBody, ExportProduct, Job, Output, Quality, Solid, StepExport, Task, run};
 
 use solidcore_ops::prism::{extrude_planar_regions, segment_point};
 use solidcore_record::{MAX_BEZIER_CTRL, Plane, Vec2};
@@ -45,7 +46,15 @@ fn cut(tools: &[Solid]) -> Solid {
 }
 
 fn above() -> ProjectionTask {
-    ProjectionTask { frame: DAffine3::IDENTITY, overflow: Some(5.0), tools: vec![], limited: vec![], blank: None, reach: None }
+    ProjectionTask {
+        frame: DAffine3::IDENTITY,
+        overflow: Some(5.0),
+        tools: vec![],
+        limited: vec![],
+        blank: None,
+        reach: None,
+        laid_flat: false,
+    }
 }
 
 fn below() -> ProjectionTask {
@@ -1146,6 +1155,175 @@ fn a_rounded_edge_on_a_free_curve_joins_its_face() {
             // As the cutting diagrams draw it.
             let ring = loop_points(&p.outline[0].outer, 0.01);
             assert!(!ring_triangles(&ring, &[ring.len()]).is_empty(), "degree {degree}");
+        }
+    }
+}
+
+/// A sheet bent about Z, from the angle `from` to `to`, 400 outside and 19 thick, 500 high.
+fn bent(from: f64, to: f64) -> Solid {
+    let at = |r: f64, a: f64| DVec2::from_angle(a) * r;
+    let b = bulge_of(to - from);
+    let p = [Corner::arc(at(400.0, from), b), Corner::new(at(400.0, to)), Corner::arc(at(381.0, to), -b), Corner::new(at(381.0, from))];
+    Solid::new_prism(DVec3::ZERO, &p, 500.0).unwrap()
+}
+
+/// Seen from the part's top or from under it, laid flat, its open pockets run 5 past its edge.
+fn laid_flat(s: &Solid, back: bool) -> Projection {
+    let frame = if back { DAffine3::from_rotation_x(PI) } else { DAffine3::IDENTITY };
+    s.project(&ProjectionTask { frame, laid_flat: true, ..above() }, &[]).unwrap()
+}
+
+/// A hole drilled square to the sheet is its circle at its place, a groove along the bend has its
+/// depth and width, a groove across it runs from edge to edge; seen from the other side, turned
+/// over in its width.
+#[test]
+fn a_bent_sheet_is_seen_laid_flat() {
+    let start = Instant::now();
+    // About Y's direction: its length develops along X, backwards as the angle grows.
+    let s = bent(FRAC_PI_2 - 0.85, FRAC_PI_2 + 0.85);
+    let long = 390.5 * 1.7;
+    let p = laid_flat(&s, false);
+    let (lo, hi) = p.bounds().unwrap();
+    assert!((hi - lo).abs_diff_eq(v(long, 500.0), 0.02), "{lo} {hi}");
+    assert!((p.thickness - 19.0).abs() < 1e-3 && p.machinings.is_empty() && p.outline.len() == 1);
+    assert_eq!(p.outline[0].outer.segs.len(), 4, "a rectangle");
+
+    // Seen from Y, X to the right, Z goes down. Drilled at the angle 0.3 clockwise from Y: 0.3 of
+    // the middle's radius from it.
+    let turned = |s: Solid, a: f64| s.transformed(&DAffine3::from_rotation_z(-a)).unwrap();
+    let bore = |r: f64, from: f64, z: f64| {
+        let along = DAffine3::from_translation(DVec3::new(0.0, from, z)) * DAffine3::from_rotation_x(-FRAC_PI_2);
+        Solid::new_cylinder(DVec3::ZERO, r, 500.0 - from).unwrap().transformed(&along).unwrap()
+    };
+    let ring = |r: f64| Solid::new_cylinder(DVec3::new(0.0, 0.0, -50.0), r, 700.0).unwrap();
+    let slot = |lo: DVec3, size: DVec3, r: f64| Solid::new_box(lo, size).unwrap().boolean(&ring(r), BooleanOp::Difference).unwrap();
+    let cuts = [
+        turned(bore(17.5, 387.0, 100.0), 0.3),
+        turned(bore(4.0, 300.0, 400.0), -0.4),
+        // Along the bend's lines, 8 deep, 8 wide; and across, all along it.
+        slot(DVec3::new(-4.0, 300.0, -20.0), DVec3::new(8.0, 200.0, 600.0), 392.0),
+        slot(DVec3::new(-500.0, 0.0, 250.0), DVec3::new(1000.0, 500.0, 10.0), 395.0),
+    ];
+    let s = cuts.iter().fold(s, |s, c| s.boolean(c, BooleanOp::Difference).unwrap());
+    let p = laid_flat(&s, false);
+    let (lo, hi) = p.bounds().unwrap();
+    assert!((hi - lo).abs_diff_eq(v(long, 500.0), 0.02), "{lo} {hi}");
+    let middle = lo.midpoint(hi);
+    let bores: Vec<(f64, bool, Bore)> =
+        p.machinings.iter().flat_map(|m| m.cuts.iter().filter_map(|c| Some((m.depth, m.through, c.bore?)))).collect();
+    let at = |r: f64| *bores.iter().find(|b| (b.2.radius - r).abs() < 1e-6).unwrap_or_else(|| panic!("{r}: {bores:?}"));
+    let cup = at(17.5);
+    assert!((cup.0 - 13.0).abs() < 0.01 && !cup.1, "{cup:?}");
+    assert!((cup.2.centre - middle).abs_diff_eq(v(0.3 * 390.5, 250.0 - 100.0), 0.02), "{:?}", cup.2.centre - middle);
+    let hole = at(4.0);
+    assert!(hole.1 && (hole.2.centre - middle).abs_diff_eq(v(-0.4 * 390.5, 250.0 - 400.0), 0.02), "{hole:?} {middle}");
+    let pocket = |depth: f64| p.machinings.iter().find(|m| (m.depth - depth).abs() < 0.05 && m.cuts[0].bore.is_none()).expect("a groove");
+    assert!(p.undercuts.is_empty(), "the cup's bottom is wider than its mouth: {:?}", p.undercuts);
+    let along = pocket(8.0);
+    assert!(along.open && (area(&along.trace) / 500.0 - 8.0).abs() < 0.1, "{}", area(&along.trace) / 500.0);
+    let across = pocket(5.0);
+    assert!(across.open && (area(&cleared(across)) - 10.0 * (long + 10.0)).abs() < 120.0, "{}", area(&cleared(across)));
+
+    // Written as any flat part: its bores are circles.
+    let written = FlatDrawing::new(&p, lo, &crate::flat_file::layout(FlatFormat::Dxf), "").to_file();
+    let written = String::from_utf8(written).unwrap();
+    assert_eq!(written.lines().filter(|l| *l == "CIRCLE").count(), 2);
+    assert!(["AGE_35.0_13.0", "PERCAGE_8.0_TRAVERSANT", "POCHE_8.0", "POCHE_5.0"].iter().all(|l| written.contains(l)), "{written}");
+
+    let back = laid_flat(&s, true);
+    let (lo, hi) = back.bounds().unwrap();
+    let (m, bore) = back.machinings.iter().find_map(|m| Some((m, m.cuts[0].bore?))).expect("the hole through");
+    assert!(back.machinings.len() == 1 && m.through, "{:?}", back.machinings);
+    assert!((bore.centre - lo.midpoint(hi)).abs_diff_eq(v(-0.4 * 390.5, 400.0 - 250.0), 0.02), "{:?}", bore.centre - lo.midpoint(hi));
+    println!("bent sheet: {:?}", start.elapsed());
+}
+
+/// What a bent sheet has cut straight in it, or bored in its edge, is told apart from what is cut
+/// square to it.
+#[test]
+fn what_leans_in_a_bent_sheet_is_told_apart() {
+    let s = bent(FRAC_PI_2 - 0.85, FRAC_PI_2 + 0.85);
+    let block = |lo: DVec3, size: DVec3| Solid::new_box(lo, size).unwrap();
+    // Straight along Y: a window 100 wide, off the middle (one wall seen from above), a groove 60 wide of a flat bottom, a slit of 6.
+    let window = block(DVec3::new(40.0, 300.0, 100.0), DVec3::new(100.0, 200.0, 80.0));
+    let groove = block(DVec3::new(-30.0, 392.0, 300.0), DVec3::new(100.0, 100.0, 40.0));
+    let slit = block(DVec3::new(-3.0, 300.0, 400.0), DVec3::new(6.0, 200.0, 30.0));
+    // A dowel's bore along the bend's lines, from the edge, in the middle of the thickness.
+    let bore = Solid::new_cylinder(DVec3::new(-150.0, (390.5_f64.powi(2) - 150.0_f64.powi(2)).sqrt(), -10.0), 4.0, 40.0).unwrap();
+    let s = [window, groove, slit, bore].iter().fold(s, |s, c| s.boolean(c, BooleanOp::Difference).unwrap());
+    for back in [false, true] {
+        let p = laid_flat(&s, back);
+        assert!(p.missed.faces.is_empty(), "{:?}", p.missed);
+        assert_eq!(p.machined_here(), !back, "the window's walls, the dowel are no machining of the back");
+        let through: Vec<_> = p.machinings.iter().filter(|m| m.through).collect();
+        let is = |wide: f64, high: f64| {
+            let of = through.iter().find(|m| (area(&m.trace) - wide * high).abs() < 0.05 * wide * high);
+            of.unwrap_or_else(|| panic!("{wide} {high}: {:?}", through.iter().map(|m| area(&m.trace)).collect::<Vec<_>>())).askew
+        };
+        assert!(through.len() == 2 && is(100.0 * 390.5 / 400.0, 80.0) && !is(6.0, 30.0), "back {back}");
+        // The window's two sides along the bend's lines, not the two others.
+        let askew = p.borders.iter().filter(|b| b.askew).flat_map(|b| b.points.windows(2)).map(|w| w[0].distance(w[1])).sum::<f64>();
+        assert!((askew - 160.0).abs() < 1.0, "{askew}");
+        let [dowel] = &p.cross_bores[..] else { panic!("{:?}", p.cross_bores) };
+        assert!((dowel.length - 30.0).abs() < 0.05 && dowel.axis.y.abs() > 0.999 && (p.top - dowel.from.z - 9.5).abs() < 0.05, "{dowel:?}");
+        assert!(p.shaped().len() >= if back { 2 } else { 3 }, "{:?}", p.shaped().iter().map(|s| s.depths).collect::<Vec<_>>());
+        assert!(p.undercuts.is_empty(), "the groove's walls are none: {:?}", p.undercuts);
+        // None of them is written as something to cut.
+        let written = FlatDrawing::new(&p, DVec2::ZERO, &crate::flat_file::layout(FlatFormat::Dxf), "");
+        let areas = |name: &str| written.layers.iter().filter(|l| l.name == name).map(|l| l.areas.len()).sum::<usize>();
+        assert_eq!((areas("DECOUPE"), areas("RELIEF")), (1, p.shaped().len()));
+    }
+}
+
+/// A dovetail groove hides its walls from the other side, where nothing is to be made.
+#[test]
+fn a_dovetail_is_told_from_its_side_only() {
+    let s = Solid::new_box(DVec3::ZERO, DVec3::new(600.0, 400.0, 18.0)).unwrap();
+    // Its section across X, 14 wide at the bottom face, 20 at its floor 8 up: drawn upright.
+    let section = [(293.0, 0.0), (307.0, 0.0), (310.0, 8.0), (290.0, 8.0)].map(|(x, y)| Corner::new(v(x, y)));
+    let tail = Solid::new_prism(DVec3::new(0.0, 0.0, -410.0), &section, 420.0).unwrap();
+    let tail = tail.transformed(&DAffine3::from_rotation_x(FRAC_PI_2)).unwrap();
+    let p = seen(&s.boolean(&tail, BooleanOp::Difference).unwrap());
+    assert!(p.undercuts.is_empty() && p.shaped().is_empty() && !p.machined_here(), "{:?}", p.undercuts);
+}
+
+/// In a flat board: a groove in its edge and a dowel's bore, hidden from its face, are told where
+/// they are, and how deep.
+#[test]
+fn what_the_edges_hold_is_told_from_the_face() {
+    let s = Solid::new_box(DVec3::ZERO, DVec3::new(600.0, 400.0, 18.0)).unwrap();
+    let groove = Solid::new_box(DVec3::new(-5.0, -5.0, 6.0), DVec3::new(610.0, 15.0, 6.0)).unwrap();
+    let bore = Solid::new_cylinder(DVec3::ZERO, 4.0, 35.0).unwrap();
+    let bore =
+        bore.transformed(&(DAffine3::from_translation(DVec3::new(-5.0, 200.0, 9.0)) * DAffine3::from_rotation_y(FRAC_PI_2))).unwrap();
+    let p = seen(&[groove, bore].iter().fold(s, |s, c| s.boolean(c, BooleanOp::Difference).unwrap()));
+    let [hidden] = &p.undercuts[..] else { panic!("{:?}", p.undercuts) };
+    assert!((area(std::slice::from_ref(&hidden.region)) - 6000.0).abs() < 0.1 && hidden.depths == [12.0, 12.0], "{hidden:?}");
+    let shaped = p.shaped();
+    assert_eq!(shaped.len(), 2);
+    let (lo, hi) = skraft_kernel::projection::loop_bounds(&shaped[1].region.outer);
+    assert!(lo.abs_diff_eq(v(0.0, 196.0), 1e-6) && hi.abs_diff_eq(v(30.0, 204.0), 1e-6), "{lo} {hi}");
+    assert!(shaped[1].depths.iter().zip([5.0, 13.0]).all(|(a, b)| (a - b).abs() < 1e-6) && p.machinings.is_empty() && p.borders.is_empty());
+}
+
+/// Ends going past both skins, cut in two planes or with a tongue, are laid flat too, and count in the
+/// part's length.
+#[test]
+fn a_bent_sheet_s_ends_go_past_its_skins() {
+    let ring = bent(0.1, PI - 0.1);
+    let block = |lo: DVec3, size: DVec3| Solid::new_box(lo, size).unwrap();
+    // Cut by X = ±300 and Y = 240: the corner between them stands 384 from the axis.
+    let cut = ring.boolean(&block(DVec3::new(-300.0, 240.0, -10.0), DVec3::new(600.0, 200.0, 520.0)), BooleanOp::Intersection).unwrap();
+    // A tongue 6 thick, 8 long, along X at the end that stands on it.
+    let half = bent(FRAC_PI_2, PI);
+    let tongue = half.boolean(&block(DVec3::new(-1.0, 387.5, 0.0), DVec3::new(9.0, 6.0, 500.0)), BooleanOp::Union).unwrap();
+    for (s, long) in [(cut, 2.0 * 390.5 * (300.0_f64 / 240.0).atan()), (tongue, 390.5 * (FRAC_PI_2 + (8.0_f64 / 387.5).atan()))] {
+        let mesh = s.display_at(Quality::Tier(0)).unwrap().mesh;
+        let listed = mesh.bent().unwrap().flat.unwrap().developed;
+        assert!((listed - long).abs() < 0.05, "{listed} for {long}");
+        for back in [false, true] {
+            let (lo, hi) = laid_flat(&s, back).bounds().unwrap();
+            assert!((hi - lo).abs_diff_eq(v(long, 500.0), 0.05), "{lo} {hi} for {long}");
         }
     }
 }

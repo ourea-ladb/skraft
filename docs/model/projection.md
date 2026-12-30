@@ -8,13 +8,15 @@ code: [crates/kernel/src/projection/, crates/kernel/src/clip.rs, crates/kernel/t
 A solid seen flat along a direction: its outline, the regions seen at each depth, and the
 machinings read on them. For the [DXF and SVG files](../io/flat-export.md) of a CNC, nesting and a CAM later. Decision
 records: [0094](../decisions/0094-a-part-projected-its-machinings-read-on-the-final-shape.md),
-[0096](../decisions/0096-machinings-apart-from-the-outline.md).
+[0096](../decisions/0096-machinings-apart-from-the-outline.md),
+[0105](../decisions/0105-a-diagram-draws-all-of-a-part.md).
 
 `Task::Project { solid, projection }` gives an `Output::Projection`; `Solid::project` is the same
 at once. The task holds a **frame** (seen from its Z, laid on its X and Y: a standard view's or a
 picked face's alike), the **overflow** asked for, the part's **machining bodies**, if any, which of them are
 **limited** to the part (linked ones), its **blank** when the contour is to be the blanks', and how
-far a cut may **reach** past the part. A
+far a cut may **reach** past the part. It also says whether the solid is a sheet to be
+[laid flat](#bent-sheets). A
 solid that cannot be projected fails its own output, not the job.
 
 ## What is read
@@ -32,6 +34,9 @@ solid that cannot be projected fails its own output, not the job.
 - **The depths run from the solid's highest point**, a slope's or a curved face's edge as well as a
   flat face.
 - **Cross bores**: the whole round holes not along the view (a dowel's in an edge), in the frame.
+- **Undercuts** (`undercuts`): where a higher face hides one turned to the view, such as the floor of a
+  groove in an edge, with its depth. A hidden wall is not one: a dovetail groove hides its walls from the
+  other side, where nothing is to be made.
 
 A solid with no face to project turned to the view is refused.
 
@@ -191,6 +196,47 @@ other.
 
 **Why** the bodies are compared with the final shape rather than trusted: the shape is what the
 part is; a body may be shared, moved, or cut by another.
+
+## What is not cut straight down
+
+`Projection::shaped` lists every place that a tool going straight down does not clear to one depth, each
+with its region and its shallowest and deepest points: slopes, cones, rounds, undercuts, cross bores, and
+the machinings whose walls lean (`Machining::askew`). The files and the cutting diagrams both read this
+list, so that neither leaves out something the other shows. A drill's tip is marked (`tip`), since its
+bore is told already, and so is a face steeper than a floor (`steep`).
+
+`Projection::machined_here` says whether something is to be made from the side seen. What runs through and
+what is made from the edges do not count.
+
+## Bent sheets
+
+With `ProjectionTask::laid_flat`, a [bent sheet](../ui/parts-list.md#bent-parts) is seen as it was before
+it was bent (`unbent.rs`). Its faces are laid flat, and everything above then reads them as those of a flat
+part.
+
+- **Its section** (`Mesh::section`) says where each point goes: how far along the middle of the
+  thickness, how far along the bend, how deep under the outer side. The display mesh is read at a chord
+  of 0.025 mm, and each point lands in one place, whichever face it belongs to.
+  An end that goes past both skins (a tongue, an edge cut in two planes) is laid flat up to one
+  thickness farther, and counts in the length listed.
+- **A hole drilled square to the sheet**, within 2.5°, is its exact circle. Its flat bottom takes the
+  depth of its middle.
+- **A floor** is a face whose depth varies by half a millimeter at most. One that varies more is a round:
+  the floor of a groove cut straight across the bend, for instance.
+- **A wall leans** when its two edges are more than half a millimeter apart once laid flat. A window cut
+  straight through a bent panel has such walls. A machining is askew when they make up a tenth of its
+  border, and `borders` tells which stretches of the outline lean.
+- **What the part fills anywhere in its thickness is kept.** A window with leaning walls comes out at its
+  narrowest: there is some wood to trim after bending, and none missing.
+- **The holes in its edges** are laid flat by their two ends. One that cannot be placed is missed.
+- **An undercut** is told from 1 mm wide: a hole's bottom comes out some tenths wider than its mouth.
+- **The machining bodies and the blanks are left out.** They are bent too, and their footprints say
+  nothing of the sheet. The overflows are therefore read on the shape, and what is cut at the edge is a
+  notch of the outline.
+- **The side seen** is the one turned most toward the frame's Z. A part that stands on its edge is seen
+  from the side turned toward its Y.
+
+**Cost**: about 0.6 s for a panel with six machinings.
 
 ## Limits
 

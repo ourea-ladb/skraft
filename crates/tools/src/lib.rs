@@ -29,7 +29,7 @@ mod tests;
 pub use camera::{Camera, Projection, Ray, StandardView, ViewArea};
 pub use editor::journal;
 pub use editor::{
-    BodyTag, Clip, Content, Editor, FilePart, FlatArea, FlatPart, LinkAct, LoadEnd, LoadKind, Loading, Look, Mark, MenuTarget,
+    BodyTag, Clip, Content, Editor, FilePart, FlatArea, FlatPart, FlatShaped, LinkAct, LoadEnd, LoadKind, Loading, Look, Mark, MenuTarget,
     ModifierRemoval, NameTarget, Naming, NodeMenu, Notice, NoticeAction, NoticeKind, ObjectMenu, OrientedBox, SectionCut, Tree, TreeRow,
     View, ViewHighlight, ViewPlacement, cap_histories,
 };

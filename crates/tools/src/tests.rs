@@ -14348,6 +14348,7 @@ fn a_part_is_seen_flat_for_the_cutting_diagrams() {
     assert!(face.floors.iter().any(|f| disc(f).abs_diff_eq(glam::Vec2::new(-200.0, -100.0), 0.5)));
     let back = see(&mut e, PartShapes::BackFace);
     assert!(back.floors.is_empty(), "the bores do not come out there");
+    assert!(face.machined && !back.machined);
     e.see_flat(&[part], PartShapes::Rectangle);
     assert!(!e.meshing(), "nothing to see");
 
@@ -14358,6 +14359,50 @@ fn a_part_is_seen_flat_for_the_cutting_diagrams() {
     assert!(e.flat_part(part, PartShapes::Face).is_some());
     e.open(Document::new());
     assert!(!e.meshing());
+}
+
+/// A panel bent in a sheet is seen laid flat, as large as the parts list has it; the same shape in
+/// solid wood, as it stands.
+#[test]
+fn a_bent_panel_is_seen_laid_flat_for_the_cutting_diagrams() {
+    use skraft_model::cutting::PartShapes;
+    use skraft_model::{MaterialKind, cutlist};
+    for (kind, bent) in [(MaterialKind::Sheet, true), (MaterialKind::Solid, false)] {
+        let mut e = top_editor(Document::new());
+        let root = e.document().root();
+        let material = Operation::AddMaterial { name: "M".into(), color: [1, 2, 3], kind: Some(kind), spec: None };
+        let material = e.apply(material).unwrap().unwrap().material;
+        let mut add = |primitive, material| {
+            let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material };
+            e.apply(op).unwrap().unwrap().created[0]
+        };
+        let sheet = add(Primitive::Cylinder { origin: DVec3::ZERO, radius: 400.0, height: 500.0 }, material);
+        let inside = add(Primitive::Cylinder { origin: DVec3::new(0.0, 0.0, -20.0), radius: 381.0, height: 540.0 }, None);
+        let below = add(Primitive::Box { origin: DVec3::new(-500.0, -500.0, -20.0), size: DVec3::new(1000.0, 700.0, 540.0) }, None);
+        for tool in [inside, below] {
+            e.apply(Operation::boolean(EntityPath::root(sheet), EntityPath::root(tool), Boolean::Difference, Scope::All)).unwrap();
+        }
+        while e.meshing() {
+            e.poll();
+        }
+        let rows = cutlist::rows(e.document(), |s| s.bounds().ok());
+        let [row] = &rows[..] else { panic!("{rows:?}") };
+        let [l, w, t] = row.dims.unwrap();
+        assert_eq!((t - 19.0).abs() < 1e-3, bent, "{t}");
+        e.see_flat(&[row.component], PartShapes::Face);
+        while e.meshing() {
+            e.poll();
+        }
+        let flat = e.flat_part(row.component, PartShapes::Face).expect("answered").expect("drawn");
+        assert!(flat.size.abs_diff_eq(glam::DVec2::new(l, w), 0.05), "{} against {l} {w}", flat.size);
+        e.see_for_files(&[row.component], PartShapes::Face, 0.0, 4.0, false);
+        while e.is_exporting() {
+            e.poll();
+        }
+        let seen = e.take_file_parts().expect("come");
+        let (lo, hi) = seen[&row.component].as_ref().unwrap().seen.bounds().unwrap();
+        assert!((hi - lo).abs_diff_eq(glam::DVec2::new(l, w), 0.05), "{lo} {hi}");
+    }
 }
 
 #[test]

@@ -50,6 +50,15 @@ impl Height {
         matches!(self, Height::Flat(_))
     }
 
+    /// Is the face nearer a wall than a floor?
+    pub fn is_wall(&self) -> bool {
+        match self {
+            Height::Slope { grade, .. } => 1.0 < super::STEEP * (1.0 + grade.length_squared()).sqrt(),
+            Height::Round(mesh) => super::steep(mesh),
+            Height::Flat(_) | Height::Cone { .. } => false,
+        }
+    }
+
     pub fn over(&self, p: DVec2) -> f64 {
         match self {
             Height::Flat(at) => *at,

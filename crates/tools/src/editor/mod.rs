@@ -49,7 +49,7 @@ mod view;
 pub use clipboard::{Clip, Content};
 pub use document::cap_histories;
 use document::{After, Pending, Probe};
-pub use flat_parts::{FilePart, FlatArea, FlatPart};
+pub use flat_parts::{FilePart, FlatArea, FlatPart, FlatShaped};
 pub use links::LinkAct;
 pub use loading::{LoadEnd, LoadKind, Loading};
 pub use naming::{NameTarget, Naming};

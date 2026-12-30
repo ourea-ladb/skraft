@@ -146,7 +146,9 @@ The pages (`diagram/print.rs`), on [the page](#the-page):
   among all the bins (« 1 / 4 », « 1 … 3 / 6 » for three alike) and its name, its count in the
   corner from two on (« × 3 »); its drawing in a cell and its parts in the next, their grid
   against the frame — **beside the drawing on a landscape page, under it on a portrait one**;
-  its efficiency at the frame's foot (« Rendement 78,4 % »).
+  its efficiency at the frame's foot (« Rendement 78,4 % »). At the left of the foot, a legend (`legend`)
+  says what the hatches and the warning mark mean, when a part of that sheet has some, and names the parts
+  also machined from their other side: paper has no tips.
 - **A sheet on a page of its own**, the first under the figures when it fits there; **bars one
   after the other** while they fit. **All at one scale**, as large as a page's frame leaves
   room for (a portrait page keeping at most 40 % of its height for the parts): their sizes

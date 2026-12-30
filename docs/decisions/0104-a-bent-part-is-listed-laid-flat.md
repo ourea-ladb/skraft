@@ -29,5 +29,5 @@ fell in a group of its own, 81 or 500 mm thick and off standard, and could not b
 
 ## Consequences
 
-- A cutting diagram draws a bent part as a rectangle, without its cutouts, until its flat pattern is computed.
+- A cutting diagram and its files need the part laid flat with its cutouts: [0105](0105-a-diagram-draws-all-of-a-part.md).
 - A narrow, thick bent strip is read as a flat sheet, as for the core.

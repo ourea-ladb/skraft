@@ -7,7 +7,7 @@ use skraft_kernel::flat_file::{Contour, FlatDrawing, FlatFormat, FlatLayout, Lai
 use skraft_kernel::projection::{Projection, ProjectionTask};
 use skraft_kernel::{BooleanOp, LengthUnit, Solid};
 
-fn layout(format: FlatFormat) -> FlatLayout {
+pub fn layout(format: FlatFormat) -> FlatLayout {
     let line = |name: &str, stroke: Rgb| LineStyle { written: true, name: name.into(), stroke: Some(stroke), fill: None };
     FlatLayout {
         format,
@@ -49,8 +49,19 @@ fn board() -> Projection {
     for tool in [cylinder(DVec3::new(30.0, 40.0, -5.0), 5.0), cylinder(DVec3::new(60.0, 22.0, 7.0), 7.5), slot(40.0), bar, slot(70.0)] {
         s = s.boolean(&tool, BooleanOp::Difference).unwrap();
     }
-    s.project(&ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![], limited: vec![], blank: None, reach: None }, &[])
-        .unwrap()
+    s.project(
+        &ProjectionTask {
+            frame: DAffine3::IDENTITY,
+            overflow: None,
+            tools: vec![],
+            limited: vec![],
+            blank: None,
+            reach: None,
+            laid_flat: false,
+        },
+        &[],
+    )
+    .unwrap()
 }
 
 #[test]
@@ -77,7 +88,15 @@ fn a_long_arc_is_cut_in_two() {
     let s = Solid::new_cylinder(DVec3::ZERO, 20.0, 10.0).unwrap().boolean(&quarter, BooleanOp::Difference).unwrap();
     let p = s
         .project(
-            &ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![], limited: vec![], blank: None, reach: None },
+            &ProjectionTask {
+                frame: DAffine3::IDENTITY,
+                overflow: None,
+                tools: vec![],
+                limited: vec![],
+                blank: None,
+                reach: None,
+                laid_flat: false,
+            },
             &[],
         )
         .unwrap();
@@ -185,7 +204,15 @@ fn an_island_is_not_filled() {
     let s = Solid::new_box(DVec3::ZERO, DVec3::new(100.0, 100.0, 18.0)).unwrap().boolean(&tool, BooleanOp::Difference).unwrap();
     let p = s
         .project(
-            &ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![], limited: vec![], blank: None, reach: None },
+            &ProjectionTask {
+                frame: DAffine3::IDENTITY,
+                overflow: None,
+                tools: vec![],
+                limited: vec![],
+                blank: None,
+                reach: None,
+                laid_flat: false,
+            },
             &[],
         )
         .unwrap();
@@ -241,7 +268,15 @@ fn a_sheet_lays_its_parts() {
     let half = Solid::new_cylinder(DVec3::ZERO, 10.0, 10.0).unwrap().boolean(&cutter, BooleanOp::Difference).unwrap();
     let half = half
         .project(
-            &ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![], limited: vec![], blank: None, reach: None },
+            &ProjectionTask {
+                frame: DAffine3::IDENTITY,
+                overflow: None,
+                tools: vec![],
+                limited: vec![],
+                blank: None,
+                reach: None,
+                laid_flat: false,
+            },
             &[],
         )
         .unwrap();

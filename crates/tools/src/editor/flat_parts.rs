@@ -9,6 +9,7 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec2, Vec2};
 use skraft_kernel::profile::ring_triangles;
 use skraft_kernel::projection::{Projection, ProjectionTask, Region2, loop_bounds, loop_points};
+use skraft_model::cutlist::cut_flat;
 use skraft_model::cutting::PartShapes;
 use skraft_model::kernel::{JobId, Solid};
 use skraft_model::{Document, FastMap, Id};
@@ -34,6 +35,28 @@ pub struct FlatPart {
     pub outline: FlatArea,
     /// The machinings that do not run through, the shallowest first.
     pub floors: Vec<FlatArea>,
+    /// What no tool going straight down clears to one depth ([`Projection::shaped`]).
+    pub shaped: Vec<FlatShaped>,
+    /// The outline's borders, each with whether its walls lean; empty when none does.
+    pub borders: Vec<(Vec<Vec2>, bool)>,
+    /// Was it bent, and laid flat?
+    pub laid_flat: bool,
+    /// Are some of its faces not read, something of it then not drawn?
+    pub partial: bool,
+    /// Is something to be made from this side ([`Projection::machined_here`])?
+    pub machined: bool,
+}
+
+/// A place of no one depth, or cut askew.
+#[derive(Debug, PartialEq)]
+pub struct FlatShaped {
+    pub area: FlatArea,
+    /// Its shallowest and its deepest (mm).
+    pub depths: [f64; 2],
+    /// Right through: its border is the outline's.
+    pub through: bool,
+    /// The wall of a place beside, more than a place.
+    pub steep: bool,
 }
 
 /// An area with its holes, as drawn.
@@ -72,22 +95,39 @@ impl FlatArea {
 
 impl FlatPart {
     /// None when it covers nothing that can be drawn.
-    fn of(p: &Projection) -> Option<FlatPart> {
+    fn of(p: &Projection, laid_flat: bool) -> Option<FlatPart> {
         let bounds = p.outline.iter().flat_map(Region2::loops).map(loop_bounds);
         let (lo, hi) = bounds.reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))?;
         let middle = lo.midpoint(hi);
         let outline = FlatArea::of(&p.outline, middle)?;
-        let blind = p.machinings.iter().filter(|m| !m.through);
+        let blind = p.machinings.iter().filter(|m| !m.through && !m.askew);
         let floors = blind.filter_map(|m| FlatArea::of(&m.trace, middle)).collect();
-        Some(FlatPart { size: hi - lo, outline, floors })
+        let mut partial = !p.missed.faces.is_empty();
+        let mut shaped = Vec::new();
+        for s in p.shaped().into_iter().filter(|s| !s.tip) {
+            match FlatArea::of(std::slice::from_ref(&s.region), middle) {
+                Some(area) => {
+                    shaped.push(FlatShaped { area, depths: s.depths, through: s.depths[0] >= p.thickness - 1e-3, steep: s.steep })
+                }
+                None => partial = true,
+            }
+        }
+        let borders = p.borders.iter().map(|b| (b.points.iter().map(|q| (*q - middle).as_vec2()).collect(), b.askew)).collect();
+        Some(FlatPart { size: hi - lo, outline, floors, shaped, borders, laid_flat, partial, machined: p.machined_here() })
     }
 }
 
-/// A part's shape, and the side it is seen from.
-pub(super) type Asked = (Arc<Solid>, PartShapes);
+/// A part's shape, the side it is seen from, and is it laid flat (a sheet, bent)?
+pub(super) type Asked = (Arc<Solid>, PartShapes, bool);
+type Key = (usize, PartShapes, bool);
 
-fn key((shape, side): &Asked) -> (usize, PartShapes) {
-    (Arc::as_ptr(shape) as usize, *side)
+fn asked_of(doc: &Document, component: Id, side: PartShapes) -> Option<Asked> {
+    let part = doc.part(component).ok()?;
+    Some((part.shape().clone(), side, cut_flat(doc, part)))
+}
+
+fn key((shape, side, laid_flat): &Asked) -> Key {
+    (Arc::as_ptr(shape) as usize, *side, *laid_flat)
 }
 
 /// A shape, held so that its address stays its own, and it seen flat; none: it cannot be drawn.
@@ -96,8 +136,8 @@ type Known = (Arc<Solid>, Option<Arc<FlatPart>>);
 /// The parts seen flat, and those the kernel is making.
 #[derive(Default)]
 pub(super) struct FlatParts {
-    /// By their shape's address and their side.
-    known: FastMap<(usize, PartShapes), Known>,
+    /// By their shape's address, their side, and laid flat or not.
+    known: FastMap<Key, Known>,
     asked: HashMap<JobId, Asked>,
 }
 
@@ -111,7 +151,7 @@ impl FlatParts {
     }
 
     pub fn answered(&mut self, asked: Asked, result: Result<Projection, String>) {
-        let flat = result.ok().and_then(|p| FlatPart::of(&p)).map(Arc::new);
+        let flat = result.ok().and_then(|p| FlatPart::of(&p, asked.2)).map(Arc::new);
         self.known.insert(key(&asked), (asked.0, flat));
     }
 
@@ -122,7 +162,7 @@ impl FlatParts {
         }
         let there: std::collections::HashSet<usize> =
             doc.components().filter_map(|c| c.as_part()).map(|p| Arc::as_ptr(p.shape()) as usize).collect();
-        self.known.retain(|(shape, _), _| there.contains(shape));
+        self.known.retain(|(shape, ..), _| there.contains(shape));
     }
 }
 
@@ -130,8 +170,8 @@ impl Editor {
     /// The part `component` seen from `side`: none until the kernel has made it
     /// ([`Editor::see_flat`]), `Some(None)` when it cannot be drawn.
     pub fn flat_part(&self, component: Id, side: PartShapes) -> Option<Option<&Arc<FlatPart>>> {
-        let shape = self.document().part(component).ok()?.shape();
-        self.flat_parts.known.get(&(Arc::as_ptr(shape) as usize, side)).map(|(_, flat)| flat.as_ref())
+        let asked = asked_of(self.document(), component, side)?;
+        self.flat_parts.known.get(&key(&asked)).map(|(_, flat)| flat.as_ref())
     }
 
     /// Asks the kernel for the parts `components` seen from `side`, a few at a time: to call
@@ -146,14 +186,21 @@ impl Editor {
             if self.flat_parts.asked.len() >= MAX_JOBS {
                 break;
             }
-            let Ok(part) = self.document().part(c) else { continue };
-            let asked = (part.shape().clone(), side);
+            let Some(asked) = asked_of(self.document(), c, side) else { continue };
             let k = key(&asked);
             if self.flat_parts.known.contains_key(&k) || self.flat_parts.asked.values().any(|a| key(a) == k) {
                 continue;
             }
             let frame = DAffine3::from_mat3(along_part(normal, &DAffine3::IDENTITY, false));
-            let task = ProjectionTask { frame, overflow: None, tools: Vec::new(), limited: Vec::new(), blank: None, reach: None };
+            let task = ProjectionTask {
+                frame,
+                overflow: None,
+                tools: Vec::new(),
+                limited: Vec::new(),
+                blank: None,
+                reach: None,
+                laid_flat: asked.2,
+            };
             let id = self.project(&ProjectionPreview { shape: asked.0.clone(), tools: Vec::new(), task });
             self.flat_parts.asked.insert(id, asked);
         }
@@ -208,12 +255,15 @@ impl Editor {
                 if files.components.contains(id) {
                     continue;
                 }
-                let Ok(part) = self.history.document().part(*id) else { continue };
+                let doc = self.history.document();
+                let Ok(part) = doc.part(*id) else { continue };
+                let laid_flat = cut_flat(doc, part);
                 files.components.push(*id);
                 let mut front = ProjectionPreview::of(part, from(normal), overflow, one_outline);
                 front.task.reach = Some(spacing);
-                files.asked.push(front);
-                files.asked.push(ProjectionPreview::of(part, from(-normal), 0.0, true));
+                let mut back = ProjectionPreview::of(part, from(-normal), 0.0, true);
+                (front.task.laid_flat, back.task.laid_flat) = (laid_flat, laid_flat);
+                files.asked.extend([front, back]);
             }
         }
         files.seen = vec![None; files.asked.len()];
@@ -248,10 +298,7 @@ impl Editor {
         let mut out = HashMap::new();
         for id in files.components {
             let (Some(front), Some(back)) = (seen.next(), seen.next()) else { break };
-            let machined = |p: &Projection| {
-                p.machinings.iter().any(|m| !m.through) || !(p.slopes.is_empty() && p.cones.is_empty() && p.rounds.is_empty())
-            };
-            out.insert(id, front.map(|seen| FilePart { seen, behind: back.is_ok_and(|p| machined(&p)) }));
+            out.insert(id, front.map(|seen| FilePart { seen, behind: back.is_ok_and(|p| p.machined_here()) }));
         }
         Some(out)
     }

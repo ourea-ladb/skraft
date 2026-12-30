@@ -66,7 +66,7 @@ impl ProjectionPreview {
         let apart = !one_outline && !negatives.is_empty();
         let blank = apart.then(|| blank(part, &part.children, DAffine3::IDENTITY, &mut add));
         let overflow = Some(overflow).filter(|o| *o > 0.0);
-        let task = ProjectionTask { frame, overflow, tools: negatives, limited, blank, reach: None };
+        let task = ProjectionTask { frame, overflow, tools: negatives, limited, blank, reach: None, laid_flat: false };
         ProjectionPreview { shape: part.shape().clone(), tools, task }
     }
 }
@@ -200,7 +200,7 @@ impl KnownProjection {
 #[derive(Debug, Default)]
 struct Lines {
     outline: Vec<Vec<DVec3>>,
-    /// The slopes, cones and rounds, of no one depth.
+    /// The slopes, cones and rounds, of no one depth; what is hidden, at its shallowest.
     shaped: Vec<Vec<DVec3>>,
     /// By kind ([`cut_kind`]): what runs through, at the part's bottom.
     cuts: [CutLines; 4],
@@ -245,6 +245,9 @@ impl Lines {
         }
         for r in &p.rounds {
             out.shaped.extend(sunk(&r.region, |q| r.depth_at(q)));
+        }
+        for s in p.undercuts.iter().cloned().chain(p.cross_bores.iter().filter_map(|b| b.seen(p.top))) {
+            out.shaped.extend(sunk(&s.region, |_| s.depths[0]));
         }
         for m in &p.machinings {
             let depth = if m.through { p.thickness } else { m.depth };

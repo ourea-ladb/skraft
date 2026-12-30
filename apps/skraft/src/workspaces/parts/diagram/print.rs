@@ -118,7 +118,15 @@ pub fn pdf(
             let set = &sets[*i];
             let r = Rect::from_min_size(at, vec2(width, frame_height(*i)));
             let body = Rect::from_min_max(pos2(r.left(), r.top() + paper::TITLE_ROW), pos2(r.right(), r.bottom() - FOOT_ROW));
-            layout_frame(c, r, &numbers[*i], &bin_name(bins.stock(set[0]), ctx.units), set.len(), bins.efficiency(set[0]));
+            layout_frame(
+                c,
+                r,
+                &numbers[*i],
+                &bin_name(bins.stock(set[0]), ctx.units),
+                set.len(),
+                bins.efficiency(set[0]),
+                &legend(bins, ctx, set[0]),
+            );
             let (drawing, list) = if landscape {
                 let x = body.right() - parts_width;
                 (Rect::from_x_y_ranges(body.left()..=x, body.y_range()), Rect::from_x_y_ranges(x..=body.right(), body.y_range()))
@@ -142,8 +150,8 @@ pub fn pdf(
 }
 
 /// A layout's frame within `r`: its title row — its numbers among all, its name, its count in
-/// the corner from two on —, its foot row — its efficiency at the right —, its outline.
-fn layout_frame(c: &mut dyn Canvas, r: Rect, numbers: &str, name: &str, count: usize, efficiency: f64) {
+/// the corner from two on —, its foot row — its `legend`, its efficiency at the right —, its outline.
+fn layout_frame(c: &mut dyn Canvas, r: Rect, numbers: &str, name: &str, count: usize, efficiency: f64, legend: &str) {
     let ink = Inks::PAPER;
     let title = Title {
         text: format!("{numbers}{}{name}", paper::SEP),
@@ -161,7 +169,27 @@ fn layout_frame(c: &mut dyn Canvas, r: Rect, numbers: &str, name: &str, count: u
         Run::new(percent(efficiency, 1), crate::kit::style::semibold(8.0), ink.ink),
     ];
     paper::runs(c, pos2(r.right() - 5.0, foot + FOOT_ROW / 2.0), egui::Align2::RIGHT_CENTER, &runs, ink.rule);
+    if !legend.is_empty() {
+        let at = pos2(r.left() + 5.0, foot + FOOT_ROW / 2.0);
+        paper::text(c, at, egui::Align2::LEFT_CENTER, legend, FontId::proportional(6.5), ink.ink);
+    }
     c.rect(r, Color32::TRANSPARENT, Stroke::new(paper::FRAME, ink.ink));
+}
+
+/// What the hatches and the mark on the parts of bin `k` say, and which are machined from their
+/// other side, as their tips do on the screen.
+fn legend(bins: &dyn Bins, ctx: &Ctx, k: usize) -> String {
+    let rows: Vec<usize> = bins.items(k).into_iter().map(|i| bins.row(i)).collect();
+    let mut behind: Vec<usize> = rows.iter().copied().filter(|r| ctx.behind(*r)).collect();
+    behind.sort_by_key(|r| ctx.group.rows[*r].number);
+    behind.dedup();
+    let numbers = || behind.iter().map(|r| ctx.group.rows[*r].number_text()).collect::<Vec<_>>().join(", ");
+    let told = [
+        (!behind.is_empty()).then(|| t!("parts_list.diagram.legend_behind", parts = numbers())),
+        rows.iter().any(|r| ctx.hatched(*r).is_some()).then(|| t!("parts_list.diagram.legend_shaped")),
+        rows.iter().any(|r| ctx.untold(*r)).then(|| t!("parts_list.diagram.legend_untold")),
+    ];
+    told.into_iter().flatten().collect::<Vec<_>>().join(paper::SEP)
 }
 
 /// The summary's figures: the efficiency first, each stock used (how many, of how many when
@@ -254,13 +282,10 @@ mod tests {
 
     use std::sync::Arc;
 
-    use skraft_tools::{FlatArea, FlatPart};
+    use skraft_tools::{FlatArea, FlatPart, FlatShaped};
 
-    use super::super::{Ctx, Diagram, solve};
+    use super::super::{Ctx, Diagram, Shapes, solve};
     use crate::presets::Preset as _;
-
-    /// By row, as [`Ctx::shapes`].
-    type Shapes = [Option<Arc<FlatPart>>];
 
     /// A group of parts `sizes` (length, width, copies), its letters in order.
     fn group(sizes: &[(f64, f64, usize)]) -> Group {
@@ -288,7 +313,8 @@ mod tests {
         Group { kind, category: Category::Sheet, cut: None, rows, total: None, mass: None, cost: None }
     }
 
-    /// A part of 720 × 560 seen flat, its corner off, a hole through it, a pocket.
+    /// A part of 720 × 560 seen flat, its corner off, a hole through it, a pocket, a place askew;
+    /// something of it not read.
     fn corner_off() -> FlatPart {
         let area = |rings: &[&[[f32; 2]]]| {
             let points: Vec<glam::DVec2> = rings.concat().into_iter().map(|p| glam::Vec2::from(p).as_dvec2()).collect();
@@ -302,7 +328,18 @@ mod tests {
         let outline = [[-360.0, -280.0], [360.0, -280.0], [360.0, 80.0], [160.0, 280.0], [-360.0, 280.0]];
         let hole = [[-300.0, -200.0], [-200.0, -200.0], [-200.0, -100.0], [-300.0, -100.0]];
         let pocket = [[100.0, -200.0], [300.0, -200.0], [300.0, -150.0], [100.0, -150.0]];
-        FlatPart { size: glam::DVec2::new(720.0, 560.0), outline: area(&[&outline, &hole]), floors: vec![area(&[&pocket])] }
+        let askew = [[-100.0, -50.0], [40.0, -50.0], [40.0, 60.0], [-100.0, 60.0]];
+        let line = |points: &[[f32; 2]]| points.iter().map(|p| glam::Vec2::from(*p)).collect::<Vec<_>>();
+        FlatPart {
+            size: glam::DVec2::new(720.0, 560.0),
+            outline: area(&[&outline, &hole]),
+            floors: vec![area(&[&pocket])],
+            shaped: vec![FlatShaped { area: area(&[&askew]), depths: [5.0, 8.0], through: false, steep: false }],
+            borders: vec![(line(&outline), false), (line(&[outline[4], outline[0]]), true), (line(&hole), true)],
+            laid_flat: true,
+            partial: true,
+            machined: true,
+        }
     }
 
     /// The PDF of `diagram` for `g`: its pages counted; written where `SKRAFT_PRINT_SAMPLE` says
@@ -347,10 +384,15 @@ mod tests {
         let mut diagram = Diagram::of(solve(skraft_model::cutting::Instance::Sheets { instance, rows: vec![0, 1, 2, 3] })).unwrap();
         let layouts = diagram.sets.len();
         let a4 = crate::kit::paper::Paper::A4;
-        let pages = printed(&g, &mut diagram, &[], "sheets.pdf", a4.points(true), true);
+        let pages = printed(&g, &mut diagram, &Shapes::default(), "sheets.pdf", a4.points(true), true);
         assert_eq!(pages, layouts, "a page per layout, the figures over the first");
         // The first part's shape, a corner off, a hole through and a pocket; the others' rectangles.
-        let shapes = [Some(Arc::new(corner_off())), None, None, None];
+        let shapes = Shapes {
+            flat: vec![Some(Arc::new(corner_off())), None, None, None],
+            untold: vec![true, false],
+            behind: vec![true, true],
+            ..Shapes::default()
+        };
         assert_eq!(printed(&g, &mut diagram, &shapes, "sheets-shapes.pdf", a4.points(true), true), layouts);
         printed(&g, &mut diagram, &shapes, "sheets-portrait-mono.pdf", a4.points(false), false);
         // Numbered with digits through a long list.
@@ -358,7 +400,7 @@ mod tests {
         for r in &mut far.rows {
             (r.number, r.numbered) = (r.number + 116, skraft_model::cutlist::NumberStyle::Digits);
         }
-        assert_eq!(printed(&far, &mut diagram, &[], "sheets-digits.pdf", a4.points(true), true), layouts);
+        assert_eq!(printed(&far, &mut diagram, &Shapes::default(), "sheets-digits.pdf", a4.points(true), true), layouts);
     }
 
     #[test]
@@ -374,7 +416,7 @@ mod tests {
             rules: Linear,
         };
         let mut diagram = Diagram::of(solve(skraft_model::cutting::Instance::Bars { instance, rows: vec![0, 1, 2] })).unwrap();
-        let pages = printed(&g, &mut diagram, &[], "bars.pdf", crate::kit::paper::Paper::A4.points(true), true);
+        let pages = printed(&g, &mut diagram, &Shapes::default(), "bars.pdf", crate::kit::paper::Paper::A4.points(true), true);
         assert!(pages <= 3, "bars grouped: {pages} pages");
     }
 }
