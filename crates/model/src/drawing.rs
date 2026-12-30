@@ -390,6 +390,13 @@ pub struct Resolved<'a> {
     pub explode: DVec3,
 }
 
+impl Resolved<'_> {
+    /// Drawn in parallel along an axis ([`Frame::is_straight`]).
+    pub fn is_straight(&self) -> bool {
+        self.perspective.is_none() && self.frame.is_straight()
+    }
+}
+
 /// The most nested projections (a projected view of a projected view…).
 const MAX_CHAIN: usize = 16;
 

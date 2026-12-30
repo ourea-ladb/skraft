@@ -744,14 +744,18 @@ fn base_view_rows(
         Look::Camera { .. } => t!("drawing.direction.camera"),
     };
     crate::kit::widgets::ChoiceList::new(("drawing_direction", id.0), shown).width(field).handle("drawing_direction").show(ui, |list| {
+        // One others are projected from stays along an axis.
+        let turns = !d.has_projected_views(id);
+        let why = if turns { String::new() } else { t!("drawing.framer.has_projections") };
         for d in Direction::ALL {
-            if list.item(*look == Look::Standard(d), d.label()) {
+            let can = turns || Look::Standard(d).is_straight();
+            if list.option(*look == Look::Standard(d), can, d.label(), if can { "" } else { &why }) {
                 actions.push(set(base(Look::Standard(d), *scale)));
             }
         }
         list.separator();
         // The 3D view's camera now, perspective or parallel.
-        if list.item(matches!(look, Look::Camera { .. }), t!("drawing.direction.camera")) {
+        if list.option(matches!(look, Look::Camera { .. }), turns, t!("drawing.direction.camera"), &why) {
             // A perspective keeps the frame the view has now.
             let size = d.resolve(id).map_or(glam::DVec2::splat(100.0), |r| {
                 let (lo, hi) = crate::workspaces::drawing::sheet::view_frame(editor, &r);

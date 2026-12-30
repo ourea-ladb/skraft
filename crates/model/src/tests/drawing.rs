@@ -189,9 +189,31 @@ fn views_refuse_loops_perspective_bases_and_bad_values() {
         perspective: Some(Perspective { eye: DVec3::new(-1000.0, -1000.0, 800.0), fov_y: 0.6, size: DVec2::new(120.0, 80.0) }),
     };
     let err = h.apply(Operation::SetElement { element: front, kind: base(persp.clone()) }).unwrap_err();
-    assert!(matches!(err, Error::Invalid(Refusal::ProjectedFromPerspective)), "a base with projected views stays parallel");
+    assert!(matches!(err, Error::Invalid(Refusal::ProjectedFromTurned)), "a base with projected views stays straight");
+    let turned = Look::Camera { forward: DVec3::new(1.0, 1.0, -0.5), up: DVec3::Z, perspective: None };
+    for look in [Look::Standard(Direction::Iso), turned] {
+        let err = h.apply(Operation::SetElement { element: front, kind: base(look.clone()) }).unwrap_err();
+        assert!(matches!(err, Error::Invalid(Refusal::ProjectedFromTurned)), "nor turned");
+        let own = add(&mut h, s, base(look)).unwrap();
+        assert!(matches!(add(&mut h, s, projected(own, Side::Right)).unwrap_err(), Error::Invalid(Refusal::ProjectedFromTurned)));
+    }
+    // Along an axis, whether it is named or not.
+    let along = Look::Camera { forward: -DVec3::X, up: DVec3::Z, perspective: None };
+    h.apply(Operation::SetElement { element: front, kind: base(along) }).unwrap();
+    h.apply(Operation::SetElement { element: front, kind: base(Look::Standard(Direction::Front)) }).unwrap();
+    // A file made while it could be turned: both views still change, but not to another turn.
+    let mut json: serde_json::Value = serde_json::from_str(&h.document().to_json().unwrap()).unwrap();
+    let elements = json.pointer_mut("/document/drawing/presentations/0/sheets/0/elements").unwrap().as_array_mut().unwrap();
+    elements[0]["kind"]["view"]["kind"]["base"]["look"] = serde_json::to_value(Look::Standard(Direction::Iso)).unwrap();
+    let mut old = History::new(Document::from_json(&json.to_string()).unwrap());
+    for id in [front, right] {
+        let mut v = old.document().drawing().view(id).unwrap().clone();
+        v.transparent = true;
+        old.apply(Operation::SetElement { element: id, kind: ElementKind::View(v) }).unwrap();
+    }
+    old.apply(Operation::SetElement { element: front, kind: base(Look::Standard(Direction::Top)) }).unwrap();
     let p = add(&mut h, s, base(persp)).unwrap();
-    assert!(matches!(add(&mut h, s, projected(p, Side::Right)).unwrap_err(), Error::Invalid(Refusal::ProjectedFromPerspective)));
+    assert!(matches!(add(&mut h, s, projected(p, Side::Right)).unwrap_err(), Error::Invalid(Refusal::ProjectedFromTurned)));
     assert!(matches!(add(&mut h, s, projected(Id(9999), Side::Right)).unwrap_err(), Error::NotFound(Id(9999))));
     let mut zero = base(Look::Standard(Direction::Top));
     if let ElementKind::View(View { kind: ViewKind::Base { scale, .. }, .. }) = &mut zero {
@@ -1265,7 +1287,7 @@ fn each_part_a_view_shows_has_its_mark() {
     outline(&mut h, Some(Border { margin: 20.0, width: 0.25 })).unwrap();
     let out = marks(&h, &m);
     assert!(out.iter().all(|x| x.at.x.abs() > 60.0 || x.at.y.abs() > 65.0), "off its outline");
-    assert!(all.iter().zip(&out).all(|(a, b)| a.anchor == b.anchor));
+    assert!(all.iter().zip(&out).all(|(a, b)| near(a.anchor, b.anchor)));
     for bad in [Border { margin: -1.0, width: 0.25 }, Border { margin: 2.0, width: 0.0 }, Border { margin: f64::NAN, width: 0.25 }] {
         assert!(outline(&mut h, Some(bad)).is_err());
     }

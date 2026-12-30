@@ -186,8 +186,8 @@ pub enum Refusal {
     BadElement,
     /// A view projected from itself, or from one projected from it.
     ProjectionLoop,
-    /// A view projected from a perspective view.
-    ProjectedFromPerspective,
+    /// A view projected from a view turned, isometric or in perspective.
+    ProjectedFromTurned,
     /// A composition made to hold itself, at any depth (decision 0049).
     CompositionLoop,
     /// Nothing left to paste from another document: only views and dimensions were copied.
@@ -377,7 +377,7 @@ impl std::fmt::Display for Refusal {
             Refusal::BadPaper => t!("error.model.bad_paper"),
             Refusal::BadElement => t!("error.model.bad_element"),
             Refusal::ProjectionLoop => t!("error.model.projection_loop"),
-            Refusal::ProjectedFromPerspective => t!("error.model.projected_from_perspective"),
+            Refusal::ProjectedFromTurned => t!("error.model.projected_from_turned"),
             Refusal::CompositionLoop => t!("error.model.composition_loop"),
             Refusal::NothingToPaste => t!("error.model.nothing_to_paste"),
             Refusal::SplitView => t!("error.model.split_view"),

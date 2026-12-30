@@ -270,8 +270,10 @@ impl Document {
                                 })
                         }
                     };
-                    if look.frame().1.is_some() && own.is_some_and(|o| self.drawing.has_projected_views(o)) {
-                        return Err(Error::Invalid(Refusal::ProjectedFromPerspective));
+                    // One turned already, from an older file, keeps its look.
+                    let same = |o| matches!(self.drawing.view(o).map(|v| &v.kind), Some(ViewKind::Base { look: l, .. }) if l == look);
+                    if !look.is_straight() && own.is_some_and(|o| self.drawing.has_projected_views(o) && !same(o)) {
+                        return Err(Error::Invalid(Refusal::ProjectedFromTurned));
                     }
                     let subject_ok = match subject {
                         Subject::Model => true,
@@ -288,9 +290,12 @@ impl Document {
                     if Some(*base) == own || own.is_some_and(|o| self.drawing.projections_of(o).contains(base)) {
                         return Err(Error::Invalid(Refusal::ProjectionLoop));
                     }
+                    let same = |o| matches!(self.drawing.view(o).map(|v| &v.kind), Some(ViewKind::Projected { base: b, .. }) if b == base);
                     match self.drawing.resolve(*base) {
                         None => return Err(Error::NotFound(*base)),
-                        Some(r) if r.perspective.is_some() => return Err(Error::Invalid(Refusal::ProjectedFromPerspective)),
+                        Some(r) if !r.is_straight() && !own.is_some_and(same) => {
+                            return Err(Error::Invalid(Refusal::ProjectedFromTurned));
+                        }
                         Some(_) => {
                             self.check_beside(*base, container)?;
                             distance.is_finite()

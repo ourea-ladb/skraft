@@ -512,7 +512,9 @@ fn draw_view(
         }
         if picked || hovered {
             let angle = pv.angle();
-            let label = quad[0] + egui::emath::Rot2::from_angle(angle) * egui::vec2(0.0, -2.0);
+            // Clear of its outline.
+            let m = DVec2::splat(v.outline.map_or(0.0, |b| b.margin));
+            let label = pv.quad(lo - m, hi + m)[0] + egui::emath::Rot2::from_angle(angle) * egui::vec2(0.0, -2.0);
             let name = if picked {
                 let shown_scale = if r.perspective.is_some() { t!("drawing.no_scale") } else { scale_label(r.scale) };
                 format!("{} · {}", v.name, shown_scale)

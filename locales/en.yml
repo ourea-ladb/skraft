@@ -791,7 +791,7 @@ command_off:
   sheet: "Needs a sheet."
   view_3d: "Only works in the 3D view."
   view: "Needs a selected view."
-  parallel_view: "Needs a selected parallel view."
+  straight_view: "Needs a selected straight view: front, top or another side, not isometric or turned by hand."
   composition: "Needs a selected composition."
 
 palette:
@@ -1097,6 +1097,7 @@ drawing:
     place_view: "Click on the sheet to place the view · Esc: cancel"
     place_parts_table: "Click to place the view's parts list: its top left corner · Esc: cancel"
     frame_view: "Drag: turn · Shift + drag: move the viewpoint · Wheel: zoom · Other gestures: as in the 3D view · Click elsewhere: finish"
+    frame_straight_view: "Drag: move the content within the frame · Wheel: zoom · Click elsewhere: finish"
     text: "Click to place a text, then type it in the entity info · Space: done"
     rect: "Click the first corner of the rectangle (or drag) · Space: done"
     rect_second: "Click the opposite corner, or type the size · Esc: cancel"
@@ -1196,7 +1197,7 @@ drawing:
     empty: "There is nothing in this view"
     show_all: "Show All"
     fit_frame: "Fit Frame"
-    has_projections: "This view must stay parallel, because other views are projected from it"
+    has_projections: "A view with projected views stays straight: front, top or another side"
   picker:
     title_new: "What should the new view show?"
     title_change: "What should this view show?"
@@ -3012,7 +3013,7 @@ error:
     bad_paper: "a sheet's size must be between 1 mm and 10 m"
     bad_element: "invalid sheet element"
     projection_loop: "a view cannot be projected from itself"
-    projected_from_perspective: "a perspective view has no projected views"
+    projected_from_turned: "a view that is isometric, turned by hand or in perspective has no projected views"
     composition_loop: "a composition cannot contain itself"
     nothing_to_paste: "there is nothing to paste. Views and dimensions cannot be pasted into another document"
     split_view: "a view must stay with its projections and its dimensions"

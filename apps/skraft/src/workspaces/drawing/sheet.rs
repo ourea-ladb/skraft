@@ -731,8 +731,8 @@ impl SheetState {
     /// The status bar's hint on the sheet (docs/ui/drawing.md#placing-views): what the tool
     /// does at its step.
     pub fn status(&self) -> String {
-        if self.framer.is_some() && self.grip.is_none() {
-            return t!("drawing.hint.frame_view");
+        if let Some(f) = self.framer.as_ref().filter(|_| self.grip.is_none()) {
+            return if f.turns() { t!("drawing.hint.frame_view") } else { t!("drawing.hint.frame_straight_view") };
         }
         let back = || t!("drawing.hint.back");
         match self.tool {
@@ -968,9 +968,9 @@ pub fn frame_view(e: &Editor, st: &mut SheetState) -> Result<(), String> {
     framer::open(e, st, id)
 }
 
-/// Can a view be projected from the view picked (a parallel one)?
+/// Can a view be projected from the view picked, one along an axis?
 pub fn can_project(e: &Editor, st: &SheetState) -> bool {
-    selected_view(e, st).is_some_and(|(id, _)| e.document().drawing().resolve(id).is_some_and(|r| r.perspective.is_none()))
+    selected_view(e, st).is_some_and(|(id, _)| e.document().drawing().resolve(id).is_some_and(|r| r.is_straight()))
 }
 
 /// « Vue projetée » from the view picked.

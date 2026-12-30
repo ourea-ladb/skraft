@@ -545,7 +545,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: glam::DVec3::ZERO,
-            outline: None,
+            outline: Some(skraft_model::Border { margin: 5.0, width: 0.5 }),
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());

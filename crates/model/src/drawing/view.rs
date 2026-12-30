@@ -141,6 +141,12 @@ pub enum Look {
 }
 
 impl Look {
+    /// In parallel along an axis ([`Frame::is_straight`]).
+    pub fn is_straight(&self) -> bool {
+        let (frame, perspective) = self.frame();
+        perspective.is_none() && frame.is_straight()
+    }
+
     /// The axes it looks along, and its perspective if any.
     pub fn frame(&self) -> (Frame, Option<Perspective>) {
         match self {
@@ -310,6 +316,11 @@ impl Frame {
             _ => DVec3::Z,
         };
         Frame::looking(f, up)
+    }
+
+    /// Does it look along an axis, upright on another: may a view be projected from it?
+    pub fn is_straight(&self) -> bool {
+        [self.forward, self.up].iter().all(|v| v.abs().max_element() > 1.0 - 1e-9)
     }
 
     /// The frame of the view projected from this one to `side`.

@@ -867,7 +867,7 @@ command_off:
   sheet: "Demande une feuille."
   view_3d: "Agit dans la vue 3D seulement."
   view: "Demande une vue sélectionnée."
-  parallel_view: "Demande une vue parallèle sélectionnée."
+  straight_view: "Demande une vue droite sélectionnée : de face, de dessus, de côté, ni isométrique ni tournée à la main."
   composition: "Demande une composition sélectionnée."
 
 # The command palette (Cmd/Ctrl+K).
@@ -1214,6 +1214,7 @@ drawing:
     place_view: "Cliquer sur la feuille pour poser la vue · Échap : annuler"
     place_parts_table: "Cliquer pour poser la nomenclature de la vue : son coin haut gauche · Échap : annuler"
     frame_view: "Glisser : tourner · Maj + glisser : changer le point de vue · Molette : zoomer · Autres gestes : comme dans la vue 3D · Cliquer à côté : terminer"
+    frame_straight_view: "Glisser : déplacer le contenu dans le cadre · Molette : zoomer · Cliquer à côté : terminer"
     text: "Cliquer pour poser un texte, à écrire dans les infos sur l'entité · Espace : terminer"
     rect: "Cliquer le premier coin du rectangle (ou glisser) · Espace : terminer"
     rect_second: "Cliquer le coin opposé, ou taper ses dimensions · Échap : annuler"
@@ -1313,7 +1314,7 @@ drawing:
     empty: "Cette vue ne montre rien"
     show_all: "Tout montrer"
     fit_frame: "Ajuster le cadre"
-    has_projections: "Une vue dont d'autres sont projetées reste parallèle"
+    has_projections: "Une vue dont d'autres sont projetées reste droite : de face, de dessus ou d'un autre côté"
   picker:
     title_new: "Que montre la nouvelle vue ?"
     title_change: "Que montre cette vue ?"
@@ -3276,7 +3277,7 @@ error:
     bad_paper: "le format de la feuille doit être entre 1 mm et 10 m"
     bad_element: "élément de feuille invalide"
     projection_loop: "une vue ne peut pas être projetée d'elle-même"
-    projected_from_perspective: "une vue en perspective n'a pas de vues projetées"
+    projected_from_turned: "une vue isométrique, tournée à la main ou en perspective n'a pas de vues projetées"
     composition_loop: "une composition ne peut pas se contenir elle-même"
     nothing_to_paste: "rien à coller : les vues et les cotes restent dans leur document"
     split_view: "une vue, ses projections et ses cotes restent ensemble"

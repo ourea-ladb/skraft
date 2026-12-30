@@ -44,7 +44,8 @@ pub struct ViewFramer {
     centre: DVec3,
     radius: f64,
     /// Its scale, and what the wheel brought it to before rounding ([`round_scale`]): small steps
-    /// add up. Whether views are projected from it (then it stays parallel).
+    /// add up. Whether views are projected from it (then it stays along an axis:
+    /// decision 0101).
     scale: f64,
     unrounded: f64,
     projected: bool,
@@ -244,6 +245,11 @@ impl ViewFramer {
             Some(_) => f.fitted().is_some_and(|c| (c.lo - f.crop.lo).length() + (c.hi - f.crop.hi).length() < 1e-3),
         };
         Ok(f)
+    }
+
+    /// Can it be turned? One others are projected from cannot.
+    pub fn turns(&self) -> bool {
+        !self.projected
     }
 
     /// Where its subject hangs on the sheet.
@@ -663,7 +669,9 @@ fn gestures(ui: &egui::Ui, response: &egui::Response, e: &Editor, f: &mut ViewFr
         }
         f.last_fingers = Some(now);
     }
-    if m.orbit != DVec2::ZERO {
+    if m.orbit != DVec2::ZERO && !f.turns() {
+        f.slide(m.orbit, &on);
+    } else if m.orbit != DVec2::ZERO {
         // As its level is turned on the sheet.
         f.turn(DVec2::from_angle(-on.lv.angle() as f64).rotate(m.orbit));
     }
@@ -705,7 +713,9 @@ fn bar(ui: &mut egui::Ui, room: egui::Rect, at: egui::Pos2, f: &mut ViewFramer) 
                         .map(|(d, _, icon)| {
                             let along = Frame::of(*d).forward;
                             let on = f.look == Look::Standard(*d) || (lens.is_some() && (frame.forward - along).length() < 1e-6);
-                            Segment::image(&d.label(), "", icon.clone(), on)
+                            let can = f.turns() || Look::Standard(*d).is_straight();
+                            let why = if can { String::new() } else { t!("drawing.framer.has_projections") };
+                            Segment::image(&d.label(), &why, icon.clone(), on).enabled(can)
                         })
                         .collect();
                     let id = ui.make_persistent_id("view_framer_directions");
