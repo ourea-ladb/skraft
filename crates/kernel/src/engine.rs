@@ -299,8 +299,7 @@ impl Solid {
                 Quality::Tier(k) => tier_tolerance(k),
             };
             let (plan, _) = solidcore_tess::plan(&self.record, &tol, size).map_err(|e| Error::Mesh(e.to_string()))?;
-            let (mut m, _refused) = plan.evaluate();
-            exact_ball_normals(&self.record, &mut m);
+            let (m, _refused) = plan.evaluate();
             let visible: Vec<bool> = (0..m.edges.len()).map(|i| edge_drawn(&self.record, &m, i)).collect();
             let (smooth, joins) = edge_joins(&self.record, &m, &visible);
             if let Quality::Tier(_) = quality {
@@ -721,10 +720,7 @@ fn recipe_session(
             }
             _ => to_kernel(&mut k, &base.record, call)?,
         };
-        // The base second, read fresh from its record like every step's input: SolidCore's
-        // union mixes up the names of a second operand made by a union in the session
-        // (`crates/kernel/tests/kernel/solidcore_quirks.rs`), which the added positives are.
-        shape = b::boolean_union(&mut k, shape, base).map_err(|e| kernel_err(call, e))?;
+        shape = b::boolean_union(&mut k, base, shape).map_err(|e| kernel_err(call, e))?;
         at.set(None);
     }
     // Named: its faces' names read with it.
@@ -1106,44 +1102,6 @@ fn is_seam(record: &Record, i: usize) -> bool {
     match (record.faces.get(a as usize), record.faces.get(b as usize)) {
         (Some(fa), Some(fb)) => fa.surface == fb.surface,
         _ => false,
-    }
-}
-
-/// Gives the vertices of `m` on a ball patch (the corner where three rounds meet) their exact
-/// normal, along the ball's radius, on the side its triangles face. The patch's net closes on a
-/// point at a corner, where the mesher's own normal may be rounding noise in any direction
-/// (docs/render/look.md#tangent-edges).
-fn exact_ball_normals(record: &Record, m: &mut solidcore_tess::Mesh) {
-    let centers: Vec<Option<DVec3>> = record
-        .faces
-        .iter()
-        .map(|f| match &f.surface {
-            solidcore_record::brep::Surface::BallPatch { center, .. } => Some(DVec3::from_array(*center)),
-            _ => None,
-        })
-        .collect();
-    if centers.iter().all(Option::is_none) {
-        return;
-    }
-    let at = |v: u32| m.positions.get(v as usize).map(|p| DVec3::new(p.x, p.y, p.z));
-    // Per face, its triangles' areas turned away from the centre, less those turned to it: a
-    // sliver's own side is not to be trusted. Per vertex, its ball.
-    let mut outward = vec![0f64; centers.len()];
-    let mut ball = vec![None; m.positions.len()];
-    for (tri, &face) in m.triangles.iter().zip(&m.tri_face) {
-        let Some(center) = centers.get(face as usize).copied().flatten() else { continue };
-        let [Some(a), Some(b), Some(c)] = tri.map(at) else { continue };
-        outward[face as usize] += (b - a).cross(c - a).dot((a - center).normalize_or_zero());
-        for &v in tri {
-            ball[v as usize] = Some((face, center));
-        }
-    }
-    for ((n, p), on) in m.normals.iter_mut().zip(&m.positions).zip(&ball) {
-        let Some((face, center)) = *on else { continue };
-        if let Some(r) = (DVec3::new(p.x, p.y, p.z) - center).try_normalize() {
-            let r = if outward[face as usize] < 0.0 { -r } else { r };
-            *n = solidcore_record::Vec3::new(r.x, r.y, r.z);
-        }
     }
 }
 

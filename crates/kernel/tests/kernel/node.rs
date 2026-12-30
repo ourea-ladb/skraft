@@ -692,8 +692,8 @@ fn a_large_discs_rim_is_found_from_its_display_mesh() {
 /// A hexagonal pyramid made of six wedges about X (a wedge copied round its axis in its part,
 /// `fixtures/pyramid-wedge.json`): the part's shape of the first wedge, its map as the base,
 /// the five others added. Each face keeps its own names: the base carries the six wedges'
-/// bottoms, each side its wedge's outer face — no name on two faces, none lost (SolidCore's
-/// union mixed them up, `solidcore_quirks.rs`).
+/// bottoms, each side its wedge's outer face — no name on two faces, none lost, though
+/// the added positives are themselves a union of the session.
 #[test]
 fn a_recipe_joining_added_positives_to_its_base_keeps_each_face_s_names() {
     use skraft_kernel::names::{InputNames, RecipeNames};
