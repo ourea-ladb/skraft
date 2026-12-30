@@ -94,9 +94,10 @@ l'autre.
    c'est le réglage par défaut.
 8. **« Centré »** : les deux bouts s'écartent d'autant.
 
-Quand la pièce a plusieurs exemplaires, une option de plus s'affiche, la « Portée » : « Tous
-les exemplaires » étire la pièce elle-même, et tous ses exemplaires changent ; « Celui-ci »
-n'étire que les exemplaires choisis, qui deviennent une pièce à part.
+Quand la pièce a plusieurs exemplaires, la « Portée » dit lesquels changent : « Tous les
+exemplaires » étire la pièce elle-même, et tous ses exemplaires changent ; « Celui-ci »
+n'étire que les exemplaires choisis, qui deviennent une pièce à part. Elle est grisée sur une
+pièce qui n'a qu'un exemplaire.
 
 ## Les touches
 
