@@ -23,7 +23,7 @@ impl SkraftApp {
         // Pinned by its title bar: changing tabs moves only its bottom edge.
         let place = crate::kit::style::WindowPlace::Top;
         let window = crate::kit::style::app_window(ctx, t!("prefs.title"), prefs_window_id(), &mut open, 420.0, place);
-        window.show(ctx, |ui| {
+        let shown = window.show(ctx, |ui| {
             let workspace = self.workspace().id;
             // The ribbon's tabs (as the journal window's), their band across the window
             // under its title bar.
@@ -69,6 +69,9 @@ impl SkraftApp {
                 ui.ctx().request_repaint();
             }
         });
+        if let Some(shown) = shown {
+            crate::kit::handles::publish(|| "preferences".into(), shown.response.rect);
+        }
         if tab != PrefsTab::Shortcuts || !open {
             self.capturing = None;
         }
