@@ -953,12 +953,7 @@ fn dimension_tool(
             // A vertex or an edge to pick, of the first pick's view once there is one.
             let first = st.picks.first().cloned();
             let list = drawing.elements_in(to).unwrap_or(&[]);
-            let mut waiting = false;
-            let hit = pick_at(e, drawing, &mut st.views, lines, &mut waiting, list, projection, tool, at, 8.0 / pv.zoom, first.as_ref());
-            if waiting {
-                // A view's lines on their way, what it may pick with them.
-                ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
-            }
+            let hit = hit_at(ui, e, drawing, st, lines, (list, projection), tool, (at, 8.0 / pv.zoom), first.as_ref());
             st.dim_lines = None;
             // The first pick kept marked; from its vertex, a dashed line to the second.
             if let Some(first) = st.picks.first().and_then(|f| pick_mark(e, drawing, &mut st.views, projection, f)) {
@@ -992,8 +987,7 @@ fn dimension_tool(
                 }
             }
             if clicked && let Some((v, a, _)) = hit {
-                let apart = |r: Resolved<'_>| st.picks.first().is_some_and(|(_, first)| e.document().moved_apart(&r, first, &a));
-                if drawing.resolve_as(v, projection).is_some_and(apart) {
+                if apart_from_first(e, drawing, st, projection, v, &a) {
                     e.refuse(t!("drawing.dim.apart_refused"));
                 } else {
                     st.picks.push((v, a));
@@ -1021,6 +1015,34 @@ fn dimension_tool(
             }
         }
     }
+}
+
+/// What `tool` picks at `at`, `reach` around it, among the elements of `list`; drawn again soon when a
+/// view's lines, on their way, may tell more.
+#[allow(clippy::too_many_arguments)]
+fn hit_at(
+    ui: &egui::Ui,
+    e: &Editor,
+    drawing: &Drawing,
+    st: &mut SheetState,
+    lines: &mut crate::workspaces::drawing::sheet::lines::LinesCache,
+    (list, projection): (&[skraft_model::Element], Projection),
+    tool: SheetTool,
+    (at, reach): (DVec2, f64),
+    first: Option<&(Id, skraft_model::Anchor)>,
+) -> Option<(Id, skraft_model::Anchor, Vec<DVec2>)> {
+    let mut waiting = false;
+    let hit = pick_at(e, drawing, &mut st.views, lines, &mut waiting, list, projection, tool, at, reach, first);
+    if waiting {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
+    }
+    hit
+}
+
+/// Is `a`, in view `v`, on a part the view moves apart from the first pick's?
+fn apart_from_first(e: &Editor, d: &Drawing, st: &SheetState, projection: Projection, v: Id, a: &skraft_model::Anchor) -> bool {
+    let first = st.picks.first();
+    d.resolve_as(v, projection).zip(first).is_some_and(|(r, (_, first))| e.document().moved_apart(&r, first, a))
 }
 
 /// The line of `dim`, being placed with the pointer at `at` on it, snapped as its handle's: on a
@@ -1062,11 +1084,7 @@ fn run_tool(
     let drawing = shown_drawing(preview, e);
     let list = drawing.elements_in(to).unwrap_or(&[]);
     let first = st.picks.first().cloned();
-    let mut waiting = false;
-    let hit = pick_at(e, drawing, &mut st.views, lines, &mut waiting, list, projection, SheetTool::Run, at, 8.0 / pv.zoom, first.as_ref());
-    if waiting {
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
-    }
+    let hit = hit_at(ui, e, drawing, st, lines, (list, projection), SheetTool::Run, (at, 8.0 / pv.zoom), first.as_ref());
     // A run there, to take up again.
     if st.picks.is_empty() && hit.is_none() {
         // Whatever other dimension is over it.
@@ -1136,8 +1154,7 @@ fn run_tool(
         return;
     }
     if let Some((v, a, _)) = hit {
-        let apart = |r: Resolved<'_>| st.picks.first().is_some_and(|(_, first)| e.document().moved_apart(&r, first, &a));
-        if drawing.resolve_as(v, projection).is_some_and(apart) {
+        if apart_from_first(e, drawing, st, projection, v, &a) {
             e.refuse(t!("drawing.dim.apart_refused"));
         } else {
             st.picks = picks;
