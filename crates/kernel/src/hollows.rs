@@ -127,8 +127,7 @@ impl Solid {
     pub fn hollows(&self, seen: ViewAxes) -> Vec<Hollow> {
         let r = Reader { solid: self, seen, outward: outward_faces(&self.record), whole: [Span::EMPTY; 3] };
         let faces = 0..self.record.faces.len();
-        let whole = [seen.x, seen.y, seen.toward]
-            .map(|a| faces.clone().map(|f| r.face_span(a, f)).fold(Span::EMPTY, |s, f| Span { lo: s.lo.min(f.lo), hi: s.hi.max(f.hi) }));
+        let whole = [seen.x, seen.y, seen.toward].map(|a| faces.clone().map(|f| r.face_span(a, f)).fold(Span::EMPTY, Span::union));
         let r = Reader { whole, ..r };
         let mut out = r.rounds();
         let round: Vec<u32> = out.iter().flat_map(|h| h.edges.iter().copied()).collect();
@@ -168,6 +167,10 @@ impl Reader<'_> {
         face_span(a, &self.solid.record, f, |e| self.edge_span(a, e as u32))
     }
 
+    fn loop_span(&self, a: DVec3, l: &[u32]) -> Span {
+        l.iter().map(|&e| self.edge_span(a, e)).fold(Span::EMPTY, Span::union)
+    }
+
     /// The normal of plane or conical face `f` out of the matter, along the axes read: a cone's
     /// part along its axis alone.
     fn normal(&self, f: u32) -> Option<DVec3> {
@@ -185,6 +188,30 @@ impl Reader<'_> {
             Loop::Edges { edges } => edges.iter().map(|oe| oe.edge).collect(),
             Loop::Vertex { .. } => Vec::new(),
         }
+    }
+
+    /// The loops of face `f`, the one around it first.
+    fn loops(&self, f: u32) -> Vec<Vec<u32>> {
+        let mut loops: Vec<Vec<u32>> = self.solid.record.faces[f as usize].loops.iter().map(Self::loop_edges).collect();
+        loops.sort_by(|a, b| self.size(b).total_cmp(&self.size(a)));
+        loops
+    }
+
+    /// The plane faces square to the direction where the solid ends toward the eye.
+    fn tops(&self) -> impl Iterator<Item = u32> + '_ {
+        (0..self.solid.face_count() as u32).filter(|&f| {
+            let up = plane_of(&self.solid.record.faces[f as usize].surface).and_then(|_| self.normal(f));
+            up.is_some_and(|n| n.truncate().length() <= FLAT && n.z >= 0.0)
+                && (self.whole[2].hi - self.face_span(self.seen.toward, f as usize).hi).abs() <= SAME
+        })
+    }
+
+    /// Do the walls beside all of `edges`, of face `f`, go down to the solid's other end?
+    fn cut_through(&self, edges: &[u32], f: u32) -> bool {
+        edges.iter().all(|e| {
+            let wall = self.across(*e, |g| g == f);
+            wall.is_some_and(|g| self.face_span(self.seen.toward, g as usize).lo < self.whole[2].lo + SAME)
+        })
     }
 
     /// The face on the other side of edge `e` from those `mine` tells.
@@ -231,10 +258,7 @@ impl Reader<'_> {
                 continue;
             }
             let faces: Vec<u32> = group.iter().map(|j| walls[*j].0).collect();
-            let span = group.iter().fold(Span::EMPTY, |s, j| {
-                let w = walls[*j].1.span;
-                Span { lo: s.lo.min(w.lo), hi: s.hi.max(w.hi) }
-            });
+            let span = group.iter().map(|j| walls[*j].1.span).fold(Span::EMPTY, Span::union);
             out.extend(self.round(&walls, &faces, &walls[i].1, span));
         }
         out
@@ -246,8 +270,7 @@ impl Reader<'_> {
         let mut pieces: Vec<(DVec2, Span, f64, Vec<u32>)> = Vec::new();
         for h in self.rounds() {
             let Form::Round { centre, radius, .. } = h.form else { continue };
-            let span = h.edges.iter().map(|&e| self.edge_span(self.seen.toward, e));
-            let span = span.fold(Span::EMPTY, |s, e| Span { lo: s.lo.min(e.lo), hi: s.hi.max(e.hi) });
+            let span = self.loop_span(self.seen.toward, &h.edges);
             pieces.push((self.seen.at(centre).truncate(), span, radius, h.edges));
         }
         let holes = pieces.len();
@@ -270,7 +293,7 @@ impl Reader<'_> {
                 continue;
             }
             let one = |t: f64| self.seen.x * pieces[root].0.x + self.seen.y * pieces[root].0.y + self.seen.toward * t;
-            let span = group.iter().fold(Span::EMPTY, |s, j| Span { lo: s.lo.min(pieces[*j].1.lo), hi: s.hi.max(pieces[*j].1.hi) });
+            let span = group.iter().map(|j| pieces[*j].1).fold(Span::EMPTY, Span::union);
             let radius = group.iter().map(|j| pieces[*j].2).fold(0.0, f64::max);
             let edges = group.iter().flat_map(|j| pieces[*j].3.iter().copied()).collect();
             out.push(Hole { ends: [one(span.lo), one(span.hi)], radius, edges });
@@ -338,8 +361,7 @@ impl Reader<'_> {
             if (end - level).abs() < SAME {
                 continue;
             }
-            let loops: Vec<Vec<u32>> = face.loops.iter().map(Self::loop_edges).collect();
-            let Some(edges) = loops.into_iter().max_by(|a, b| self.size(a).total_cmp(&self.size(b))) else { continue };
+            let Some(edges) = self.loops(f as u32).into_iter().next() else { continue };
             // Under something: hollowed from another way.
             if self.covered(&edges, toward, level) {
                 continue;
@@ -376,7 +398,7 @@ impl Reader<'_> {
     /// The notches through its outline, straight ones: from its box and back to it, around a
     /// rectangle, its corners or its end rounded or not.
     fn notches(&self) -> Vec<Hollow> {
-        let [wx, wy, whole] = self.whole;
+        let [wx, wy, _] = self.whole;
         let ends = [wx.lo, wx.hi, wy.lo, wy.hi];
         let on_box = |p: DVec2| (0..4).any(|i| (p[i / 2] - ends[i]).abs() < SAME);
         // An edge running along the box.
@@ -385,14 +407,8 @@ impl Reader<'_> {
             (0..4).any(|i| (lo[i / 2] - ends[i]).abs() < SAME && (hi[i / 2] - ends[i]).abs() < SAME)
         };
         let mut out = Vec::new();
-        for (f, face) in self.solid.record.faces.iter().enumerate() {
-            let Some(n) = plane_of(&face.surface).and_then(|_| self.normal(f as u32)) else { continue };
-            let level = self.face_span(self.seen.toward, f).hi;
-            if n.truncate().length() > FLAT || n.z < 0.0 || (whole.hi - level).abs() > SAME {
-                continue;
-            }
-            let loops = face.loops.iter().map(Self::loop_edges);
-            let Some(l) = loops.max_by(|a, b| self.size(a).total_cmp(&self.size(b))) else { continue };
+        for f in self.tops() {
+            let Some(l) = self.loops(f).into_iter().next() else { continue };
             // From an edge along the box, the others in between.
             let Some(first) = l.iter().position(|e| along(*e)) else { continue };
             let turned: Vec<u32> = l[first..].iter().chain(&l[..first]).copied().collect();
@@ -401,11 +417,7 @@ impl Reader<'_> {
                     let shape = self.solid.edge_shape(e);
                     shape.is_some_and(|s| on_box(self.seen.at(s.ends().0).truncate()) || on_box(self.seen.at(s.ends().1).truncate()))
                 };
-                let through = |e: &u32| {
-                    let wall = self.across(*e, |g| g == f as u32);
-                    wall.is_some_and(|g| self.face_span(self.seen.toward, g as usize).lo < whole.lo + SAME)
-                };
-                if !ends_on_box(chain[0]) || !ends_on_box(chain[chain.len() - 1]) || !chain.iter().all(through) {
+                if !ends_on_box(chain[0]) || !ends_on_box(chain[chain.len() - 1]) || !self.cut_through(chain, f) {
                     continue;
                 }
                 let (mut slot, _) = self.slot(chain, |_| Some(0.0));
@@ -418,7 +430,7 @@ impl Reader<'_> {
                         toward: true,
                         depth: None,
                         edges: chain.to_vec(),
-                        rim: self.walls_edges(chain, f as u32, |_| true),
+                        rim: self.walls_edges(chain, f, |_| true),
                     });
                 }
             }
@@ -428,24 +440,12 @@ impl Reader<'_> {
 
     /// The openings through it, neither round nor on its outline.
     fn openings(&self, round: &[u32]) -> Vec<Hollow> {
-        let [_, _, whole] = self.whole;
         let mut out = Vec::new();
-        for (f, face) in self.solid.record.faces.iter().enumerate() {
-            let Some(n) = plane_of(&face.surface).and_then(|_| self.normal(f as u32)) else { continue };
-            let level = self.face_span(self.seen.toward, f).hi;
-            if n.truncate().length() > FLAT || n.z < 0.0 || (whole.hi - level).abs() > SAME {
-                continue;
-            }
-            let mut loops: Vec<Vec<u32>> = face.loops.iter().map(Self::loop_edges).collect();
-            loops.sort_by(|a, b| self.size(b).total_cmp(&self.size(a)));
-            for edges in loops.into_iter().skip(1).filter(|l| !l.is_empty() && !l.iter().all(|e| round.contains(e))) {
-                let through = |e: &u32| {
-                    let wall = self.across(*e, |g| g == f as u32);
-                    wall.is_some_and(|g| self.face_span(self.seen.toward, g as usize).lo < whole.lo + SAME)
-                };
-                if edges.iter().all(through) {
+        for f in self.tops() {
+            for edges in self.loops(f).into_iter().skip(1).filter(|l| !l.is_empty() && !l.iter().all(|e| round.contains(e))) {
+                if self.cut_through(&edges, f) {
                     let (slot, _) = self.slot(&edges, |_| Some(0.0));
-                    let rim = self.walls_edges(&edges, f as u32, |_| true);
+                    let rim = self.walls_edges(&edges, f, |_| true);
                     out.push(Hollow { form: Form::Slot(slot), toward: true, depth: None, edges, rim });
                 }
             }
@@ -471,9 +471,8 @@ impl Reader<'_> {
     /// How large loop `l` is, whichever way it is seen.
     fn size3(&self, l: &[u32]) -> f64 {
         let along = |a: DVec3| {
-            let spans = l.iter().map(|&e| self.edge_span(a, e));
-            let (lo, hi) = spans.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), s| (lo.min(s.lo), hi.max(s.hi)));
-            (hi - lo).max(0.0)
+            let s = self.loop_span(a, l);
+            (s.hi - s.lo).max(0.0)
         };
         DVec3::new(along(self.seen.x), along(self.seen.y), along(self.seen.toward)).length()
     }
@@ -516,10 +515,8 @@ impl Reader<'_> {
     }
 
     fn bounds(&self, l: &[u32]) -> (DVec2, DVec2) {
-        l.iter().fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |(lo, hi), &e| {
-            let (x, y) = (self.edge_span(self.seen.x, e), self.edge_span(self.seen.y, e));
-            (lo.min(DVec2::new(x.lo, y.lo)), hi.max(DVec2::new(x.hi, y.hi)))
-        })
+        let (x, y) = (self.loop_span(self.seen.x, l), self.loop_span(self.seen.y, l));
+        (DVec2::new(x.lo, y.lo), DVec2::new(x.hi, y.hi))
     }
 
     /// The slot loop `l` goes around, `wall` telling how high each edge's rises: and its highest,
