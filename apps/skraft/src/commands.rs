@@ -536,7 +536,7 @@ pub enum Action {
     /// Delete this item of the catalog: a coat that sequences lay asks first (decision 0057).
     DeleteMaterial(Id),
     /// Pick an image for this material's texture (docs/render/look.md#textures).
-    PickTexture(Id),
+    PickTexture(Id, skraft_tools::texture::LookSlot),
     /// Give this item another type of its family, from the user's defaults for it
     /// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
     SetMaterialKind(Id, skraft_model::MaterialKind),

@@ -1,5 +1,7 @@
 //! A material in the entity info: its swatch, its choice, its fields.
 
+use skraft_tools::texture::{LookSlot, core_look};
+
 use super::*;
 use crate::kit::widgets::color::{BOX_RADIUS, color32};
 use crate::kit::widgets::{self, IconButton};
@@ -200,84 +202,116 @@ pub(crate) fn sequence_list(ui: &mut egui::Ui, doc: &Document, id: Id, m: &skraf
     }
 }
 
-/// A material's colour and texture side by side, `width` wide, the texture winning: a textured
-/// material's colour is its image's mean, locked until the image is removed
-/// (docs/render/look.md#textures). The entity info's and the material box's.
-pub(crate) fn look_boxes(ui: &mut egui::Ui, doc: &Document, id: Id, m: &skraft_model::Material, width: f32, actions: &mut Vec<Action>) {
-    // Its own room between the two: a form's rows lay their fields without any.
-    let gap = INFO_SPACING.x;
-    let half = egui::vec2(((width - gap) / 2.0).max(OPTION_HEIGHT), TEXTURE_HEIGHT);
-    ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = gap;
-        look_half(ui, half.x, |ui| {
-            color_field(ui, id, m, half, actions);
-            caption(ui, if m.texture().is_some() { t!("panel.materials.color_mean") } else { t!("panel.materials.color") });
-        });
-        look_half(ui, half.x, |ui| {
-            let drop = crate::system::file::info_drop_target(ui.ctx(), id);
-            texture_field(ui, doc, id, m, half, drop, actions);
-            caption(ui, t!("panel.materials.texture"));
-        });
-    });
-}
-
-/// A material's colour, a box of `size`: picked, or its image's mean, locked, while it has a
-/// texture (docs/render/look.md#textures).
-pub(crate) fn color_field(ui: &mut egui::Ui, id: Id, m: &skraft_model::Material, size: egui::Vec2, actions: &mut Vec<Action>) {
-    if m.texture().is_some() {
-        locked_color_box(ui, id, m.color, size);
-    } else if let Some(c) = color_box(ui, id, m.color, size) {
-        actions.push(Action::apply(Operation::EditMaterial { material: id, name: m.name.clone(), color: c }));
-    }
-}
-
-/// A material's texture, a box of `size`: its image (clicked, another; its badges: taken off,
-/// turned a quarter), or a dashed frame offering one.
-pub(crate) fn texture_field(
+/// A material's colour and texture in `slot`, side by side, `size` the room of the two boxes, the
+/// texture winning: a textured material's colour is its image's mean, locked until the image is
+/// removed (docs/render/look.md#textures). `grain`: under the image, the way the grain goes;
+/// `drop`: images carried over the window go there. The entity info's and the material box's.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn look_boxes(
     ui: &mut egui::Ui,
     doc: &Document,
     id: Id,
     m: &skraft_model::Material,
+    slot: LookSlot,
+    size: egui::Vec2,
+    (grain, drop): (bool, bool),
+    actions: &mut Vec<Action>,
+) {
+    // Its own room between the two: a form's rows lay their fields without any.
+    let gap = INFO_SPACING.x;
+    let half = egui::vec2(((size.x - gap) / 2.0).max(OPTION_HEIGHT), size.y);
+    let textured = slot.texture(m).is_some();
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        look_half(ui, half, |ui| {
+            color_field(ui, id, m, slot, half, actions);
+            caption(ui, if textured { t!("panel.materials.color_mean") } else { t!("panel.materials.color") });
+        });
+        look_half(ui, half, |ui| {
+            texture_field(ui, doc, id, m, slot, half, drop, actions);
+            if grain && textured {
+                grain_arrow(ui, half.x);
+            } else {
+                caption(ui, t!("panel.materials.texture"));
+            }
+        });
+    });
+}
+
+/// A material's colour in `slot`, a box of `size`: picked, or its image's mean, locked, while it has a
+/// texture (docs/render/look.md#textures).
+pub(crate) fn color_field(
+    ui: &mut egui::Ui,
+    id: Id,
+    m: &skraft_model::Material,
+    slot: LookSlot,
+    size: egui::Vec2,
+    actions: &mut Vec<Action>,
+) {
+    let color = slot.color(m);
+    if slot.texture(m).is_some() {
+        locked_color_box(ui, (id, slot), color, size);
+    } else if let Some(c) = color_box(ui, (id, slot), color, size) {
+        actions.push(Action::apply(slot.set_color(id, m, c)));
+    }
+}
+
+/// A material's texture in `slot`, a box of `size`: its image (clicked, another; its badges: taken off,
+/// turned a quarter), or a dashed frame offering one.
+#[allow(clippy::too_many_arguments)]
+fn texture_field(
+    ui: &mut egui::Ui,
+    doc: &Document,
+    id: Id,
+    m: &skraft_model::Material,
+    slot: LookSlot,
     size: egui::Vec2,
     drop: bool,
     actions: &mut Vec<Action>,
 ) {
-    let thumb = m.texture().and_then(|t| materials::thumbnail(ui.ctx(), doc, &t.image, materials::quarters(t.rotation)));
-    let (rect, change) = match (m.texture(), &thumb) {
-        (Some(_), Some(tex)) => texture_box(ui, tex, size),
+    let texture = slot.texture(m);
+    let thumb = texture.and_then(|t| {
+        let gain = match slot {
+            LookSlot::Faces => [1.0; 3],
+            LookSlot::Core => core_look(m).map_or([1.0; 3], |l| l.gain),
+        };
+        materials::tinted_thumbnail(ui.ctx(), doc, &t.image, materials::quarters(t.rotation), gain)
+    });
+    let (rect, change) = match (texture, &thumb) {
+        (Some(_), Some(tex)) => texture_box(ui, tex, slot, size),
         // Its image not decoded yet: its colour meanwhile, as the 3D view.
         (Some(_), None) => {
             let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
-            ui.painter().rect_filled(rect, BOX_RADIUS, color32(m.color));
+            ui.painter().rect_filled(rect, BOX_RADIUS, color32(slot.color(m)));
             widgets::focus_ring(ui, &r, rect, BOX_RADIUS);
             (rect, r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked())
         }
-        (None, _) => empty_texture_box(ui, size),
+        (None, _) => empty_texture_box(ui, slot, size),
     };
     if change {
-        actions.push(Action::PickTexture(id));
+        actions.push(Action::PickTexture(id, slot));
     }
     if drop {
         drop_target(ui, rect);
         return;
     }
-    if m.texture().is_some() && remove_badge(ui, rect, id) {
-        actions.push(Action::apply(Operation::SetTexture { material: id, texture: None, image: None, color: None }));
+    if texture.is_some() && remove_badge(ui, rect, id, slot) {
+        actions.push(Action::apply(slot.set_texture(id, m, None, None, None)));
     }
     // A quarter turn more at each click: the grain the other way.
-    if let Some(t) = m.texture()
-        && rotate_badge(ui, rect, id)
+    if let Some(t) = texture
+        && rotate_badge(ui, rect, id, slot)
     {
         let rotation = f64::from((materials::quarters(t.rotation) + 1) % 4) * std::f64::consts::FRAC_PI_2;
         let texture = Some(skraft_model::Texture { rotation, ..t.clone() });
-        actions.push(Action::apply(Operation::SetTexture { material: id, texture, image: None, color: None }));
+        actions.push(Action::apply(slot.set_texture(id, m, texture, None, None)));
     }
 }
 
 /// Under a texture's image, `width` wide: an arrow along it, captioned, the way the grain
 /// goes on the parts — their length, which the image's width follows, turned as shown
 /// (docs/render/look.md#textures).
-pub(crate) fn grain_arrow(ui: &mut egui::Ui, width: f32) {
+fn grain_arrow(ui: &mut egui::Ui, width: f32) {
     let (rect, r) = ui.allocate_exact_size(egui::vec2(width, GRAIN_HEIGHT), egui::Sense::hover());
     let visuals = ui.visuals();
     let ink = if r.hovered() { visuals.text_color() } else { visuals.weak_text_color() };
@@ -312,10 +346,10 @@ const SMALL_ICON: f32 = 12.0;
 /// The height of a material's colour or texture box in the entity info (points).
 const TEXTURE_HEIGHT: f32 = 64.0;
 
-/// One half of the look row, `width` wide: its box, its caption under it, centred.
-fn look_half(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui)) {
-    ui.allocate_ui_with_layout(egui::vec2(width, TEXTURE_HEIGHT * 2.0), egui::Layout::top_down(egui::Align::Center), |ui| {
-        ui.set_width(width);
+/// One half of the look row, its box of `size`: its box, its caption under it, centred.
+fn look_half(ui: &mut egui::Ui, size: egui::Vec2, add: impl FnOnce(&mut egui::Ui)) {
+    ui.allocate_ui_with_layout(egui::vec2(size.x, size.y * 2.0), egui::Layout::top_down(egui::Align::Center), |ui| {
+        ui.set_width(size.x);
         ui.spacing_mut().item_spacing.y = 2.0;
         add(ui)
     });
@@ -328,27 +362,27 @@ fn caption(ui: &mut egui::Ui, text: String) {
 
 /// An editable colour box of `size` (docs/ui/interface.md#colours): the colour picked, when
 /// changed.
-fn color_box(ui: &mut egui::Ui, id: Id, color: [u8; 3], size: egui::Vec2) -> Option<[u8; 3]> {
-    let (r, picked) = crate::kit::widgets::color::color_box(ui, ("material_color", id), color, size, true);
+fn color_box(ui: &mut egui::Ui, key: (Id, LookSlot), color: [u8; 3], size: egui::Vec2) -> Option<[u8; 3]> {
+    let (r, picked) = crate::kit::widgets::color::color_box(ui, ("material_color", key), color, size, true);
     r.tip(t!("panel.materials.color_tip"));
     picked
 }
 
 /// A textured material's colour, its image's mean: shown, locked, copied only.
-fn locked_color_box(ui: &mut egui::Ui, id: Id, color: [u8; 3], size: egui::Vec2) {
-    let (r, _) = crate::kit::widgets::color::color_box(ui, ("material_color", id), color, size, false);
+fn locked_color_box(ui: &mut egui::Ui, key: (Id, LookSlot), color: [u8; 3], size: egui::Vec2) {
+    let (r, _) = crate::kit::widgets::color::color_box(ui, ("material_color", key), color, size, false);
     widgets::picture_badge(ui, r.rect, egui::Align2::RIGHT_BOTTOM, icons::LOCK, SMALL_ICON);
     r.on_hover_cursor(egui::CursorIcon::NotAllowed).tip(t!("panel.materials.color_locked_tip"));
 }
 
 /// A texture's image of `size`, its middle filling it, the whole image under the pointer: its
 /// rect, and whether it was clicked (to change it).
-fn texture_box(ui: &mut egui::Ui, tex: &egui::TextureHandle, size: egui::Vec2) -> (egui::Rect, bool) {
+fn texture_box(ui: &mut egui::Ui, tex: &egui::TextureHandle, slot: LookSlot, size: egui::Vec2) -> (egui::Rect, bool) {
     let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
     materials::paint_texture(ui, tex, rect, true, BOX_RADIUS);
     widgets::focus_ring(ui, &r, rect, BOX_RADIUS);
     let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
-    crate::kit::handles::publish(|| "info:texture".to_owned(), rect);
+    crate::kit::handles::publish(|| handle(slot, "texture"), rect);
     let clicked = r
         .tip_ui(|ui| {
             ui.label(t!("panel.materials.texture_change_tip"));
@@ -364,9 +398,9 @@ fn texture_box(ui: &mut egui::Ui, tex: &egui::TextureHandle, size: egui::Vec2) -
 
 /// The texture's box without an image: a dashed frame offering to add one; its rect, and whether
 /// it was clicked.
-fn empty_texture_box(ui: &mut egui::Ui, size: egui::Vec2) -> (egui::Rect, bool) {
+fn empty_texture_box(ui: &mut egui::Ui, slot: LookSlot, size: egui::Vec2) -> (egui::Rect, bool) {
     let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
-    crate::kit::handles::publish(|| "info:texture".to_owned(), rect);
+    crate::kit::handles::publish(|| handle(slot, "texture"), rect);
     let visuals = ui.visuals();
     let ink = if r.hovered() { visuals.text_color() } else { visuals.weak_text_color() };
     let painter = ui.painter();
@@ -407,21 +441,29 @@ fn drop_target(ui: &egui::Ui, rect: egui::Rect) {
 }
 
 /// The texture's remove button, over its box's top right corner: whether it was clicked.
-fn remove_badge(ui: &mut egui::Ui, rect: egui::Rect, id: Id) -> bool {
-    let key = ui.make_persistent_id(("texture_remove", id));
+fn remove_badge(ui: &mut egui::Ui, rect: egui::Rect, id: Id, slot: LookSlot) -> bool {
+    let key = ui.make_persistent_id(("texture_remove", id, slot));
     let r = widgets::badge_button(ui, rect, egui::Align2::RIGHT_TOP, icons::CLOSE, SMALL_ICON - 2.0, key)
         .tip(t!("panel.materials.texture_remove_tip"));
-    crate::kit::handles::publish(|| "info:texture_remove".to_owned(), r.rect);
+    crate::kit::handles::publish(|| handle(slot, "texture_remove"), r.rect);
     r.clicked()
 }
 
 /// The texture's quarter turn button, over its box's bottom left corner: whether it was clicked.
-fn rotate_badge(ui: &mut egui::Ui, rect: egui::Rect, id: Id) -> bool {
-    let key = ui.make_persistent_id(("texture_rotate", id));
+fn rotate_badge(ui: &mut egui::Ui, rect: egui::Rect, id: Id, slot: LookSlot) -> bool {
+    let key = ui.make_persistent_id(("texture_rotate", id, slot));
     let r = widgets::badge_button(ui, rect, egui::Align2::LEFT_BOTTOM, icons::ROTATE, SMALL_ICON, key)
         .tip(t!("panel.materials.texture_rotate_tip"));
-    crate::kit::handles::publish(|| "info:texture_rotate".to_owned(), r.rect);
+    crate::kit::handles::publish(|| handle(slot, "texture_rotate"), r.rect);
     r.clicked()
+}
+
+/// The handle of a texture box's `part` (docs/control-protocol.md).
+fn handle(slot: LookSlot, part: &str) -> String {
+    match slot {
+        LookSlot::Faces => format!("info:{part}"),
+        LookSlot::Core => format!("info:core_{part}"),
+    }
 }
 
 /// A texture's preview (points) under the pointer.
@@ -491,7 +533,7 @@ fn material_rows(ui: &mut egui::Ui, doc: &Document, id: Id, actions: &mut Vec<Ac
             // A coat's colour alone: a sequence's is its coats' (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
             if m.kind() == MaterialKind::Coat {
                 field_label(ui, t!("panel.materials.color"));
-                if let Some(c) = ui.vertical(|ui| color_box(ui, id, m.color, egui::vec2(width, TEXTURE_HEIGHT))).inner {
+                if let Some(c) = ui.vertical(|ui| color_box(ui, (id, LookSlot::Faces), m.color, egui::vec2(width, TEXTURE_HEIGHT))).inner {
                     actions.push(Action::apply(Operation::EditMaterial { material: id, name: m.name.clone(), color: c }));
                 }
                 ui.end_row();
@@ -500,7 +542,10 @@ fn material_rows(ui: &mut egui::Ui, doc: &Document, id: Id, actions: &mut Vec<Ac
             field_label(ui, t!("panel.materials.look"));
             // Top-down, as the fields: a grid centres a cell on the row's height of the frame
             // before, which a cell taller than a row would make drift.
-            ui.vertical(|ui| look_boxes(ui, doc, id, m, width, actions));
+            ui.vertical(|ui| {
+                let drop = crate::system::file::info_drop_target(ui.ctx(), id);
+                look_boxes(ui, doc, id, m, LookSlot::Faces, egui::vec2(width, TEXTURE_HEIGHT), (false, drop), actions);
+            });
             ui.end_row();
         }
     });

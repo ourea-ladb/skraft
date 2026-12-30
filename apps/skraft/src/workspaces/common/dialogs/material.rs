@@ -12,6 +12,8 @@ use skraft_model::{
     Price, PropTarget, Rated, Rates, Spec, Std, TypeSpec, Units, measure,
 };
 
+use skraft_tools::texture::{LookSlot, ready_cores};
+
 pub use super::draft::Answer;
 use super::draft::DraftOps;
 use crate::commands::Action;
@@ -20,15 +22,12 @@ use crate::kit::widgets::{
     AttrEvent, AttrRow, AttrTexts, FieldLook, Form, FormField, FormValue, ModalBox, PresetMenu, Reset, SizeEvent, SizeRow, SizeTexts,
     StdKey, confirm_buttons, form, form_columns, live_area, live_field, live_link, move_row, size_input, size_list, std_attributes,
 };
-use crate::workspaces::common::cards::{
-    color_field, family_label, grain_arrow, kind_icon, kind_label, props, sequence_list, texture_field,
-};
+use crate::workspaces::common::cards::{color_field, family_label, kind_icon, kind_label, look_boxes, props, sequence_list};
 
 /// The description's height, in lines.
 const DESCRIPTION_ROWS: usize = 3;
-/// The heights of the colour's and the texture's boxes on « Apparence » (points).
-const COLOR_HEIGHT: f32 = 96.0;
-const TEXTURE_HEIGHT: f32 = 200.0;
+/// The height of every colour's and texture's box on « Apparence » (points).
+const LOOK_HEIGHT: f32 = 88.0;
 /// The room a form keeps after its fields for a list's « − » (points): what a block leaves.
 const TOOLS_ROOM: f32 = 26.0;
 /// The box's content width (points): the standards' lists and the values' rows at ease.
@@ -125,6 +124,8 @@ struct Texts {
     densities: Vec<RateText<(MassUnit, Per)>>,
     /// The texture's size.
     texture: [String; 2],
+    /// Its core's.
+    core_texture: [String; 2],
     /// A coat's intensity, in %.
     intensity: String,
 }
@@ -189,6 +190,8 @@ impl Dialog {
                     | (Operation::SetMaterialRates { .. }, Operation::SetMaterialRates { .. })
                     | (Operation::SetCoat { .. }, Operation::SetCoat { .. })
                     | (Operation::SetMaterialNotes { .. }, Operation::SetMaterialNotes { .. })
+                    // Not one that brought its image, which the next may still show.
+                    | (Operation::SetCore { image: None, .. }, Operation::SetCore { .. })
             )
         };
         self.draft.apply(op, same);
@@ -232,6 +235,7 @@ impl Dialog {
             std::iter::once(default).chain(at).collect()
         }
         let imperial = units.is_imperial();
+        let texture_size = |slot: LookSlot| slot.texture(m).map(|t| t.size.map(|x| units.exact_number(x))).unwrap_or_default();
         self.texts = Texts {
             from: Some(m.spec.clone()),
             name,
@@ -247,7 +251,8 @@ impl Dialog {
                 |d: &Density| (d.value, (d.mass, d.per)),
                 if imperial { (MassUnit::Lb, Per::Ft3) } else { (MassUnit::Kg, Per::M3) },
             ),
-            texture: m.texture().map(|t| t.size.map(|x| units.exact_number(x))).unwrap_or_default(),
+            texture: texture_size(LookSlot::Faces),
+            core_texture: texture_size(LookSlot::Core),
             intensity: m.coat().map(|(_, i)| skraft_i18n::number(&format!("{}", (i * 100.0).round()))).unwrap_or_default(),
         };
     }
@@ -453,30 +458,20 @@ impl Dialog {
         // Images carried over the window: one dropped is the texture's.
         let drop = crate::system::file::hovered_images(ui.ctx());
         form(ui, |f| {
-            let size = |ui: &egui::Ui, height: f32| egui::vec2(ui.available_width() - TOOLS_ROOM, height);
-            let color = if m.texture().is_some() { t!("panel.materials.color_mean") } else { t!("panel.materials.color") };
-            f.block(&color, |ui| color_field(ui, id, m, size(ui, COLOR_HEIGHT), actions));
             // A finish has its colour alone (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
-            if m.family() != Family::Finish {
-                f.block(&t!("panel.materials.texture"), |ui| {
-                    ui.vertical(|ui| {
-                        let size = size(ui, TEXTURE_HEIGHT);
-                        texture_field(ui, doc, id, m, size, drop, actions);
-                        // Only on what has a grain: its parts' way, « Sens du fil ».
-                        if m.texture().is_some() && directed(&m.spec.type_spec()) == Some(true) {
-                            grain_arrow(ui, size.x);
-                        }
-                    })
+            if m.family() == Family::Finish {
+                f.block(&t!("panel.materials.color"), |ui| color_field(ui, id, m, LookSlot::Faces, look_size(ui), actions));
+            } else {
+                // The grain's way only on what has one.
+                let grain = directed(&m.spec.type_spec()) == Some(true);
+                f.block(&t!("panel.materials.look"), |ui| {
+                    look_boxes(ui, doc, id, m, LookSlot::Faces, look_size(ui), (grain, drop), actions);
                 });
                 if m.texture().is_some() {
-                    let units = &doc.settings().units;
-                    let unit = units.length.symbol().to_owned();
-                    let (w, h) = (t!("panel.materials.texture_width"), t!("panel.materials.texture_height"));
-                    let [tw, th] = &mut texts.texture;
-                    let bad = length(tw, units).is_none_or(|x| x <= 0.0) || length(th, units).is_none_or(|x| x <= 0.0);
-                    f.row(&t!("material_box.texture_size"), false, |ui| {
-                        size_input(ui, &format!("{ID}:texture_size"), &unit, [&w, &h], vec![tw, th], bad)
-                    });
+                    texture_size_row(f, &mut texts.texture, &doc.settings().units, "texture_size");
+                }
+                if m.kind().has_core() {
+                    core_rows(f, doc, id, m, &mut texts.core_texture, actions);
                 }
             }
             if m.kind() == MaterialKind::Coat
@@ -602,7 +597,8 @@ impl Dialog {
         let Ok(m) = self.draft.document().material(self.material) else { return false };
         let units = &self.draft.document().settings().units;
         let t = &self.texts;
-        let texture = m.texture().is_some() && t.texture.iter().any(|x| length(x, units).is_none_or(|x| x <= 0.0));
+        let wrong = |slot: LookSlot, size: &[String; 2]| slot.texture(m).is_some() && wrong_size(size, units);
+        let texture = wrong(LookSlot::Faces, &t.texture) || wrong(LookSlot::Core, &t.core_texture);
         let coat = m.kind() == MaterialKind::Coat && percent(&t.intensity).is_none();
         texture || coat
     }
@@ -685,13 +681,15 @@ impl Dialog {
                 }
             }
         }
-        // Its texture's size, a coat's intensity.
-        if let Some(texture) = m.texture()
-            && let [Some(w), Some(h)] = t.texture.each_ref().map(|x| length(x, &units).filter(|x| *x > 0.0))
-            && [w, h] != texture.size
-        {
-            let texture = Some(skraft_model::Texture { size: [w, h], ..texture.clone() });
-            ops.push(Operation::SetTexture { material: id, texture, image: None, color: None });
+        // Its textures' sizes, a coat's intensity.
+        for (slot, size) in [(LookSlot::Faces, &t.texture), (LookSlot::Core, &t.core_texture)] {
+            if let Some(texture) = slot.texture(m)
+                && let [Some(w), Some(h)] = size.each_ref().map(|x| length(x, &units).filter(|x| *x > 0.0))
+                && [w, h] != texture.size
+            {
+                let texture = Some(skraft_model::Texture { size: [w, h], ..texture.clone() });
+                ops.push(slot.set_texture(id, m, texture, None, None));
+            }
         }
         if let Some((blend, intensity)) = m.coat()
             && let Some(p) = percent(&t.intensity)
@@ -709,6 +707,104 @@ impl Dialog {
         if let Ok(m) = self.draft.document().material(self.material) {
             self.texts.from = Some(m.spec.clone());
         }
+    }
+}
+
+/// Whether a texture's size, as typed, cannot be one.
+fn wrong_size(size: &[String; 2], units: &Units) -> bool {
+    size.iter().any(|x| length(x, units).is_none_or(|x| x <= 0.0))
+}
+
+/// A texture's real size, `texts` its width and height; its handle `<box>:<handle>`.
+fn texture_size_row(f: &mut Form, texts: &mut [String; 2], units: &Units, handle: &str) {
+    let unit = units.length.symbol().to_owned();
+    let (w, h) = (t!("panel.materials.texture_width"), t!("panel.materials.texture_height"));
+    let bad = wrong_size(texts, units);
+    let [tw, th] = texts;
+    f.row(&t!("material_box.texture_size"), false, |ui| size_input(ui, &format!("{ID}:{handle}"), &unit, [&w, &h], vec![tw, th], bad));
+}
+
+/// What the item shows where it is cut (docs/render/look.md#cores) — a sheet's « Âme », solid
+/// wood's « Bois de bout » —: none, one ready to use, or the user's own; then its colour and
+/// its texture, changed as the faces' are.
+fn core_rows(f: &mut Form, doc: &Document, id: Id, m: &Material, size_texts: &mut [String; 2], actions: &mut Vec<Action>) {
+    let solid = m.kind() == MaterialKind::Solid;
+    let (label, help) = if solid {
+        (t!("panel.materials.core.end_grain"), t!("panel.materials.core.end_grain_tip"))
+    } else {
+        (t!("panel.materials.core.sheet"), t!("panel.materials.core.sheet_tip"))
+    };
+    let ready: Vec<_> = ready_cores(m.kind()).collect();
+    // A ready one resized or turned is still that one: its image tells, or its colour alone.
+    let is = |r: &skraft_tools::texture::ReadyCore| {
+        m.core().is_some_and(|c| match (&c.texture, &r.core.texture) {
+            (Some(a), Some(b)) => a.image == b.image,
+            (None, None) => c.color == r.core.color,
+            _ => false,
+        })
+    };
+    let own = ready.len() + 1;
+    let chosen = match m.core() {
+        None => 0,
+        Some(_) => ready.iter().position(|r| is(r)).map_or(own, |k| k + 1),
+    };
+    let none = if solid { t!("panel.materials.none_material") } else { t!("panel.materials.none") };
+    let value = |label: String| FormValue { label, help: help.clone(), enabled: true };
+    let mut values = vec![value(none)];
+    values.extend(ready.iter().map(|r| value(core_label(r.key))));
+    values.push(value(t!("panel.materials.core.own")));
+    if let Some(k) = f.list(&label, &values, chosen, &format!("{ID}:core")) {
+        actions.push(Action::apply(match k {
+            0 => Operation::SetCore { material: id, core: None, image: None },
+            // The user's own starts from a colour: a ready image's mean, the image taken off;
+            // else the faces' (a ready colour kept would still be that ready one).
+            k if k == own => {
+                let textured = LookSlot::Core.texture(m).is_some();
+                LookSlot::Core.set_color(id, m, if textured { LookSlot::Core.color(m) } else { m.color })
+            }
+            k => ready[k - 1].op(id),
+        }));
+    }
+    let Some(core) = m.core() else { return };
+    f.under(|f| {
+        f.block(&t!("panel.materials.look"), |ui| {
+            look_boxes(ui, doc, id, m, LookSlot::Core, look_size(ui), (false, false), actions);
+        });
+        if core.texture.is_none() {
+            return;
+        }
+        // Solid wood: one image for every wood, its rings in the faces' colour. A sheet: an image
+        // alike in every direction, on the pockets' bottoms too.
+        let (label, values, tip, on, handle) = if solid {
+            let values = [t!("panel.materials.core.tint_image"), t!("panel.materials.core.tint_faces")];
+            (t!("panel.materials.core.tint"), values, t!("panel.materials.core.tint_tip"), core.tinted, "core_tint")
+        } else {
+            let values = [t!("panel.materials.color_mean"), t!("panel.materials.texture")];
+            (t!("panel.materials.core.bottoms"), values, t!("panel.materials.core.bottoms_tip"), core.uniform, "core_bottoms")
+        };
+        let values = values.map(|label| FormValue { label, help: tip.clone(), enabled: true });
+        if let Some(k) = f.list(&label, &values, usize::from(on), &format!("{ID}:{handle}")) {
+            let mut core = core.clone();
+            *(if solid { &mut core.tinted } else { &mut core.uniform }) = k == 1;
+            actions.push(Action::apply(Operation::SetCore { material: id, core: Some(core), image: None }));
+        }
+        texture_size_row(f, size_texts, &doc.settings().units, "core_texture_size");
+    });
+}
+
+/// The room of a look's two boxes, across the fields.
+fn look_size(ui: &egui::Ui) -> egui::Vec2 {
+    egui::vec2(ui.available_width() - TOOLS_ROOM, LOOK_HEIGHT)
+}
+
+/// A ready core's name.
+fn core_label(key: &str) -> String {
+    match key {
+        "chipboard" => t!("panel.materials.core.chipboard"),
+        "mdf" => t!("panel.materials.core.mdf"),
+        "plywood" => t!("panel.materials.core.plywood"),
+        "end_grain" => t!("panel.materials.core.rings"),
+        other => other.to_owned(),
     }
 }
 

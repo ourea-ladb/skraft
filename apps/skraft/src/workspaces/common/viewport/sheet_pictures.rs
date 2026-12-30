@@ -121,6 +121,7 @@ impl Viewport {
                 theme,
                 palette: &colours.palette,
                 textures: &colours.textures,
+                cores: &colours.cores,
                 overlays: &colours.overlays,
                 slots: &self.slots,
                 // Its points as large in the view, its picture coarser.
@@ -176,6 +177,7 @@ impl Viewport {
             theme,
             palette: &colours.palette,
             textures: &colours.textures,
+            cores: &colours.cores,
             overlays: &colours.overlays,
             slots: &self.slots,
             ppp,
@@ -197,6 +199,7 @@ struct SheetLook<'a> {
     theme: &'a Theme,
     palette: &'a [[f32; 4]],
     textures: &'a [[f32; 4]],
+    cores: &'a [render::Core],
     overlays: &'a [[f32; 4]],
     slots: &'a HashMap<Seen, u32>,
     ppp: f32,
@@ -217,7 +220,7 @@ fn draw_sheet_picture(
     w: &crate::workspaces::drawing::sheet::Wanted,
     picture: &render::Picture,
 ) {
-    let (theme, palette, textures, overlays, ppp) = (look.theme, look.palette, look.textures, look.overlays, look.ppp);
+    let (theme, palette, textures, cores, overlays, ppp) = (look.theme, look.palette, look.textures, look.cores, look.overlays, look.ppp);
     let batches = batches_of(renderer, look.slots, scene, &w.parts);
     // Its lines over everything: the visible ones dark, the hidden ones grey and dashed.
     let mut overlay = Vec::new();
@@ -245,8 +248,9 @@ fn draw_sheet_picture(
     }
     // White whatever the light: each colour far over it.
     let bleached = vec![BLEACHED; if w.white { palette.len() } else { 0 }];
-    let (palette, textures, overlays) = if w.white { (&bleached[..], &[][..], &[][..]) } else { (palette, textures, overlays) };
-    let mut frame = super::stills::still_frame(theme, (palette, textures, overlays), w.camera.0, w.camera.1, &batches, ppp);
+    let (palette, textures, cores, overlays) =
+        if w.white { (&bleached[..], &[][..], &[][..], &[][..]) } else { (palette, textures, cores, overlays) };
+    let mut frame = super::stills::still_frame(theme, (palette, textures, cores, overlays), w.camera.0, w.camera.1, &batches, ppp);
     // The paper's ground; its lines over the picture.
     frame.background = [1.0, 1.0, 1.0];
     if w.white {

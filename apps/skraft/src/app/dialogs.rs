@@ -413,8 +413,8 @@ impl SkraftApp {
                 Action::MaterialPreset(m, event) => {
                     super::command_run::material_preset_op(&mut self.prefs, &mut self.toasts, dialog.draft(), m, event)
                 }
-                Action::PickTexture(m) => {
-                    crate::system::file::pick_texture(dialog.doc, m, &self.inbox, ctx);
+                Action::PickTexture(m, slot) => {
+                    crate::system::file::pick_texture(dialog.doc, m, slot, &self.inbox, ctx);
                     None
                 }
                 _ => None,

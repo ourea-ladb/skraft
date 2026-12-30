@@ -237,8 +237,9 @@ fn looks_of(e: &Editor, parts: &[(Id, Vec<Placed>)]) -> u64 {
     let used = materials_of(e, parts);
     for (id, m) in e.document().materials().filter(|(id, _)| used.contains(id)) {
         (id.0, m.color, m.coat().map(|(b, i)| (b, i.to_bits()))).hash(&mut h);
-        if let Some(t) = m.texture() {
-            (&t.image, t.size.map(f64::to_bits), t.rotation.to_bits()).hash(&mut h);
+        m.core().map(|c| (c.color, c.tinted, c.uniform)).hash(&mut h);
+        for t in [m.texture(), m.core().and_then(|c| c.texture.as_ref())] {
+            t.map(|t| (&t.image, t.size.map(f64::to_bits), t.rotation.to_bits())).hash(&mut h);
         }
     }
     h.finish()
@@ -264,7 +265,7 @@ fn materials_of(e: &Editor, parts: &[(Id, Vec<Placed>)]) -> std::collections::BT
 pub fn images_of(e: &Editor, parts: &[(Id, Vec<Placed>)]) -> Arc<[String]> {
     let used = materials_of(e, parts);
     let mut images: Vec<String> =
-        e.document().materials().filter(|(id, _)| used.contains(id)).filter_map(|(_, m)| m.texture().map(|t| t.image.clone())).collect();
+        e.document().materials().filter(|(id, _)| used.contains(id)).flat_map(|(_, m)| m.textures()).map(|t| t.image.clone()).collect();
     images.sort();
     images.dedup();
     images.into()

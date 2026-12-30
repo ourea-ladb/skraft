@@ -34,8 +34,11 @@ struct Globals {
 @group(0) @binding(0) var<uniform> g: Globals;
 // The colours faces and placements refer to (linear RGB).
 @group(0) @binding(1) var<storage, read> palette: array<vec4<f32>>;
-// Each palette entry's texture (docs/render/look.md#textures): x its layer (< 0: none), y and z
-// the inverse of its width and height (mm), w its rotation (radians).
+// Four per palette entry. At 4i its texture (docs/render/look.md#textures): x its layer (< 0:
+// none), y and z the inverse of its width and height (mm), w its rotation (radians). Then what
+// it shows where it is cut (lib.rs's `Core`): at 4i + 1 its texture, alike; at 4i + 2 its mean
+// colour, w where it shows (0 nowhere, 1 a sheet's core, 2 a solid wood's end grain); at
+// 4i + 3 what its texture is multiplied by, w 1 when it shows on a groove's bottom too.
 @group(0) @binding(2) var<storage, read> textures: array<vec4<f32>>;
 @group(0) @binding(3) var texture_layers: texture_2d_array<f32>;
 @group(0) @binding(4) var texture_sampler: sampler;
@@ -60,7 +63,8 @@ struct Instance {
     @location(9) n1: vec4<f32>,
     @location(10) n2: vec4<f32>,
     @location(11) tint: vec4<f32>,
-    @location(12) material: u32,
+    // Its palette entry, then the bits of its outer planes' heights (mm; both 0: no core to show).
+    @location(12) material: vec3<u32>,
     // From the mesh's coordinates to those of its texture's projection: columns, the
     // translation in their `w`.
     @location(13) t0: vec4<f32>,
@@ -111,6 +115,7 @@ struct FaceOut {
     // In the axes of the part it shows: a texture's projection (`textured`).
     @location(8) local: vec3<f32>,
     @location(9) local_normal: vec3<f32>,
+    @location(10) @interpolate(flat) outer: vec2<f32>,
 };
 
 // The palette entry a face shows: its own paint, else its placement's material; the placement's
@@ -137,42 +142,19 @@ fn vs_face(@location(0) pos: vec3<f32>, @location(1) normal: vec3<f32>, @locatio
     let texture = mat3x3<f32>(inst.t0.xyz, inst.t1.xyz, inst.t2.xyz);
     out.local = texture * pos + vec3<f32>(inst.t0.w, inst.t1.w, inst.t2.w);
     out.local_normal = texture * normal;
-    out.colour = colour_of(paint, inst.material);
+    out.colour = colour_of(paint, inst.material.x);
+    out.outer = bitcast<vec2<f32>>(inst.material.yz);
     return out;
 }
 
-// The colour of a front face of palette entry `i` with a texture: its image projected on the
-// face in its part's axes along the axis it most faces (a box projection), its width along the
-// part's length, its red axis — across it on the end grain —, at its real size, turned by its
-// rotation. Its mip level from the size of a pixel on the face (distance and slant), not from
-// derivatives: they would need a uniform control flow. Without a texture, `base`.
-fn textured(in: FaceOut, base: vec3<f32>) -> vec3<f32> {
-    let i = in.colour;
-    if (i == NO_MATERIAL || i >= arrayLength(&textures)) {
-        return base;
-    }
-    let t = textures[i];
-    if (t.x < 0.0) {
-        return base;
-    }
-    let a = abs(in.local_normal);
-    var facing = 2u;
-    if (a.x >= a.y && a.x >= a.z) {
-        facing = 0u;
-    } else if (a.y >= a.z) {
-        facing = 1u;
-    }
-    var u_axis = 0u;
-    var v_axis = 3u - facing;
-    if (facing == 0u) {
-        u_axis = 1u;
-        v_axis = 2u;
-    }
-    let p = in.local;
-    let flat_uv = vec2<f32>(p[u_axis] * t.y, p[v_axis] * t.z);
+// The image of `t` at `at` (mm, in the face's plane), turned by its rotation, `shift` (in
+// images) further. Its mip level from the size of a pixel on the face (distance and slant), not
+// from derivatives: they would need a uniform control flow.
+fn sampled(in: FaceOut, t: vec4<f32>, at: vec2<f32>, shift: f32) -> vec3<f32> {
+    let flat_uv = at * t.yz;
     let c = cos(t.w);
     let s = sin(t.w);
-    let uv = vec2<f32>(c * flat_uv.x - s * flat_uv.y, s * flat_uv.x + c * flat_uv.y);
+    let uv = vec2<f32>(c * flat_uv.x - s * flat_uv.y, s * flat_uv.x + c * flat_uv.y) + shift;
     // A pixel's footprint on the face (mm), in texels.
     let pixel = 2.0 / (g.proj[1][1] * g.viewport.y);
     var size = pixel;
@@ -185,6 +167,62 @@ fn textured(in: FaceOut, base: vec3<f32>) -> vec3<f32> {
     let texels = size / slant * max(t.y, t.z) * side;
     let lod = max(log2(max(texels, 1e-6)), 0.0);
     return textureSampleLevel(texture_layers, texture_sampler, uv, i32(t.x), lod).rgb;
+}
+
+// The colour of a front face of palette entry `i`: its image projected on the face in its
+// part's axes along the axis it most faces (a box projection), its width along the part's
+// length, its red axis — across it on the end grain —, at its real size; `base` without one.
+// Where the material shows its cut, its core instead (`Core`).
+fn textured(in: FaceOut, base: vec3<f32>) -> vec3<f32> {
+    let i = in.colour;
+    if (i == NO_MATERIAL || 4u * i + 3u >= arrayLength(&textures)) {
+        return base;
+    }
+    let t = textures[4u * i];
+    let core = textures[4u * i + 1u];
+    let cut_colour = textures[4u * i + 2u];
+    let n = normalize(in.local_normal);
+    let a = abs(n);
+    let p = in.local;
+
+    // How much of the cut shows.
+    var cut_share = 0.0;
+    if (cut_colour.w == 1.0 && in.outer.y > in.outer.x) {
+        // A sheet: everything but its two outer planes (a groove's bottom is core).
+        let outer = a.z > 0.999 && (p.z > in.outer.y - 0.05 || p.z < in.outer.x + 0.05);
+        cut_share = select(1.0, 0.0, outer);
+    } else if (cut_colour.w == 2.0) {
+        // Solid wood: the faces cutting the grain at 30 degrees or more, a mitre's included;
+        // blended about it, for a hole's wall.
+        cut_share = smoothstep(0.42, 0.58, a.x);
+    }
+
+    var under = base;
+    if (t.x >= 0.0 && cut_share < 1.0) {
+        var at = p.xy;
+        if (a.x >= a.y && a.x >= a.z && cut_colour.w != 2.0) {
+            at = p.yz;
+        } else if (a.y >= a.z) {
+            at = p.xz;
+        }
+        under = sampled(in, t, at, 0.0);
+    }
+    if (cut_share <= 0.0) {
+        return under;
+    }
+    var inside = cut_colour.rgb;
+    let gain = textures[4u * i + 3u];
+    // A groove's bottom: the image when it is alike in every direction, never a plywood's
+    // layers, the mean colour there.
+    let bottom = cut_colour.w == 1.0 && a.z >= 0.7071;
+    if (core.x >= 0.0 && (!bottom || gain.w > 0.5)) {
+        // Its middle on the thickness's.
+        let q = vec3<f32>(p.xy, p.z - (in.outer.x + in.outer.y) / 2.0);
+        // End grain always seen along the length: an oblique cut stretches the rings.
+        let at = select(select(q.xz, q.yz, cut_colour.w == 2.0 || a.x >= a.y), q.xy, bottom);
+        inside = sampled(in, core, at, 0.5) * gain.rgb;
+    }
+    return mix(under, inside, cut_share);
 }
 
 // What is under, `x`, with palette entry `i`'s finish over it.
@@ -652,7 +690,7 @@ fn band(vi: u32, inst: Instance, outline: bool, all: bool) -> EdgeOut {
     out.tint = inst.tint;
     out.ink = select(vec4<f32>(g.edge.rgb, 1.0), g.edge_soft, soft);
     // As its face's (`vs_face`), the one of its two turned to the eye.
-    out.colour = colour_of(paint_of(select(seg.n2.w, seg.n1.w, front1 || seg.n2.w == 0.0)), inst.material);
+    out.colour = colour_of(paint_of(select(seg.n2.w, seg.n1.w, front1 || seg.n2.w == 0.0)), inst.material.x);
     out.world = select(pa.xyz, pb.xyz, corner.x > 0.5);
     // Its dashes: in model units along the edge, a power of two near the period on screen (the
     // same from one segment to the next), so they follow it as the view turns.
