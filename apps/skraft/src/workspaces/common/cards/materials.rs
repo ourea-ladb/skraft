@@ -360,6 +360,8 @@ const THUMB_SIZE: u32 = 256;
 struct Thumbs {
     decoded: HashMap<String, Option<egui::ColorImage>>,
     made: HashMap<(String, u8), egui::TextureHandle>,
+    /// The last tint of each ([`tinted_thumbnail`]), its gain.
+    tinted: HashMap<(String, u8), ([f32; 3], egui::TextureHandle)>,
     asked: HashSet<String>,
     decoder: Decoder,
 }
@@ -397,6 +399,32 @@ pub(crate) fn thumbnail(ctx: &egui::Context, doc: &Document, id: &str, quarter: 
             thumbs.decoder.ask(ctx, id.to_owned(), asset.bytes.clone(), Size::Fit(THUMB_SIZE));
         }
         None
+    })
+}
+
+/// [`thumbnail`], its colours multiplied by `gain` (linear), as a tinted core's on the parts
+/// (docs/render/look.md#cores).
+pub(crate) fn tinted_thumbnail(ctx: &egui::Context, doc: &Document, id: &str, quarter: u8, gain: [f32; 3]) -> Option<egui::TextureHandle> {
+    let plain = thumbnail(ctx, doc, id, quarter)?;
+    if gain == [1.0; 3] {
+        return Some(plain);
+    }
+    THUMBS.with_borrow_mut(|thumbs| {
+        let key = (id.to_owned(), quarter % 4);
+        if let Some((g, made)) = thumbs.tinted.get(&key)
+            && *g == gain
+        {
+            return Some(made.clone());
+        }
+        let image = turn(thumbs.decoded.get(id)?.as_ref()?, quarter % 4);
+        let curves = gain.map(|g| -> [u8; 256] { std::array::from_fn(|c| skraft_theme::srgb_byte(skraft_theme::linear(c as u8) * g)) });
+        let tint =
+            |p: &egui::Color32| egui::Color32::from_rgb(curves[0][p.r() as usize], curves[1][p.g() as usize], curves[2][p.b() as usize]);
+        let pixels = image.pixels().iter().map(tint).collect();
+        let image = egui::ColorImage::new(image.resolution(), pixels).with_source_size(image.source_size());
+        let made = ctx.load_texture(format!("tinted {id} {quarter}"), image, egui::TextureOptions::LINEAR);
+        thumbs.tinted.insert(key, (gain, made.clone()));
+        Some(made)
     })
 }
 

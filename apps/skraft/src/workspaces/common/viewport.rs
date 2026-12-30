@@ -5,11 +5,12 @@ use std::collections::HashMap;
 
 use glam::{DMat4, DVec2};
 use skraft_i18n::t;
-use skraft_model::{Coat, Id, Seen, compose};
+use skraft_model::{Coat, Id, MaterialKind, Seen, compose};
 use skraft_render as render;
 use skraft_theme::{Rgba, Theme};
 use skraft_tools::draw;
 use skraft_tools::navigation::{Button, NavAction, Trigger};
+use skraft_tools::texture::core_look;
 use skraft_tools::{Editor, Look, Mark, Modifiers, ToolInput};
 
 use crate::kit::keys::modifiers;
@@ -227,17 +228,17 @@ fn then_fade(a: render::Tint, b: render::Tint) -> render::Tint {
     [mix(0), mix(1), mix(2), k]
 }
 
-/// The meshes of the open part's bodies, and from the world to the coordinates its texture is
+/// The meshes of the open part's bodies, the part's own, and from the world to the coordinates its texture is
 /// projected in when it is closed (its axes, about the centre of its mesh): a body's texture
 /// stays where the part shows it (docs/render/look.md#textures).
-fn open_part_texture(editor: &Editor) -> Option<(std::collections::HashSet<u64>, DMat4)> {
+fn open_part_texture(editor: &Editor) -> Option<(std::collections::HashSet<u64>, u64, DMat4)> {
     let scene = editor.scene();
     let recipe = scene.recipe()?;
     let path = editor.open_part_path()?.part_path();
     let (_, _, to_world) = editor.document().resolve_part(&path).ok()?;
     let origin = scene.definition_mesh(recipe.part).and_then(|d| d.parts.first()).map_or(glam::DVec3::ZERO, |p| p.mesh.origin);
     let keys = recipe.blanks.iter().chain(&recipe.tools).map(|b| b.key.0).collect();
-    Some((keys, DMat4::from_translation(-origin) * DMat4::from(to_world.inverse())))
+    Some((keys, recipe.part.0, DMat4::from_translation(-origin) * DMat4::from(to_world.inverse())))
 }
 
 impl Viewport {
@@ -946,7 +947,7 @@ impl Viewport {
     /// Goes on preparing the textures of `doc`, whatever draws it or not, and says how many of
     /// its images are done, out of all (docs/ui/loading.md).
     pub fn textures_progress(&mut self, ctx: &egui::Context, doc: &skraft_model::Document) -> (usize, usize) {
-        let mut ids: Vec<String> = doc.materials().filter_map(|(_, m)| m.texture().map(|t| t.image.clone())).collect();
+        let mut ids: Vec<String> = doc.materials().flat_map(|(_, m)| m.textures()).map(|t| t.image.clone()).collect();
         ids.sort();
         ids.dedup();
         self.images.update(ctx, doc, ids.iter());
@@ -967,13 +968,12 @@ impl Viewport {
     /// theme's default under nothing), the finish over it as `A·x + B`, its coats composed —
     /// then an open part's tools' colours, from the returned slot; and the textures' layers.
     fn colours(&self, doc: &skraft_model::Document, theme: &Theme) -> Colours {
-        let mut layers: Vec<String> = doc.materials().filter_map(|(_, m)| m.texture().map(|t| t.image.clone())).collect();
+        let mut layers: Vec<String> = doc.materials().flat_map(|(_, m)| m.textures()).map(|t| t.image.clone()).collect();
         layers.sort();
         layers.dedup();
         // Those not ready yet ([`Viewport::textures_progress`], every frame): their colour meanwhile.
         layers.retain(|id| self.images.get(id).is_some());
-        let texture = |m: &skraft_model::Material| {
-            let t = m.texture()?;
+        let texture = |t: &skraft_model::Texture| {
             let layer = layers.iter().position(|l| *l == t.image)?;
             Some(render::texture_entry(layer as u32, t.size, t.rotation))
         };
@@ -981,6 +981,7 @@ impl Viewport {
         let n = self.slots.len();
         let mut palette = vec![[0.0f32; 4]; n];
         let mut textures = vec![render::NO_TEXTURE; n];
+        let mut cores = vec![render::NO_CORE; n];
         let mut overlays = vec![render::NO_OVERLAY[0]; 2 * n];
         for (i, slot) in overlays.iter_mut().enumerate() {
             *slot = render::NO_OVERLAY[i % 2];
@@ -990,7 +991,18 @@ impl Viewport {
             match seen.under.and_then(|m| doc.material(m).ok()) {
                 Some(m) => {
                     palette[k] = linear(m.color);
-                    textures[k] = texture(m).unwrap_or(render::NO_TEXTURE);
+                    textures[k] = m.texture().and_then(texture).unwrap_or(render::NO_TEXTURE);
+                    if let (Some(c), Some(look)) = (m.core(), core_look(m)) {
+                        // A sheet's core, solid wood's end grain (docs/render/look.md#cores).
+                        let place = if m.kind() == MaterialKind::Solid { render::CORE_END_GRAIN } else { render::CORE_SHEET };
+                        let [r, g, b] = rgb(linear(look.color));
+                        let [gr, gg, gb] = look.gain;
+                        cores[k] = [
+                            c.texture.as_ref().and_then(texture).unwrap_or(render::NO_TEXTURE),
+                            [r, g, b, place],
+                            [gr, gg, gb, f32::from(c.uniform)],
+                        ];
+                    }
                 }
                 None => palette[k] = theme.face_front,
             }
@@ -1009,7 +1021,7 @@ impl Viewport {
         palette.push(theme.machining_failed);
         palette.push(theme.intersect);
         palette.push(theme.blank);
-        Colours { palette, textures, overlays, tool_slot, layers }
+        Colours { palette, textures, cores, overlays, tool_slot, layers }
     }
 
     /// What every picture of the shown document needs, kept up to date: each part's and face's
@@ -1142,7 +1154,7 @@ impl Viewport {
         if self.slots.len() != before {
             colours = self.colours(doc, theme);
         }
-        let Colours { palette, textures, overlays, tool_slot, .. } = colours;
+        let Colours { palette, textures, cores, overlays, tool_slot, .. } = colours;
         let renderer = self.renderer.as_mut()?;
         let fade: render::Tint = [background[0], background[1], background[2], theme.fade];
         let slots = &self.slots;
@@ -1150,45 +1162,44 @@ impl Viewport {
         // A machining's ghost, a little more opaque than a blank's.
         let machining = (theme.machining_opacity - theme.ghost_opacity).max(0.0);
         let in_part = open_part_texture(editor);
-        let batches: Vec<render::Batch> = view
-            .batches
-            .iter()
-            .map(|(def, places)| render::Batch {
-                key: def.0,
-                placements: places
-                    .iter()
-                    .map(|p| render::Placement {
-                        transform: DMat4::from(p.transform),
-                        tint: if p.faded { fade } else { render::NO_TINT },
-                        // Not what the eraser would take: that one as faint as any.
-                        opacity: if matches!(p.look, Look::Tool | Look::LinkedTool | Look::Intersect) && p.ghost && !p.faint_edges {
-                            machining
-                        } else {
-                            0.0
-                        },
-                        texture: in_part
-                            .as_ref()
-                            .filter(|(keys, _)| keys.contains(&def.0))
-                            .map(|(_, to_part)| *to_part * DMat4::from(p.transform)),
-                        material: match p.look {
-                            Look::Tool | Look::LinkedTool => tool_slot,
-                            Look::FailedTool => tool_slot + 1,
-                            Look::Intersect => tool_slot + 2,
-                            Look::Shape => slot(p.material),
-                            Look::Blank | Look::LinkedBlank => tool_slot + 3,
-                        },
-                    })
-                    .collect(),
-                ghost: places.iter().any(|p| p.ghost),
-                faint_edges: places.iter().any(|p| p.faint_edges),
-                dashed_edges: places.iter().any(|p| matches!(p.look, Look::LinkedTool | Look::LinkedBlank) && !p.faint_edges),
-                // The body a drawing tool makes: its faces, the tool drawing its lines.
-                faces_only: *def == skraft_tools::scene::BODY_GHOST_KEY,
-                // The body hovered in the navigator, its part closed, or the body a drawing tool
-                // makes inside the result drawn whole: its faces over everything.
-                over: places.iter().any(|p| p.over),
-            })
-            .collect();
+        let batches: Vec<render::Batch> =
+            view.batches
+                .iter()
+                .map(|(def, places)| render::Batch {
+                    key: def.0,
+                    placements: places
+                        .iter()
+                        .map(|p| render::Placement {
+                            transform: DMat4::from(p.transform),
+                            tint: if p.faded { fade } else { render::NO_TINT },
+                            // Not what the eraser would take: that one as faint as any.
+                            opacity: if matches!(p.look, Look::Tool | Look::LinkedTool | Look::Intersect) && p.ghost && !p.faint_edges {
+                                machining
+                            } else {
+                                0.0
+                            },
+                            texture: in_part.as_ref().filter(|(keys, ..)| keys.contains(&def.0)).map(|(_, part, to_part)| {
+                                render::TextureFrame { to_part: *to_part * DMat4::from(p.transform), part: *part }
+                            }),
+                            material: match p.look {
+                                Look::Tool | Look::LinkedTool => tool_slot,
+                                Look::FailedTool => tool_slot + 1,
+                                Look::Intersect => tool_slot + 2,
+                                Look::Shape => slot(p.material),
+                                Look::Blank | Look::LinkedBlank => tool_slot + 3,
+                            },
+                        })
+                        .collect(),
+                    ghost: places.iter().any(|p| p.ghost),
+                    faint_edges: places.iter().any(|p| p.faint_edges),
+                    dashed_edges: places.iter().any(|p| matches!(p.look, Look::LinkedTool | Look::LinkedBlank) && !p.faint_edges),
+                    // The body a drawing tool makes: its faces, the tool drawing its lines.
+                    faces_only: *def == skraft_tools::scene::BODY_GHOST_KEY,
+                    // The body hovered in the navigator, its part closed, or the body a drawing tool
+                    // makes inside the result drawn whole: its faces over everything.
+                    over: places.iter().any(|p| p.over),
+                })
+                .collect();
         let highlights: Vec<render::Highlight> = view
             .highlights
             .iter()
@@ -1205,8 +1216,8 @@ impl Viewport {
                     face: h.face,
                     texture: in_part
                         .as_ref()
-                        .filter(|(keys, _)| keys.contains(&h.definition.0))
-                        .map(|(_, to_part)| *to_part * DMat4::from(h.transform)),
+                        .filter(|(keys, ..)| keys.contains(&h.definition.0))
+                        .map(|(_, part, to_part)| render::TextureFrame { to_part: *to_part * DMat4::from(h.transform), part: *part }),
                 }
             })
             .collect();
@@ -1257,6 +1268,7 @@ impl Viewport {
             grid: rgb(theme.grid),
             palette: &palette,
             textures: &textures,
+            cores: &cores,
             overlays: &overlays,
             edges: true,
             silhouettes: display.silhouettes,
@@ -1356,6 +1368,7 @@ fn unblend(black: &[u8], white: &[u8]) -> Vec<u8> {
 struct Colours {
     palette: Vec<[f32; 4]>,
     textures: Vec<[f32; 4]>,
+    cores: Vec<render::Core>,
     overlays: Vec<[f32; 4]>,
     /// The first of an open part's bodies' entries: a machining, one that failed, an
     /// intersection, a blank.

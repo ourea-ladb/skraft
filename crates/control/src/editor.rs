@@ -3,7 +3,8 @@
 
 use glam::{DMat3, DVec2, DVec3};
 use serde_json::{Value, json};
-use skraft_model::{Asset, Id, Material, Operation, PlacedPart};
+use skraft_model::{Asset, Core, Id, Material, Operation, PlacedPart};
+use skraft_tools::texture::LookSlot;
 use skraft_tools::{Editor, Key, Modifiers, OptionValue, PilotPoint, Projection, StandardView, ToolInput, ToolKind};
 
 use crate::json::{self, v3};
@@ -13,8 +14,8 @@ use crate::params::{
     ToolInputParams, ToolStateParams, ViewName,
 };
 use crate::params::{CloseParams, OpenParams, OptionInput, OptionSetting, SelectParams};
+use crate::params::{CoreInput, KindName, MaterialAddParams, MaterialChooseParams, MaterialEditParams, MaterialParams, TextureInput};
 use crate::params::{FailuresParams, LogParams, RecordAction, RecordParams};
-use crate::params::{KindName, MaterialAddParams, MaterialChooseParams, MaterialEditParams, MaterialParams, TextureInput};
 use crate::{Answer, Call, Error, Outcome};
 
 /// Answers `call` if it is one of the editor's methods (`model.*`, `tool.*`, `view.*`,
@@ -420,11 +421,8 @@ fn materials(e: &Editor) -> Value {
                 "family": m.family(),
                 "kind": m.kind(),
                 "color": m.color,
-                "texture": m.texture().map(|t| json!({
-                    "image": t.image,
-                    "size": t.size,
-                    "rotation_deg": t.rotation.to_degrees(),
-                })),
+                "texture": m.texture().map(texture_json),
+                "core": m.core().map(|c| json!({ "color": c.color, "texture": c.texture.as_ref().map(texture_json), "tinted": c.tinted, "uniform": c.uniform })),
                 "description": m.description,
                 "url": m.url,
                 "count": counts.get(&id).copied().unwrap_or(0),
@@ -432,6 +430,10 @@ fn materials(e: &Editor) -> Value {
         })
         .collect();
     json!({ "revision": e.history().revision(), "chosen": e.paint_material().map(|m| m.0), "materials": list })
+}
+
+fn texture_json(t: &skraft_model::Texture) -> Value {
+    json!({ "image": t.image, "size": t.size, "rotation_deg": t.rotation.to_degrees() })
 }
 
 /// Applies `op` as the user's actions do (one undo, the journal's): its outcome.
@@ -485,7 +487,7 @@ fn material_edit(e: &mut Editor, p: &MaterialEditParams) -> Outcome {
     match &p.texture {
         None => {}
         Some(None) => ops.push(Operation::SetTexture { material: id, texture: None, image: None, color: None }),
-        Some(Some(t)) => ops.push(texture(e, id, &m, t)?),
+        Some(Some(t)) => ops.push(texture(e, id, &m, LookSlot::Faces, t)?),
     }
     if p.name.is_some() || p.color.is_some() {
         let textured = match &p.texture {
@@ -508,13 +510,56 @@ fn material_edit(e: &mut Editor, p: &MaterialEditParams) -> Outcome {
         let url = p.url.clone().unwrap_or_else(|| m.url.clone());
         ops.push(Operation::SetMaterialNotes { material: id, description, url });
     }
+    match &p.core {
+        None => {}
+        Some(None) => ops.push(Operation::SetCore { material: id, core: None, image: None }),
+        Some(Some(c)) => {
+            let kind = p.kind.map_or(m.kind(), Into::into);
+            // Another type drops the core it had.
+            let mut m = m.clone();
+            if kind != m.kind() {
+                m.spec.set_core(None);
+            }
+            ops.push(core(e, id, &m, kind, c)?);
+        }
+    }
     apply_all(e, "model.materials.edit", ops)?;
     Ok(material_state(e, Some(id)))
 }
 
-/// The operation giving `m` (`id`) the texture `t`: a new image (`path` or `data`), else its
+/// The operation giving `m` (`id`), of `kind` once changed, the core `c`.
+fn core(e: &Editor, id: Id, m: &Material, kind: skraft_model::MaterialKind, c: &CoreInput) -> Result<Operation, Error> {
+    let op = match (&c.ready, c.color, &c.texture) {
+        (Some(key), None, None) => {
+            let ready = skraft_tools::texture::ready_cores(kind).find(|r| r.key == key).ok_or_else(|| {
+                let keys: Vec<&str> = skraft_tools::texture::ready_cores(kind).map(|r| r.key).collect();
+                Error::Failed(format!("no core {key:?} for this type; it has: {}", keys.join(", ")))
+            })?;
+            ready.op(id)
+        }
+        (None, Some(color), None) if c.tinted != Some(true) && c.uniform != Some(true) => LookSlot::Core.set_color(id, m, color),
+        (None, None, Some(t)) => texture(e, id, m, LookSlot::Core, t)?,
+        (None, None, None) if (c.tinted.is_some() || c.uniform.is_some()) && LookSlot::Core.texture(m).is_some() => {
+            Operation::SetCore { material: id, core: m.core().cloned(), image: None }
+        }
+        _ => {
+            return Err(Error::BadParams(
+                "model.materials.edit: `core` takes one of `ready`, `color`, `texture`; `tinted` and `uniform` go with an image".into(),
+            ));
+        }
+    };
+    Ok(match op {
+        Operation::SetCore { material, core: Some(core), image } if core.texture.is_some() => {
+            let (tinted, uniform) = (c.tinted.unwrap_or(core.tinted), c.uniform.unwrap_or(core.uniform));
+            Operation::SetCore { material, core: Some(Core { tinted, uniform, ..core }), image }
+        }
+        op => op,
+    })
+}
+
+/// The operation giving `m` (`id`) the texture `t` in `slot`: a new image (`path` or `data`), else its
 /// own with another size or rotation.
-fn texture(e: &Editor, id: Id, m: &Material, t: &TextureInput) -> Result<Operation, Error> {
+fn texture(e: &Editor, id: Id, m: &Material, slot: LookSlot, t: &TextureInput) -> Result<Operation, Error> {
     let bytes = match (&t.path, &t.data) {
         (Some(_), Some(_)) => return Err(Error::BadParams("model.materials.edit: `texture` takes `path` or `data`, not both".into())),
         (Some(path), None) => Some(read_image(path)?),
@@ -533,6 +578,10 @@ fn texture(e: &Editor, id: Id, m: &Material, t: &TextureInput) -> Result<Operati
         (Operation::SetTexture { material, texture: Some(tex), image, color }, Some(deg)) => {
             Operation::SetTexture { material, texture: Some(skraft_model::Texture { rotation: deg.to_radians(), ..tex }), image, color }
         }
+        (Operation::SetCore { material, core: Some(Core { color, texture: Some(tex), tinted, uniform }), image }, Some(deg)) => {
+            let texture = Some(skraft_model::Texture { rotation: deg.to_radians(), ..tex });
+            Operation::SetCore { material, core: Some(Core { color, texture, tinted, uniform }), image }
+        }
         (op, _) => op,
     };
     match bytes {
@@ -541,16 +590,18 @@ fn texture(e: &Editor, id: Id, m: &Material, t: &TextureInput) -> Result<Operati
             if skraft_tools::texture::image_size(&image.bytes).is_none() {
                 return Err(Error::Failed("not an image: a PNG or a JPEG".into()));
             }
-            Ok(rotation(skraft_tools::texture::texture_op(e.document(), id, image, t.size)))
+            skraft_tools::texture::texture_op(e.document(), id, slot, image, t.size)
+                .map(rotation)
+                .ok_or_else(|| Error::Failed(format!("no material {}", id.0)))
         }
         None => {
-            let Some(current) = m.texture() else {
+            let Some(current) = slot.texture(m) else {
                 return Err(Error::BadParams(
                     "model.materials.edit: the material has no texture yet: give its image (`path` or `data`)".into(),
                 ));
             };
             let texture = skraft_model::Texture { size: t.size.unwrap_or(current.size), ..current.clone() };
-            Ok(rotation(Operation::SetTexture { material: id, texture: Some(texture), image: None, color: None }))
+            Ok(rotation(slot.set_texture(id, m, Some(texture), None, None)))
         }
     }
 }
@@ -1750,6 +1801,30 @@ mod tests {
         json_of(&mut e, "model.materials.edit", json!({ "material": id, "texture": null, "color": [1, 2, 3] }));
         let m = e.document().material(Id(id)).unwrap();
         assert_eq!((m.texture(), m.color), (None, [1, 2, 3]));
+
+        // Its core (docs/render/look.md#cores): ready, a colour, an image; dropped with the type.
+        let core = |e: &mut Editor| json_of(e, "model.materials.list", Value::Null)["materials"][0]["core"].clone();
+        assert_eq!(core(&mut e), Value::Null, "none by default");
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "core": { "ready": "end_grain" } }));
+        assert_eq!(core(&mut e)["texture"]["size"], json!([240.0, 240.0]));
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "core": { "texture": { "rotation_deg": 90 } } }));
+        assert_eq!((&core(&mut e)["texture"]["rotation_deg"], &core(&mut e)["tinted"]), (&json!(90.0), &json!(true)));
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "core": { "tinted": false } }));
+        assert_eq!(core(&mut e)["tinted"], json!(false));
+        assert!(failed(&mut e, "model.materials.edit", json!({ "material": id, "core": { "ready": "plywood" } })), "a sheet's");
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "kind": "sheet", "core": { "ready": "plywood" } }));
+        assert_eq!(core(&mut e)["uniform"], json!(false), "layers");
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "core": { "ready": "chipboard" } }));
+        assert_eq!(core(&mut e)["uniform"], json!(true));
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "core": { "uniform": false } }));
+        assert_eq!(core(&mut e)["uniform"], json!(false));
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "core": { "color": [9, 8, 7] } }));
+        assert_eq!(core(&mut e), json!({ "color": [9, 8, 7], "texture": null, "tinted": false, "uniform": false }));
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "core": { "texture": { "data": data } } }));
+        assert_eq!(core(&mut e)["texture"]["size"], json!([200.0, 100.0]));
+        assert!(failed(&mut e, "model.materials.edit", json!({ "material": id, "kind": "generic", "core": { "color": [1, 1, 1] } })));
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "core": null }));
+        assert_eq!(core(&mut e), Value::Null);
 
         // Chosen for « Peindre », then « Aucune ».
         assert_eq!(json_of(&mut e, "model.materials.choose", json!({ "material": id }))["chosen"], json!(id));

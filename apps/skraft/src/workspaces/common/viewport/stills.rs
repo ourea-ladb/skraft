@@ -171,11 +171,11 @@ const THUMBNAIL_BUDGET_MS: f64 = 6.0;
 pub const ISO_EYE: DVec3 = DVec3::new(1.0, -1.0, 1.0);
 
 /// The palette's colours, their textures and overlays, as [`render::Style`] takes them.
-type StillColours<'a> = (&'a [[f32; 4]], &'a [[f32; 4]], &'a [[f32; 4]]);
+type StillColours<'a> = (&'a [[f32; 4]], &'a [[f32; 4]], &'a [render::Core], &'a [[f32; 4]]);
 
 impl super::Colours {
     fn borrowed(&self) -> StillColours<'_> {
-        (&self.palette, &self.textures, &self.overlays)
+        (&self.palette, &self.textures, &self.cores, &self.overlays)
     }
 }
 
@@ -185,7 +185,7 @@ impl super::Colours {
 /// another ground sets its `background`.
 pub(super) fn still_frame<'a>(
     theme: &Theme,
-    (palette, textures, overlays): StillColours<'a>,
+    (palette, textures, cores, overlays): StillColours<'a>,
     view: DMat4,
     proj: glam::Mat4,
     batches: &'a [render::Batch],
@@ -200,6 +200,7 @@ pub(super) fn still_frame<'a>(
         grid: rgb(theme.grid),
         palette,
         textures,
+        cores,
         overlays,
         silhouettes: true,
         section: None,

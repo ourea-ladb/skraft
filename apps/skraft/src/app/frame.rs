@@ -1,6 +1,8 @@
 //! What each frame does around the documents' own drawing: what came in (the kernel, files,
 //! dialogs), the window's title and title bar, the windows over it, the toasts, the preferences.
 
+use skraft_tools::texture::LookSlot;
+
 use super::*;
 
 impl SkraftApp {
@@ -85,7 +87,7 @@ impl SkraftApp {
     pub(super) fn file_outcome(&mut self, outcome: file::Outcome) {
         match outcome {
             file::Outcome::Opened { name, bytes } => self.file_opened(name, bytes),
-            file::Outcome::TextureImage { doc, material, bytes } => self.texture_read(doc, material, bytes),
+            file::Outcome::TextureImage { doc, material, slot, bytes } => self.texture_read(doc, material, slot, bytes),
             file::Outcome::Written { path } => self.toasts.push(Note::success(t!("toast.written", file = file_name(&path)))),
             file::Outcome::Exported { path } => {
                 self.toasts.push(Note::success(t!("toast.written", file = file_name(&path))).with_action(t!("toast.open"), Act::Open(path)))
@@ -186,7 +188,7 @@ impl SkraftApp {
 
     /// An image picked for a material's texture: into the material's box when it is open on it
     /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
-    fn texture_read(&mut self, doc: DocId, material: skraft_model::Id, bytes: Vec<u8>) {
+    fn texture_read(&mut self, doc: DocId, material: skraft_model::Id, slot: LookSlot, bytes: Vec<u8>) {
         let Some(image) = skraft_model::Asset::new(bytes) else {
             self.toasts.push(Note::error(t!("toast.texture_failed"), t!("toast.texture_not_image")));
             return;
@@ -195,13 +197,15 @@ impl SkraftApp {
             && b.doc == doc
             && b.material == material
         {
-            let op = skraft_tools::texture::texture_op(b.draft(), material, image, None);
-            b.apply(op);
+            if let Some(op) = skraft_tools::texture::texture_op(b.draft(), material, slot, image, None) {
+                b.apply(op);
+            }
             return;
         }
         let Some(d) = self.docs.by_id_mut(doc) else { return };
-        let op = skraft_tools::texture::texture_op(d.editor.document(), material, image, None);
-        let _ = d.editor.apply(op);
+        if let Some(op) = skraft_tools::texture::texture_op(d.editor.document(), material, slot, image, None) {
+            let _ = d.editor.apply(op);
+        }
     }
 
     #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]

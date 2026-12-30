@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use crate::clipboard::BodyFragment;
 use crate::document::{
-    Behavior, BlendMode, Document, EntityPath, Family, GuideShape, Id, MaterialKind, Rates, Sign, Source, StdDim, Texture, TypeSpec,
+    Behavior, BlendMode, Core, Document, EntityPath, Family, GuideShape, Id, MaterialKind, Rates, Sign, Source, StdDim, Texture, TypeSpec,
     identity, is_identity,
 };
 use crate::drawing::{Border, Container, DrawnSheet, ElementKind, FieldOn, Paper, Projection};
@@ -552,6 +552,15 @@ pub enum Operation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         color: Option<[u8; 3]>,
     },
+    /// Gives `material` the core `core` (none: it shows its faces' look where it is cut,
+    /// docs/render/look.md#cores), its texture's image among the document's — `image` added to
+    /// them first, when given.
+    SetCore {
+        material: Id,
+        core: Option<Core>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        image: Option<Asset>,
+    },
     /// Adds the materials of another document — a `.skraftmat` ([`Document::materials_fragment`])
     /// —, their images and properties' definitions: one equal to a material here is that one.
     ImportMaterials { fragment: Arc<Document> },
@@ -796,6 +805,7 @@ impl Operation {
             Operation::PurgeMaterials => t!("operation.purge_materials"),
             Operation::SetProps { .. } => t!("operation.set_props"),
             Operation::SetTexture { .. } => t!("operation.set_texture"),
+            Operation::SetCore { .. } => t!("operation.set_core"),
             Operation::ImportMaterials { .. } => t!("operation.import_materials"),
             Operation::SetPropDef { .. } => t!("operation.set_prop_def"),
             Operation::PaintParts { .. } | Operation::PaintPart { .. } | Operation::PaintFaces { .. } => t!("operation.paint"),

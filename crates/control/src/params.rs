@@ -204,6 +204,33 @@ pub struct MaterialEditParams {
     /// changed; `null` takes it off.
     #[serde(default, deserialize_with = "present")]
     pub texture: Option<Option<TextureInput>>,
+    /// What it shows where it is cut (docs/render/look.md#cores), on a `sheet` (its core) or a
+    /// `solid` (its end grain) only: `null` takes it off. After `kind`, which drops it.
+    #[serde(default, deserialize_with = "present")]
+    pub core: Option<Option<CoreInput>>,
+}
+
+/// A core given through `model.materials.edit`: one ready to use, a colour or a texture.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CoreInput {
+    /// One ready to use: `chipboard`, `mdf`, `plywood` (a sheet's), `end_grain` (a
+    /// solid wood's, tinted).
+    #[serde(default)]
+    pub ready: Option<String>,
+    /// sRGB, 0 to 255: a colour alone.
+    #[serde(default)]
+    pub color: Option<[u8; 3]>,
+    /// An image, or the size or rotation of the one it has; a new one is 200 mm wide by default.
+    #[serde(default)]
+    pub texture: Option<TextureInput>,
+    /// Its image recoloured after the faces' colour (alone, or with `ready` or `texture`).
+    #[serde(default)]
+    pub tinted: Option<bool>,
+    /// Its image alike in every direction: shown on a sheet's pocket bottoms too, instead of
+    /// its mean colour (alone, or with `ready` or `texture`).
+    #[serde(default)]
+    pub uniform: Option<bool>,
 }
 
 /// A texture given through `model.materials.edit`.

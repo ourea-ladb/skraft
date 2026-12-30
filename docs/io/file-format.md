@@ -59,7 +59,8 @@ model.skraft
   name, in the document's JSON, [Body nodes](../model/bodies.md#body-nodes)); a part's shape
   with its own when the kernel named it (`face_names`, `face_names_of`).
 - **The images** ([Textures](../render/look.md#textures)): one entry each, its name its id
-  (128 bits of the BLAKE3 hash of its bytes) and its kind's extension, not compressed again;
+  (128 bits of the BLAKE3 hash of its bytes) and its kind's extension, not compressed again,
+  the faces' and the [cores](../render/look.md#cores)' alike;
   `document.json`'s `assets` names them with their kind (`"<id>": "jpeg"`). A file naming an
   image it does not have is refused.
 - **`thumbnail.png`**: what the model looks like, for the start page's recent files

@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Family, Id, MaterialKind, Rates, Texture};
+use super::{Core, Family, Id, MaterialKind, Rates, Texture};
 
 /// Allowances along a length and a width (mm): what is added to a part to cut it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -200,8 +200,18 @@ pub enum FinishSpec {
 /// without them.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Spec {
-    Material { texture: Option<Texture>, kind: MaterialSpec, rates: Rates },
-    Covering { texture: Option<Texture>, kind: CoveringSpec, rates: Rates },
+    /// `core`: what a sheet or solid wood shows where it is cut ([`MaterialKind::has_core`]).
+    Material {
+        texture: Option<Texture>,
+        core: Option<Core>,
+        kind: MaterialSpec,
+        rates: Rates,
+    },
+    Covering {
+        texture: Option<Texture>,
+        kind: CoveringSpec,
+        rates: Rates,
+    },
     Finish(FinishSpec),
 }
 
@@ -491,7 +501,7 @@ impl Spec {
     /// `spec`, without a texture.
     pub fn new(spec: TypeSpec) -> Spec {
         match spec {
-            TypeSpec::Material(kind) => Spec::Material { texture: None, kind, rates: Rates::default() },
+            TypeSpec::Material(kind) => Spec::Material { texture: None, core: None, kind, rates: Rates::default() },
             TypeSpec::Covering(kind) => Spec::Covering { texture: None, kind, rates: Rates::default() },
             TypeSpec::Finish(f) => Spec::Finish(f),
         }
@@ -522,10 +532,16 @@ impl Spec {
         }
     }
 
-    /// Sets what its type holds, its texture kept; false (nothing changed) for another family.
+    /// Sets what its type holds, its texture kept, its core too unless its type changes (a
+    /// chipboard's is no end grain); false (nothing changed) for another family.
     pub fn set_type(&mut self, spec: TypeSpec) -> bool {
         match (self, spec) {
-            (Spec::Material { kind, .. }, TypeSpec::Material(k)) => *kind = k,
+            (Spec::Material { kind, core, .. }, TypeSpec::Material(k)) => {
+                if k.kind() != kind.kind() {
+                    *core = None;
+                }
+                *kind = k;
+            }
             (Spec::Covering { kind, .. }, TypeSpec::Covering(k)) => *kind = k,
             (Spec::Finish(f), TypeSpec::Finish(k)) => *f = k,
             _ => return false,
@@ -562,6 +578,25 @@ impl Spec {
         match self {
             Spec::Material { texture, .. } | Spec::Covering { texture, .. } => *texture = t,
             Spec::Finish(_) => return t.is_none(),
+        }
+        true
+    }
+
+    /// What it shows where it is cut (docs/render/look.md#cores).
+    pub fn core(&self) -> Option<&Core> {
+        match self {
+            Spec::Material { core, .. } => core.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// Sets its core; false (nothing changed) for a type without one given one.
+    pub fn set_core(&mut self, c: Option<Core>) -> bool {
+        if c.is_some() && !self.kind().has_core() {
+            return false;
+        }
+        if let Spec::Material { core, .. } = self {
+            *core = c;
         }
         true
     }

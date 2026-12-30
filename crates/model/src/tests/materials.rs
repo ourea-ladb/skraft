@@ -703,3 +703,36 @@ fn a_components_description_and_url_are_optional_kept_in_the_file_and_by_its_cop
     h.undo();
     assert_eq!(h.document().component(part).unwrap().description, "Tablette du haut");
 }
+
+/// A core (docs/render/look.md#cores): on a sheet and solid wood only, saved with its image,
+/// dropped with it when the type changes.
+#[test]
+fn a_core_goes_on_a_sheet_or_solid_wood_and_leaves_with_its_type() {
+    let mut h = History::new(Document::new());
+    let mut item = |name: &str, kind| {
+        let add = Operation::AddMaterial { name: name.into(), color: [200; 3], kind: Some(kind), spec: None };
+        h.apply(add).unwrap().material.unwrap()
+    };
+    let (sheet, glass) = (item("Mélaminé", MaterialKind::Sheet), item("Verre", MaterialKind::Generic));
+    assert_eq!(h.document().material(sheet).unwrap().core(), None, "none by default");
+    let image = png(3);
+    let core = Core { color: [160, 120, 80], texture: Some(texture(&image)), tinted: true, uniform: true };
+    let set = |material, image: Option<&Asset>| Operation::SetCore { material, core: Some(core.clone()), image: image.cloned() };
+    assert!(matches!(h.document().prepare(&set(glass, Some(&image))), Err(Error::Invalid(Refusal::NoCore))));
+    assert!(matches!(h.document().prepare(&set(sheet, None)), Err(Error::Invalid(Refusal::BadTexture))), "its image unknown");
+
+    h.apply(set(sheet, Some(&image))).unwrap();
+    let doc = h.document();
+    assert_eq!(doc.material(sheet).unwrap().core(), Some(&core));
+    assert_eq!(Document::from_file(&doc.to_file().unwrap()).unwrap(), *doc);
+    assert!(doc.materials_fragment(&[sheet]).unwrap().asset(&image.id()).is_some(), "exported with its image");
+
+    // Its values changed: kept. Its type: dropped, its image too, until undone.
+    let spec = h.document().material(sheet).unwrap().spec.type_spec();
+    h.apply(Operation::SetMaterialSpec { material: sheet, spec }).unwrap();
+    assert!(h.document().material(sheet).unwrap().core().is_some());
+    h.apply(Operation::SetMaterialKind { material: sheet, kind: MaterialKind::Solid, defaults: None }).unwrap();
+    assert_eq!((h.document().material(sheet).unwrap().core(), h.document().asset(&image.id())), (None, None));
+    h.undo();
+    assert_eq!(h.document().material(sheet).unwrap().core(), Some(&core));
+}

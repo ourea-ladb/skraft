@@ -99,6 +99,38 @@ une flèche montre où va ce fil sur les pièces, le long de leur longueur : on 
 pour y mettre le sien. Sa **Taille réelle**, largeur x hauteur, dit la surface
 que couvre l'image sur les pièces.
 
+### Là où la matière est coupée
+
+Un panneau et un bois massif peuvent montrer autre chose là où ils sont coupés. Au départ, ils
+n'ont rien de particulier : une coupe a l'aspect du reste de la pièce.
+
+![Un mélaminé sur aggloméré, un contreplaqué et un bois massif](../images/fr/materials-04-cuts.png)
+
+- L'« Âme » d'un panneau se voit sur ses chants, dans ses rainures, ses poches et ses perçages :
+  « Aggloméré », « MDF », « Contreplaqué ». Un chant plaqué la cache : ceux qui restent à plaquer
+  se repèrent d'un coup d'œil.
+- Le « Bois de bout » d'un bois massif se voit là où le fil est coupé : aux extrémités, sur un
+  onglet, dans un perçage. « Cernes » en montre les cernes.
+
+« Autre » part d'une simple couleur, à changer, ou à remplacer par une image à soi. La couleur,
+la texture et la « Taille réelle » se règlent comme celles de la surface ; l'image se répète à
+cette taille.
+
+![L'âme d'un panneau, sous son aspect](../images/fr/materials-03-core.png)
+
+Avec une image, une ligne de plus apparaît :
+
+- **Fonds de poche**, pour un panneau : « Texture » montre l'image aussi au fond des poches et des
+  rainures, ce qui convient à une âme homogène comme l'aggloméré ; « Couleur moyenne » y laisse
+  une couleur unie, ce qui convient aux plis d'un contreplaqué.
+- **Teinte**, pour un bois massif : avec « Celle de la surface », les cernes prennent la couleur
+  du bois, un peu plus foncée, et la suivent si elle change ; « Celle de l'image » garde l'image
+  telle quelle, pour une vraie photo.
+
+Un panneau cintré ne montre pas son âme.
+
+### Une couche
+
 Une couche a aussi son **Mode** (« Couvrant » ou « Teintant ») et son **Intensité**.
 
 ## Peindre

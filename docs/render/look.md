@@ -254,7 +254,8 @@ A finish never does (`Refusal::FinishTexture`; a file's is dropped when it is re
   box show it locked, « Couleur moyenne »). The texture removed, that colour stays and is edited again. Colour and image together
   are made with a finish over the material
   ([decision 0057](../decisions/0057-materials-on-the-definition-typed-sources.md)). A size
-  or a rotation changed keeps the colour.
+  or a rotation changed keeps the colour. What shows where the material is cut is its
+  [core](#cores).
 - **Mapping**: nothing per face nor per vertex — a **box projection in the part's axes**, in
   the shader (`textured`), an open part's bodies included (`Placement::texture`: they keep the
   texture the part shows): a face takes the image on the plane of the two axes it least faces,
@@ -292,7 +293,7 @@ A finish never does (`Refusal::FinishTexture`; a file's is dropped when it is re
   ever the target. In the material box, under the image of an item that has a grain (« Sens du fil » on
   « Suit la longueur »), an arrow captioned « Sens du fil » points along the box's width: the parts' length, where the image's width goes, turned as
   shown — the grain an image has is laid along it with the ↻. Then the texture's width and height, typed as lengths (the
-  image's own, which a turn does not swap). A finish has its « Couleur » box alone, the field's width. Thumbnails: 256 texels, decoded once per image and turned by moving their pixels, a texture per quarter turn shown (`materials::thumbnail`: then drawn as any image, its corners rounded), decoded
+  image's own, which a turn does not swap). The material box draws the same two boxes, 88 points high, for the faces and for the core (`look_boxes`). A finish has its « Couleur » box alone, the field's width. Thumbnails: 256 texels, decoded once per image and turned by moving their pixels, a texture per quarter turn shown (`materials::thumbnail`: then drawn as any image, its corners rounded), decoded
   off the interface's thread, two at a time (one per frame in the browser, without threads).
 
 ### Why
@@ -303,6 +304,51 @@ A finish never does (`Refusal::FinishTexture`; a file's is dropped when it is re
   sets a part's grain along its length).
 - **One layer size**: one array, one binding, every texture in one draw; the images keep their
   real size through `Texture::size`, not through their pixels.
+
+## Cores
+
+A sheet and a solid wood may have a **core**: what they show where they are cut, a colour or an
+image. A melamine board shows its chipboard on its edges, an oak rail its rings on its ends.
+Without one, a cut shows the faces' colour and texture. Decision record:
+[0102](../decisions/0102-materials-have-a-core.md).
+
+- **Model**: `Material.core: Option<Core { color, texture, tinted, uniform }>`, for the types
+  that have one (`MaterialKind::has_core`; `Refusal::NoCore` otherwise). `SetCore { material,
+  core, image }` sets it. Changing the type drops it. Its image is one of the document's, kept
+  and dropped as the faces' is (`Material::textures`).
+- **Where it shows** is read from the type and the face's normal in the part's axes, in the
+  shader (`textured`). Nothing is stored per face.
+  - *Sheet* (« Âme »): everywhere but on the two outer planes of its thickness
+    (`GpuMesh::outer`): edges, grooves, pockets, drillings. A face along the sheet inside it, a
+    pocket's bottom, shows the core's mean colour, or its image when the core is `uniform`: the
+    layers of a plywood are only right on its edges, chips are alike in every direction.
+  - *Solid wood* (« Bois de bout »): the faces that cut the grain, from about 30° to the
+    length, blended over a few degrees so that a round has no hard line.
+- **A bent sheet shows no core**: its faces are not the planes of its thickness. It has outer
+  planes only when they are at least a tenth of its faces.
+- **A covering hides the core** of the face it is laid on: an edge without its banding is seen
+  at once.
+- **Mapping**: the image keeps its real size and repeats, centred on the part's mesh. Its height
+  goes along a sheet's thickness; on solid wood it is laid across the length.
+- **Tint** (`Core::tinted`, solid wood): the image is multiplied, in linear light, by a gain that
+  brings its mean to the faces' colour, darkened to 70 % (`skraft_tools::texture::core_look`).
+  It is computed when drawn, never stored, so the end grain follows a colour or a texture
+  changed on the faces.
+- **Ready cores** (`skraft_tools::texture::ready_cores`): chipboard, MDF (a colour), plywood;
+  growth rings, tinted, for solid wood. Their images are files of the repository
+  (`crates/tools/assets/cores/`), so their ids never change. The box recognizes a ready core by
+  its image, or its colour: a material does not record which one it was given.
+- **Rendering**: four vectors per palette entry (`Style::textures`, then `Style::cores`: its
+  image, its colour and where it shows, its gain), its images in the same array as the faces'.
+- **Section caps** keep the faces' colour ([Caps](#caps)).
+
+### Why
+
+- **Repeated at its real size, not stretched over the thickness**: chips have one size whatever
+  the board; stretched, they would be twice as large on a board twice as thick.
+- **Read from the shape, not painted on faces**: a groove cut later shows the core with nothing
+  to do, and the instancing is untouched.
+- **None by default**: a document drawn before cores looks as it did.
 
 ## Silhouettes
 

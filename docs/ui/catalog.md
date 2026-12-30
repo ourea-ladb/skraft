@@ -101,15 +101,18 @@ group of the [parts list](parts-list.md) and of its cutting diagram's title bar;
     piece);
   - « Options de débit »: the « Surcote » of each of its dimensions, each with its « ? »;
   - « Propriétés »: its [properties](../model/properties.md), when some apply.
-- **« Apparence »**: its « Couleur » across the fields — its image's mean, locked, under a
-  texture —, but for a finish its « Texture » (its image, clicked for another, its badges turning
-  it a quarter or taking it off; a dashed frame offering one), its « Taille réelle » under it; a
-  coat's « Mode » (« Couvrant », « Teintant ») and « Intensité » (%).
+- **« Apparence »**: its « Aspect », the entity info's two boxes side by side
+  (`look_boxes`, [Textures](../render/look.md#textures)), its « Taille réelle » under them; a
+  finish has its « Couleur » alone. A sheet's « Âme », a solid wood's « Bois de bout »
+  ([Cores](../render/look.md#cores)): none, a ready one, or « Autre », which starts from the
+  colour shown (the faces' after a ready colour, which would else be that ready one still).
+  Under it, the same two boxes, the same size, then « Teinte » (solid wood) or « Fonds de
+  poche » (a sheet), when it has an image, and its « Taille réelle ». A coat's « Mode » (« Couvrant », « Teintant ») and « Intensité » (%).
 - **What cannot be read**, a format without its width included, is outlined in red, its tab and
   its page marked, said above the foot, « Valider » greyed; it is never applied to the draft. An
   empty row is left out.
 - Handles: `material_box:<field>` (`name`, `description`, `url`, `kind`, `directed`,
-  `thickness`, `allowance_length`…), `material_box:<list>:…` (the lists' and the values' own,
+  `thickness`, `allowance_length`, `core`, `core_tint`, `core_bottoms`…), `material_box:<list>:…` (the lists' and the values' own,
   `docs/ui/interface.md#forms`), `material_box:tab:<formats|attributes|cutting|properties>`,
   `material_box.ok`, `material_box.cancel`.
 
