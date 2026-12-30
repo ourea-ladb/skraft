@@ -51,7 +51,7 @@ impl Viewport {
             }
             let Some((bounds, batches)) = content_batches(renderer, &self.slots, scene, &w.content) else { continue };
             let (view, proj) = framed_camera(bounds, 1.0, ISO_EYE, ISO_EYE, 1.0, glam::DVec2::ZERO);
-            let colours = (&self.palette[..], &self.textures[..], &self.overlays[..]);
+            let colours = self.still.borrowed();
             // Edges and silhouettes finer than the view's, at the thumbnail's small scale.
             let frame = still_frame(theme, colours, view, proj, &batches, ppp * THUMBNAIL_EDGE_SCALE);
             let device = &state.device;
@@ -76,7 +76,7 @@ impl Viewport {
         {
             let aspect = f64::from(w.size[0]) / f64::from(w.size[1].max(1));
             let (view, proj) = framed_camera(bounds, aspect, w.eye, w.framed, w.zoom, w.pan);
-            let colours = (&self.palette[..], &self.textures[..], &self.overlays[..]);
+            let colours = self.still.borrowed();
             let mut frame = still_frame(theme, colours, view, proj, &batches, ppp);
             // On the box's ground: no frame of its own.
             frame.background = w.ground;
@@ -110,13 +110,14 @@ impl Viewport {
         if doc != self.document {
             return None;
         }
+        let _ = self.sync(state, editor, theme);
         let renderer = self.renderer.as_mut()?;
         let content = crate::system::thumbnails::Content::model(editor.document());
         let (bounds, batches) = content_batches(renderer, &self.slots, editor.scene(), &content)?;
         let [w, h] = FILE_PICTURE;
         let (view, proj) = framed_camera(bounds, f64::from(w) / f64::from(h), ISO_EYE, ISO_EYE, 1.0, glam::DVec2::ZERO);
         let picture = renderer.new_picture(&state.device, FILE_PICTURE);
-        let colours = (&self.palette[..], &self.textures[..], &self.overlays[..]);
+        let colours = self.still.borrowed();
         let mut shot = |background: [f32; 3]| {
             let frame = render::Frame { background, ..still_frame(theme, colours, view, proj, &batches, FILE_PICTURE_EDGES) };
             renderer.render_picture(&state.device, &state.queue, &frame, &picture);
@@ -171,6 +172,12 @@ pub const ISO_EYE: DVec3 = DVec3::new(1.0, -1.0, 1.0);
 
 /// The palette's colours, their textures and overlays, as [`render::Style`] takes them.
 type StillColours<'a> = (&'a [[f32; 4]], &'a [[f32; 4]], &'a [[f32; 4]]);
+
+impl super::Colours {
+    fn borrowed(&self) -> StillColours<'_> {
+        (&self.palette, &self.textures, &self.overlays)
+    }
+}
 
 /// A still picture's frame (a thumbnail, a box's view, the file's picture, a sheet's view's
 /// picture): the view's colours

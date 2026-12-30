@@ -161,10 +161,9 @@ pub struct Viewport {
     pub dragged_in: bool,
     /// The components' thumbnails (docs/ui/components-library.md#thumbnails), drawn by its renderer.
     pub thumbnails: crate::system::thumbnails::Thumbnails,
-    /// The palette of the last frame and its entries' textures, the thumbnails' too.
-    palette: Vec<[f32; 4]>,
-    textures: Vec<[f32; 4]>,
-    overlays: Vec<[f32; 4]>,
+    /// The colours the still pictures are drawn in ([`Viewport::render_thumbnails`]): the last
+    /// [`Viewport::sync`]'s, whether a 3D view or a sheet asked for it.
+    still: Colours,
     /// The pictures of the drawing's views (docs/ui/drawing.md#rendered-views), by document
     /// and view slot, and the textures of those dropped, freed at the next frame.
     sheet: HashMap<(u64, crate::workspaces::drawing::sheet::ViewSlot), SheetPicture>,
@@ -1060,6 +1059,7 @@ impl Viewport {
             .collect();
         renderer.set_textures(device, &state.queue, &layer_images);
         renderer.retain_meshes(|k| scene.definition_mesh(skraft_model::Id(k)).is_some());
+        self.still.clone_from(&colours);
         colours
     }
 
@@ -1267,9 +1267,6 @@ impl Viewport {
             ghost_opacity: theme.ghost_opacity,
             ghost_edge_opacity: theme.ghost_edge_opacity,
         };
-        self.palette.clone_from(&palette);
-        self.textures.clone_from(&textures);
-        self.overlays.clone_from(&overlays);
         let frame = render::Frame {
             view: cam.view(),
             proj: cam.proj(aspect, view.bounds),
@@ -1355,6 +1352,7 @@ fn unblend(black: &[u8], white: &[u8]) -> Vec<u8> {
 }
 
 /// The palette of a picture and what goes with it ([`Viewport::colours`]).
+#[derive(Clone, Default)]
 struct Colours {
     palette: Vec<[f32; 4]>,
     textures: Vec<[f32; 4]>,

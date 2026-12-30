@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [crates/model/src/drawing.rs, crates/model/src/drawing/ops.rs, crates/model/src/drawing/template.rs, crates/model/src/drawing/view.rs, crates/model/src/drawing/parts.rs, crates/model/src/drawing/marks.rs, crates/model/src/drawing/explode.rs, crates/model/src/dimensions.rs, crates/kernel/src/topo.rs, crates/model/src/drawing/dims.rs, crates/tools/src/hidden_lines.rs, crates/kernel/src/drawing.rs, apps/skraft/src/workspaces/drawing/sheet/lines.rs, apps/skraft/src/workspaces/drawing/sheet.rs, apps/skraft/src/workspaces/drawing/sheet/, apps/skraft/src/workspaces/drawing/sheet/board.rs, apps/skraft/src/workspaces/drawing/cards/navigator.rs, apps/skraft/src/workspaces/drawing/cards/library.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/common/viewport/sheet_pictures.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/, apps/skraft/src/workspaces/drawing/templates.rs, apps/skraft/src/workspaces/drawing/pdf.rs, crates/model/src/drawing/overall.rs, apps/skraft/src/workspaces/drawing/commands.rs, apps/skraft/src/workspaces.rs, apps/skraft/src/app.rs, apps/skraft/src/app/]
+code: [crates/model/src/drawing.rs, crates/model/src/drawing/ops.rs, crates/model/src/drawing/template.rs, crates/model/src/drawing/view.rs, crates/model/src/drawing/parts.rs, crates/model/src/drawing/routes.rs, crates/model/src/drawing/marks.rs, crates/model/src/drawing/explode.rs, crates/model/src/dimensions.rs, crates/kernel/src/topo.rs, crates/model/src/drawing/dims.rs, crates/tools/src/hidden_lines.rs, crates/kernel/src/drawing.rs, apps/skraft/src/workspaces/drawing/sheet/lines.rs, apps/skraft/src/workspaces/drawing/sheet.rs, apps/skraft/src/workspaces/drawing/sheet/, apps/skraft/src/workspaces/drawing/sheet/board.rs, apps/skraft/src/workspaces/drawing/cards/navigator.rs, apps/skraft/src/workspaces/drawing/cards/library.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/common/viewport/sheet_pictures.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/, apps/skraft/src/workspaces/drawing/templates.rs, apps/skraft/src/workspaces/drawing/pdf.rs, crates/model/src/drawing/overall.rs, apps/skraft/src/workspaces/drawing/commands.rs, apps/skraft/src/workspaces.rs, apps/skraft/src/app.rs, apps/skraft/src/app/]
 ---
 
 # Drawing
@@ -154,6 +154,18 @@ A view whose content changes keeps its scale and place, and its frame when it is
 shows before and after does not move in it (`sheet::showing`); a subject out of its sight comes at
 its middle. A
 dimension whose anchor is no longer shown becomes an orphan.
+
+#### Where parts stand
+
+A view names an occurrence by its path from the root, and that path changes when the model's tree does. The
+operations that move a part in the tree therefore rewrite the paths the drawing holds
+(`Document::reroute_drawing`), in the same step as the model: « Regrouper en module », « Dégrouper » and a
+move from one module to another. This covers what a view shows, the anchors of its dimensions and the marks
+moved by hand. A view of a module that is ungrouped shows the parts it held.
+
+*Why there*: links between parts are paths too, and the same three places keep them
+(`links_gathered`, `links_ungrouped`, `links_moved`). An operation that moves occurrences calls them, and
+both follow.
 
 ### Adjusting a view
 
