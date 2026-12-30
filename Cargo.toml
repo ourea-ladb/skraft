@@ -32,17 +32,17 @@ skraft-packing = { git = "https://github.com/skraft-app/skraft-packing", rev = "
 # SolidCore (tangency-labs/solidcore, Apache-2.0): the B-rep kernel, its record (geometry as
 # data) and its mesher. Only `solidcore` is on crates.io; the others come from the mirror,
 # pinned to one revision so the crates always agree.
-solidcore = { git = "https://github.com/tangency-labs/solidcore", rev = "3bb3c9e9b87395497ce77020455a169329d663a7" }
-solidcore-record = { git = "https://github.com/tangency-labs/solidcore", rev = "3bb3c9e9b87395497ce77020455a169329d663a7" }
-solidcore-convert = { git = "https://github.com/tangency-labs/solidcore", rev = "3bb3c9e9b87395497ce77020455a169329d663a7" }
-solidcore-tess = { git = "https://github.com/tangency-labs/solidcore", rev = "3bb3c9e9b87395497ce77020455a169329d663a7" }
+solidcore = { git = "https://github.com/tangency-labs/solidcore", rev = "fcd150d6a9bf6b647c154e72c8e5da2bb806a1e8" }
+solidcore-record = { git = "https://github.com/tangency-labs/solidcore", rev = "fcd150d6a9bf6b647c154e72c8e5da2bb806a1e8" }
+solidcore-convert = { git = "https://github.com/tangency-labs/solidcore", rev = "fcd150d6a9bf6b647c154e72c8e5da2bb806a1e8" }
+solidcore-tess = { git = "https://github.com/tangency-labs/solidcore", rev = "fcd150d6a9bf6b647c154e72c8e5da2bb806a1e8" }
 # SolidCore's operations layer (solidcore-step builds on it): the kernel's pcurves for the faces
 # the STEP reader has no closed form for.
-solidcore-ops = { git = "https://github.com/tangency-labs/solidcore", rev = "3bb3c9e9b87395497ce77020455a169329d663a7" }
+solidcore-ops = { git = "https://github.com/tangency-labs/solidcore", rev = "fcd150d6a9bf6b647c154e72c8e5da2bb806a1e8" }
 # SolidCore's STEP crate, from the same revision: its topology reader builds the bodies of a
 # STEP import and the planar-faced solids of a SketchUp import (crates/kernel, `step.rs`,
 # `Solid::from_polyhedron`).
-solidcore-step = { git = "https://github.com/tangency-labs/solidcore", rev = "3bb3c9e9b87395497ce77020455a169329d663a7" }
+solidcore-step = { git = "https://github.com/tangency-labs/solidcore", rev = "fcd150d6a9bf6b647c154e72c8e5da2bb806a1e8" }
 
 # SketchUp files read (docs/io/skp-import.md): a clean-room .skp reader, GPL-3.0-only.
 skpwright = "0.6.1"

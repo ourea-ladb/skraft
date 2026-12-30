@@ -2,7 +2,7 @@
 //! test asserts that the bug is **still there**: when one fails after a SolidCore upgrade, the
 //! bug is fixed upstream; drop its workaround, then the test.
 //!
-//! Checked at: tangency-labs/solidcore `3bb3c9e` (2026-12-28), the `rev` pinned
+//! Checked at: tangency-labs/solidcore `fcd150d` (2026-12-30), the `rev` pinned
 //! in the workspace's Cargo.toml. Update this line with each upgrade.
 //!
 //! That our results are right in spite of them is checked elsewhere (`engine.rs`'s tests,
