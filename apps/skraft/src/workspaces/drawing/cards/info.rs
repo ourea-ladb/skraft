@@ -632,7 +632,8 @@ fn view_rows(
         ViewKind::Base { .. } => base_view_rows(ui, cx, id, view, st, actions),
         ViewKind::Projected { .. } => projected_view_rows(ui, d, id, view),
     }
-    if let ViewKind::Base { .. } = &view.kind {
+    // A part alone has nothing to go apart from.
+    if matches!(view.kind, ViewKind::Base { .. }) && st.parts_shown(cx.editor, id) > 1 {
         explode_row(ui, cx, id, view, st, actions);
     }
     frame_rows(ui, cx, id, view, actions);

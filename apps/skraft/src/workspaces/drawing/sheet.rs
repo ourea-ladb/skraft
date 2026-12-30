@@ -788,6 +788,12 @@ impl SheetState {
         self.measure.clone()
     }
 
+    /// How many parts view `id` shows.
+    pub fn parts_shown(&mut self, e: &Editor, id: Id) -> usize {
+        let d = e.document().drawing();
+        d.resolve(id).map_or(0, |r| self.views.get(e, id, &r).placed.len())
+    }
+
     /// `tool` started, what the last one was doing dropped.
     pub fn set_tool(&mut self, tool: SheetTool) {
         self.amend = None;
