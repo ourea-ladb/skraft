@@ -3130,6 +3130,9 @@ lay_out:
   table: "Parts list"
   table_one: "One table"
   table_by_group: "One table per group"
+  sheet: "Sheet"
+  presentation: "Presentation"
+  new_presentation: "New presentation"
   table_none: "None"
   nothing: "There are no parts to show"
 

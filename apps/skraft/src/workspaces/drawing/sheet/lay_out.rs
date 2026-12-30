@@ -12,11 +12,9 @@ const MARKS_MM: f64 = 15.0;
 /// The widest a table beside the view may be, of the paper's width.
 const BESIDE: f64 = 0.45;
 
-/// Makes the sheet `ask` tells in the presentation shown (made if there is none), and shows it.
+/// Makes the sheet `ask` tells, and shows it.
 pub fn lay_out(ctx: &egui::Context, e: &mut Editor, st: &mut SheetState, ask: LayOut) -> Result<(), String> {
-    let LayOut { subject, marks, table } = ask;
-    let shown = st.presentation(e.document().drawing());
-    let (presentation, paper) = (shown.map(|p| p.id), shown.map_or(Paper::DEFAULT, |p| p.next_paper()));
+    let LayOut { subject, marks, table, presentation, paper } = ask;
     let look = Look::Standard(Direction::Iso);
     let (frame, perspective) = look.frame();
     let probe = Resolved { subject: &subject, frame, perspective, scale: 1.0, at: DVec2::ZERO, crop: None, explode: DVec3::ZERO };

@@ -1349,6 +1349,8 @@ fn a_drawn_sheet_shows_a_materials_group_as_it_is_now() {
     let sheet = h.apply(add(elements)).unwrap().sheet.unwrap();
     let made = h.document().drawing().elements_in(Container::Sheet(sheet)).unwrap().to_vec();
     assert_eq!(made.iter().filter(|e| e.kind.hung_on() == Some(made[0].id)).count(), 2, "what hangs on the view follows it");
+    let own = h.document().drawing().presentation_of(sheet).unwrap();
+    assert!(before.presentation(own.id).is_none() && own.sheets.len() == 1, "in a presentation made for it");
     assert!(h.apply(add(vec![ElementKind::Marks(Marks::new(Id(3)))])).is_err(), "no such view");
     let shown = |h: &History| {
         let mut ids: Vec<Id> = h.document().subject_parts(&subject).iter().map(|p| p.path.entity).collect();

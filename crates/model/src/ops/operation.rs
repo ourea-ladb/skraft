@@ -654,7 +654,7 @@ pub enum Operation {
     /// A sheet added last to `presentation` (none: the first, made if there is none); named
     /// « Feuille n » when `name` is none.
     AddSheet { presentation: Option<Id>, name: Option<String>, paper: Paper },
-    /// A sheet added likewise, holding `elements` in their order: what hangs on a view gives it by
+    /// A sheet added last to a presentation (none: a new one, made for it), holding `elements` in their order: what hangs on a view gives it by
     /// its place among them (`Id(0)`: the first).
     AddDrawnSheet { presentation: Option<Id>, paper: Paper, elements: Vec<ElementKind> },
     /// A sheet renamed, or its paper, grid or border changed.

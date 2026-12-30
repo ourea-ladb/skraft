@@ -806,15 +806,9 @@ fn sheet_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: &mut
     let DrawingCx { doc, d, units, field, .. } = cx;
     let id = sheet.id;
     let paper = sheet.paper;
-    let portrait = paper.height > paper.width;
-    let landscape = |p: Paper| if p.height > p.width { Paper { width: p.height, height: p.width } } else { p };
-    let set_paper = |p: Paper, portrait: bool| {
-        let p = landscape(p);
-        let p = if portrait { Paper { width: p.height, height: p.width } } else { p };
+    let set_paper = |p: Paper| {
         Action::apply(Operation::SetSheet { sheet: id, name: sheet.name.clone(), paper: p, grid: sheet.grid, border: sheet.border })
     };
-    const SIZES: [(&str, Paper); 5] = [("A4", Paper::A4), ("A3", Paper::A3), ("A2", Paper::A2), ("A1", Paper::A1), ("A0", Paper::A0)];
-    let named = SIZES.iter().find(|(_, p)| *p == landscape(paper)).map(|(n, _)| n.to_string());
     ui.label(t!("panel.entity_info.type"));
     ui.label(t!("panel.entity_info.type_sheet"));
     ui.end_row();
@@ -824,21 +818,22 @@ fn sheet_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: &mut
     }
     ui.end_row();
     field_label(ui, t!("panel.entity_info.paper"));
-    let shown = named.unwrap_or_else(|| format!("{} × {}", units.number(paper.width), units.number(paper.height)));
-    crate::kit::widgets::ChoiceList::new(("drawing_paper", id.0), shown).width(field).show(ui, |list| {
-        for (n, p) in SIZES {
-            if list.item(p == landscape(paper), n) {
-                actions.push(set_paper(p, portrait));
+    let (sizes, chosen) = crate::workspaces::common::paper::sizes(paper, units);
+    crate::kit::widgets::ChoiceList::new(("drawing_paper", id.0), sizes[chosen].0.clone()).width(field).show(ui, |list| {
+        for (k, (name, p)) in sizes.iter().enumerate() {
+            if list.item(k == chosen, name) && k != chosen {
+                actions.push(set_paper(*p));
             }
         }
     });
     ui.end_row();
     field_label(ui, t!("panel.entity_info.orientation"));
-    let orientation = |portrait: bool| if portrait { t!("drawing.paper.portrait") } else { t!("drawing.paper.landscape") };
+    use crate::workspaces::common::paper::{ORIENTATIONS, orientation};
+    let portrait = paper.is_portrait();
     crate::kit::widgets::ChoiceList::new(("drawing_orientation", id.0), orientation(portrait)).width(field).show(ui, |list| {
-        for o in [false, true] {
+        for o in ORIENTATIONS {
             if list.item(portrait == o, orientation(o)) && o != portrait {
-                actions.push(set_paper(paper, o));
+                actions.push(set_paper(paper.oriented(o)));
             }
         }
     });

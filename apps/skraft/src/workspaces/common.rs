@@ -7,5 +7,6 @@ pub(crate) mod dialogs;
 pub(crate) mod lay_out;
 pub(crate) mod object_menu;
 pub(crate) mod occurrence_name;
+pub(crate) mod paper;
 pub(crate) mod parts_table;
 pub(crate) mod viewport;

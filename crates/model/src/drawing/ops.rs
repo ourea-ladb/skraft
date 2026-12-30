@@ -157,10 +157,14 @@ impl Document {
         Ok(id)
     }
 
-    /// A sheet added last to `presentation`, holding `elements`; the view one hangs on is given
+    /// A sheet added last to `presentation` (none: a new one, made for it), holding `elements`; the view one hangs on is given
     /// by its place among them (`Id(0)`: the first).
     pub(crate) fn add_drawn_sheet(&mut self, presentation: Option<Id>, paper: Paper, elements: &[ElementKind]) -> Result<Id> {
-        let sheet = self.add_sheet(presentation, None, paper)?;
+        let presentation = match presentation {
+            Some(p) => p,
+            None => self.add_presentation(None)?,
+        };
+        let sheet = self.add_sheet(Some(presentation), None, paper)?;
         let mut ids: Vec<Id> = Vec::new();
         for kind in elements {
             let mut kind = kind.clone();

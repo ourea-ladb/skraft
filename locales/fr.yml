@@ -3407,6 +3407,9 @@ lay_out:
   table: "Nomenclature"
   table_one: "Un tableau"
   table_by_group: "Un tableau par groupe"
+  sheet: "Feuille"
+  presentation: "Présentation"
+  new_presentation: "Nouvelle présentation"
   table_none: "Aucune"
   nothing: "Il n'y a aucune pièce à montrer"
 

@@ -137,8 +137,22 @@ impl Paper {
     /// A blank sheet's paper when nothing gives another (docs/ui/drawing.md#presentations).
     pub const DEFAULT: Paper = Paper::A4;
 
+    /// The sizes offered, by their names, landscape.
+    pub const SIZES: [(&'static str, Paper); 5] =
+        [("A4", Paper::A4), ("A3", Paper::A3), ("A2", Paper::A2), ("A1", Paper::A1), ("A0", Paper::A0)];
+
     pub fn size(self) -> DVec2 {
         DVec2::new(self.width, self.height)
+    }
+
+    /// Is it higher than wide?
+    pub fn is_portrait(self) -> bool {
+        self.height > self.width
+    }
+
+    /// It in portrait, or in landscape.
+    pub fn oriented(self, portrait: bool) -> Paper {
+        if self.is_portrait() == portrait { self } else { Paper { width: self.height, height: self.width } }
     }
 
     fn is_valid(self) -> bool {
