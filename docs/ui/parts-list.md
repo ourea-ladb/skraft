@@ -145,7 +145,7 @@ paper. Its tip also gives the box of the part as it stands. Decision record:
 - **Bent, but not laid flat** (`flat` is none): a cone, a tube closed on itself, a shell curved both
   ways. The row keeps the dimensions of the box, and the tip says so.
 - **Everything the row feeds follows**: groups, totals, mass, cost and cutting diagrams. A diagram draws
-  the bent part as a rectangle: its shape seen from above does not have the size of the sheet.
+  the bent part laid flat, with what is cut in it ([The parts' shapes](#the-parts-shapes)).
 - **When it is known**: with the part's final display mesh, in the kernel's thread (`Display::bent`,
   kept by the solid, `Solid::known_bent`). Until then the row is `pending`: it shows the box, and the
   list is built again as displays arrive.
@@ -367,14 +367,24 @@ solvers lay rectangles whatever it is.
 
 - **The shape** is the kernel's [projection](../model/projection.md), without the machining
   bodies: its outline and holes, filled in the part's colour, and the traces of the machinings that
-  do not run through, darker; a thumbnail leaves these out. The rectangle stays around it, faint,
+  do not run through, darker; a thumbnail leaves these out. A bent sheet is
+  [laid flat](../model/projection.md#bent-sheets) first (`cutlist::cut_flat`). The rectangle stays around it, faint,
   the shape in its middle: what shows between is waste, the allowances included.
+- **Nothing is left out silently** ([0105](../decisions/0105-a-diagram-draws-all-of-a-part.md)). What a
+  tool going straight down does not clear to one depth
+  ([`Projection::shaped`](../model/projection.md#what-is-not-cut-straight-down)) is hatched, with a dashed
+  border: slopes, rounds, grooves and bores in the edges, and in a bent part what is to be made or trimmed
+  after bending. A stretch of the outline whose walls lean is dashed too. The part's tip says what the
+  hatches mean and how deep they go (`Ctx::notes`), and that the part is also machined from its other side.
+- **A warning mark** (`draw::untold`), in the corner opposite the origin's, tells that something is not
+  drawn: a face could not be read, or the whole shape, and the rectangle stands in for it.
 - **Its hand is kept**: turned with the part, it is mirrored for a part's other hand alone
   (`Row::mirrored`), never to the diagram's origin (`draw::laid`). « Contre-face » turns the part over
   in its width, its length kept along X, as the flat export's tools do (`along_part`).
 - **Seen in the background** (`editor/flat_parts.rs`): the diagram shown asks for the parts it
   lacks (`Action::SeeFlat`, `Editor::see_flat`), a few at a time and none while an operation or a
-  preview is computed; each is kept by its shape and side, as points and triangles, while the
+  preview is computed; each is kept by its shape and side (both sides
+  are asked for, the one shown first), as points and triangles, while the
   document has that shape.
 - **The rectangle is drawn** until the shape has come, when it cannot be made, or when it is
   more than half a millimetre off the part's dimensions: something of it was missed. A PDF

@@ -38,7 +38,7 @@ mark on its face.
 | What runs through, on the underside, its overflow included | violet |
 | What is cleared, at its depth, its overflow included | light blue |
 | Where an overflow starts: the part's edge, or a deeper place's, across a cut | white and black dashes |
-| Slopes, countersinks, rounds, along themselves | light blue, dotted |
+| Slopes, countersinks, rounds, along themselves; what is hidden and the bores in the edges, at their shallowest | light blue, dotted |
 | Faces not read | red |
 | The file's origin and axes; its extent | red and green arrows; dashed box |
 | The mark of the part's origin, in an SVG | red triangle, at its size |

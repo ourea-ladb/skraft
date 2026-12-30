@@ -27,7 +27,10 @@ contour and those of its holes) in millimetres, Y up, each at its depth; `text`,
   outline, for a laser that cuts it in one go.
 - **A pocket over a deeper place** is written whole without an overflow; with one, it runs over that
   place by the overflow only ([Its cuts](../model/projection.md#its-cuts)).
-- **Left out**: the cross bores (a flat file has nowhere to state them) and the faces missed.
+- **What is not cut straight down to one depth** goes to one layer, `RELIEF`: slopes and rounds, but also
+  what is hidden, the bores in the edges and, in a bent part, the machinings to be made or trimmed after
+  bending. They are not in the layers a machine cuts.
+- **Left out**: the faces missed.
 - **The origin** is the written outline's lower left corner, from its exact bounds
   (`Projection::bounds`: an overflow may lie below zero), or the part's own
   (`FlatLayout::from_part`).
@@ -59,7 +62,7 @@ colour possibly none.
 | Through bore | `through_bore` | `PERCAGE_15.0_TRAVERSANT` | magenta |
 | Blind bore | `bore` | `PERCAGE_15.0_11.0` | light blue |
 | Pocket | `pocket` | `POCHE_11.0` | light blue |
-| Slopes, countersinks, rounds: no one depth, to look at, not to machine | `shaped` | `RELIEF` | grey |
+| What is [not cut straight down](../model/projection.md#what-is-not-cut-straight-down) to one depth: to look at, not to machine | `shaped` | `RELIEF` | grey |
 | The part's name (on a sheet its number), centred on the outline; not written by default | `text` | `TEXTE` | green |
 | A sheet's edge | `sheet` | `PANNEAU` | blue |
 | A sheet's offcuts kept; not written by default | `offcut` | `CHUTE` | grey |
@@ -96,10 +99,11 @@ with the last settings and the presets of that format, less the origin, then the
   length and width (`ProjectionTask::reach`), the drawn ones too. The box shows an overflow wider than
   the spacing as the spacing, without changing the one kept for the tool. Only a bore stays whole:
   a disc cut short is none.
+- **A bent part is written [laid flat](../model/projection.md#bent-sheets)**, as the diagram draws it.
 - **The parts are seen by the kernel**, a few at a time (`Editor::see_for_files`), once a component, then the files are
   written (`write_sheets`); another document opened in its place meanwhile gives them up. Each is seen from its other side too, only to tell of machinings there.
 - **Warned about**, the files written all the same: machinings on the other side, a cut stopped at the
-  spacing (`Machining::stopped`), a bore reaching past it, a part whose shape cannot be read or does not fit its rectangle
+  spacing (`Machining::stopped`), a bore reaching past it, a part some of whose faces could not be read, a part whose shape cannot be read or does not fit its rectangle
   (written as its rectangle).
 - **One file** is saved where the user says; **several** go to a new folder in the one picked, never over
   another's (« (2) »), or on the web in a zip (`file::export_files`).
