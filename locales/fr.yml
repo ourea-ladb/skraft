@@ -1279,11 +1279,14 @@ drawing:
     numbers: "Numéros"
     alike: "En double"
     number_through: "Numéroter les pièces à la suite dans toute la liste : un numéro par pièce"
+  # The groups a parts list or part marks keep (docs/ui/drawing.md#parts-lists).
+  kept_groups:
+    label: "Groupes"
+    all: "Tous"
   # The parts list of a view (docs/ui/drawing.md#parts-lists).
   parts_table:
     text_default: "Auto (%{size})"
-    all_materials: "Tous"
-    by_material: "Par matériau"
+    by_group: "Par groupe"
     columns: "Colonnes"
   template:
     default: "A4 avec cartouche"
@@ -3403,7 +3406,7 @@ lay_out:
   marks_none: "Aucun"
   table: "Nomenclature"
   table_one: "Un tableau"
-  table_by_material: "Un tableau par matériau"
+  table_by_group: "Un tableau par groupe"
   table_none: "Aucune"
   nothing: "Il n'y a aucune pièce à montrer"
 

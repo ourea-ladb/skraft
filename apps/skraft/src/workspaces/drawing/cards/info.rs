@@ -211,11 +211,13 @@ fn alike_row(
     ui: &mut egui::Ui,
     cx: DrawingCx<'_>,
     view: Id,
+    kept: &[skraft_model::PartsGroup],
     st: &mut crate::workspaces::drawing::sheet::SheetState,
     actions: &mut Vec<Action>,
 ) {
     let groups = st.shown_parts(cx.editor, view);
-    let mut numbers: Vec<u32> = groups.iter().flat_map(|g| &g.rows).map(|r| r.number as u32).collect();
+    let kept = skraft_model::cutlist::kept(cx.doc, &groups, kept);
+    let mut numbers: Vec<u32> = kept.iter().flat_map(|g| &g.rows).map(|r| r.number as u32).collect();
     let all = numbers.len();
     numbers.sort_unstable();
     numbers.dedup();
@@ -236,6 +238,53 @@ fn alike_row(
     ui.end_row();
 }
 
+/// The groups of the parts list a table or marks keep of what their view shows, none for all of
+/// them (docs/ui/drawing.md#parts-lists).
+fn groups_row(
+    ui: &mut egui::Ui,
+    cx: DrawingCx<'_>,
+    id: Id,
+    view: Id,
+    kept: &[skraft_model::PartsGroup],
+    st: &mut crate::workspaces::drawing::sheet::SheetState,
+    set: impl FnOnce(Vec<skraft_model::PartsGroup>),
+) {
+    use crate::workspaces::common::parts_table::group_name;
+    use crate::workspaces::drawing::dialogs::view_picker::listing;
+    let shown = st.shown_parts(cx.editor, view);
+    let tolerance = skraft_model::cutlist::tolerance(&cx.doc.settings().units);
+    let mut listed: Vec<skraft_model::PartsGroup> = shown.iter().map(|g| g.kind.group()).collect();
+    // Those its view shows no more too, to be left out.
+    let gone = kept.iter().filter(|k| !shown.iter().any(|g| k.is(&g.kind.group(), tolerance)));
+    listed.extend(gone);
+    let mut next = None;
+    field_label(ui, t!("drawing.kept_groups.label"));
+    let all = || t!("drawing.kept_groups.all");
+    let names = if kept.is_empty() { all() } else { listing(kept.iter().map(|g| group_name(cx.doc, g))) };
+    let list = crate::kit::widgets::ChoiceList::new(("drawing_groups", id.0), names).width(cx.field).handle("drawing_groups").keep_open();
+    list.show(ui, |list| {
+        if list.item(kept.is_empty(), all()) {
+            next = Some(Vec::new());
+        }
+        list.separator();
+        for g in &listed {
+            let mut on = kept.iter().any(|k| k.is(g, tolerance));
+            if list.check(&mut on, group_name(cx.doc, g), None) {
+                let mut groups = kept.to_vec();
+                groups.retain(|k| !k.is(g, tolerance));
+                if on {
+                    groups.push(*g);
+                }
+                next = Some(groups);
+            }
+        }
+    });
+    ui.end_row();
+    if let Some(groups) = next.filter(|n| n != kept) {
+        set(groups);
+    }
+}
+
 /// A view's part marks: their view, their text, what they show, back where they stand by
 /// themselves (docs/ui/drawing.md#part-marks).
 fn marks_rows(
@@ -249,7 +298,8 @@ fn marks_rows(
     use skraft_model::Marks;
     let set = |m: Marks| Action::apply(Operation::SetElement { element: id, kind: ElementKind::Marks(m) });
     hung_on_row(ui, cx, m.view, st);
-    alike_row(ui, cx, m.view, st, actions);
+    alike_row(ui, cx, m.view, &m.groups, st, actions);
+    groups_row(ui, cx, id, m.view, &m.groups, st, |groups| actions.push(set(Marks { groups, ..m.clone() })));
     let default = t!("drawing.parts_table.text_default", size = mm(skraft_model::MARK_TEXT_MM));
     if let Some(text) = text_height_row(ui, cx, id, m.text, default) {
         actions.push(set(Marks { text, ..m.clone() }));
@@ -302,48 +352,21 @@ fn parts_table_rows(
     st: &mut crate::workspaces::drawing::sheet::SheetState,
     actions: &mut Vec<Action>,
 ) {
-    use skraft_model::cutlist::GroupKind;
     use skraft_model::{PartsTable, TableColumn};
-    let DrawingCx { editor, field, .. } = cx;
     let set = |t: PartsTable| Action::apply(Operation::SetElement { element: id, kind: ElementKind::PartsTable(t) });
     hung_on_row(ui, cx, t.view, st);
-    alike_row(ui, cx, t.view, st, actions);
+    alike_row(ui, cx, t.view, &t.groups, st, actions);
     let default = t!("drawing.parts_table.text_default", size = mm(skraft_model::TABLE_TEXT_MM));
     if let Some(text) = text_height_row(ui, cx, id, t.text, default) {
         actions.push(set(PartsTable { text, ..t.clone() }));
     }
-    // The materials of what the view shows, one alone kept.
-    let mut materials: Vec<(Id, String)> = Vec::new();
-    for g in st.shown_parts(editor, t.view).iter() {
-        if let GroupKind::Material { material, name, .. } = &g.kind
-            && !materials.iter().any(|(m, _)| m == material)
-        {
-            materials.push((*material, name.clone()));
-        }
-    }
-    field_label(ui, t!("panel.entity_info.material"));
-    let name = |m: Id| materials.iter().find(|(x, _)| *x == m).map_or_else(|| "—".to_owned(), |(_, n)| n.clone());
-    let shown = t.material.map_or_else(|| t!("drawing.parts_table.all_materials"), name);
-    crate::kit::widgets::ChoiceList::new(("parts_table_material", id.0), shown).width(field).handle("parts_table_material").show(
-        ui,
-        |list| {
-            if list.item(t.material.is_none(), t!("drawing.parts_table.all_materials")) {
-                actions.push(set(PartsTable { material: None, ..t.clone() }));
-            }
-            for (m, name) in &materials {
-                if list.item(t.material == Some(*m), name.clone()) {
-                    actions.push(set(PartsTable { material: Some(*m), ..t.clone() }));
-                }
-            }
-        },
-    );
-    ui.end_row();
-    field_label(ui, t!("drawing.parts_table.by_material"));
-    let mut on = t.by_material;
+    groups_row(ui, cx, id, t.view, &t.groups, st, |groups| actions.push(set(PartsTable { groups, ..t.clone() })));
+    field_label(ui, t!("drawing.parts_table.by_group"));
+    let mut on = t.by_group;
     let check = ui.checkbox(&mut on, "");
-    crate::kit::handles::publish(|| "parts_table_by_material".into(), check.rect);
+    crate::kit::handles::publish(|| "parts_table_by_group".into(), check.rect);
     if check.changed() {
-        actions.push(set(PartsTable { by_material: on, ..t.clone() }));
+        actions.push(set(PartsTable { by_group: on, ..t.clone() }));
     }
     ui.end_row();
     // Its columns, one at least.
@@ -351,7 +374,7 @@ fn parts_table_rows(
     ui.vertical(|ui| {
         let last = t.columns().count() == 1;
         for c in TableColumn::ALL {
-            let titled = t.by_material && c == TableColumn::Material;
+            let titled = t.by_group && c == TableColumn::Material;
             let mut on = !t.without.contains(&c) && !titled;
             let label = crate::workspaces::drawing::sheet::column_of(c).label();
             let check = ui.add_enabled(!titled && !(on && last), egui::Checkbox::new(&mut on, label));

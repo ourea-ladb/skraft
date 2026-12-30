@@ -63,7 +63,7 @@ impl Dialog {
                 pick(f, &t!("lay_out.marks"), marks, &mut self.marks, "lay_out:marks");
                 let tables = [
                     (TableAsked::One, v(t!("lay_out.table_one"), String::new())),
-                    (TableAsked::ByMaterial, v(t!("lay_out.table_by_material"), String::new())),
+                    (TableAsked::ByGroup, v(t!("lay_out.table_by_group"), String::new())),
                     (TableAsked::None, v(t!("lay_out.table_none"), String::new())),
                 ];
                 pick(f, &t!("lay_out.table"), tables, &mut self.table, "lay_out:table");

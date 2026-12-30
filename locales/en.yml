@@ -1162,11 +1162,14 @@ drawing:
     numbers: "Numbers"
     alike: "Duplicates"
     number_through: "Number the parts continuously through the whole list: one number per part"
+  # The groups a parts list or part marks keep (docs/ui/drawing.md#parts-lists).
+  kept_groups:
+    label: "Groups"
+    all: "All"
   # The parts list of a view (docs/ui/drawing.md#parts-lists).
   parts_table:
     text_default: "Auto (%{size})"
-    all_materials: "All"
-    by_material: "By material"
+    by_group: "By group"
     columns: "Columns"
   template:
     default: "A4 with title block"
@@ -3126,7 +3129,7 @@ lay_out:
   marks_none: "None"
   table: "Parts list"
   table_one: "One table"
-  table_by_material: "One table per material"
+  table_by_group: "One table per group"
   table_none: "None"
   nothing: "There are no parts to show"
 

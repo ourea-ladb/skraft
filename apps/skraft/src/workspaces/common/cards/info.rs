@@ -101,7 +101,8 @@ const INFO_LABELS: &[&str] = &[
     "panel.materials.color",
     "panel.materials.look",
     "panel.entity_info.of_view",
-    "drawing.parts_table.by_material",
+    "drawing.kept_groups.label",
+    "drawing.parts_table.by_group",
     "drawing.parts_table.columns",
 ];
 

@@ -475,6 +475,14 @@ pub fn shown(
     part_of(doc, rows_of(doc, doc.listed_in(subject), bounds), s, all)
 }
 
+/// The groups of `groups` that are among `kept`: all of them when it is empty
+/// (docs/ui/drawing.md#parts-lists).
+pub fn kept<'a>(doc: &Document, groups: &'a [Group], kept: &[PartsGroup]) -> Vec<&'a Group> {
+    let tolerance = tolerance(&doc.settings().units);
+    let among = |g: &Group| kept.iter().any(|k| k.is(&g.kind.group(), tolerance));
+    groups.iter().filter(|g| kept.is_empty() || among(g)).collect()
+}
+
 /// The occurrences any of `picks` gathers, as the model is now.
 pub fn paths_in_groups(doc: &Document, picks: &[GroupPick]) -> Vec<EntityPath> {
     let tolerance = tolerance(&doc.settings().units);

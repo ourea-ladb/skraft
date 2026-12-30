@@ -1235,7 +1235,10 @@ fn each_part_a_view_shows_has_its_mark() {
         // The whole seen from the front: 800 by 900, at 1:10.
         let half = DVec2::new(40.0, 45.0);
         let frame = (r.at - half, r.at + half);
-        let mut out = drawing::marks::marks(&r, DVec2::new(400.0, 450.0), frame, &placed, &groups, m, |p| p.shape.vertex_bounds());
+        let mut out =
+            drawing::marks::marks(&r, DVec2::new(400.0, 450.0), frame, &placed, &cutlist::kept(doc, &groups, &m.groups), m, |p| {
+                p.shape.vertex_bounds()
+            });
         m.put(&mut out);
         out
     };
@@ -1248,6 +1251,8 @@ fn each_part_a_view_shows_has_its_mark() {
     assert!(near(of(shelf).anchor, DVec2::new(0.0, -44.1)), "the middle of the part, from where the view stands: {:?}", of(shelf));
     assert!(all.iter().all(|x| x.at.x.abs() > 40.0 || x.at.y.abs() > 45.0), "off the view");
     assert_eq!(marks(&h, &Marks { one_per_part: true, ..m.clone() }).len(), 2);
+    assert_eq!(marks(&h, &Marks { groups: vec![crate::PartsGroup::Bare], ..m.clone() }).len(), 3, "its only group");
+    assert!(marks(&h, &Marks { groups: vec![crate::PartsGroup::Bought], ..m.clone() }).is_empty(), "a group it does not show");
     let named = marks(&h, &Marks { named: true, ..m.clone() });
     assert!(named.iter().all(|x| !x.round && x.text.contains(" · ")));
     // One put by hand stays, the others where they were; kept by the file.

@@ -23,5 +23,5 @@ pub enum MarksAsked {
 pub enum TableAsked {
     None,
     One,
-    ByMaterial,
+    ByGroup,
 }

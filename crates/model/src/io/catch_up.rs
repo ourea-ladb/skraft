@@ -23,6 +23,7 @@ const STEPS: &[Step] = &[
     module_children,
     parts_options,
     view_groups,
+    table_groups,
 ];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
@@ -224,6 +225,23 @@ fn generator_frames(document: &mut Value) {
     }
 }
 
+/// 12 → 13 (2026-12-30): a sheet's parts list keeps groups of the parts list, no longer a material
+/// (docs/ui/drawing.md#parts-lists): `by_material` → `by_group`, `material` → `groups`. A generic
+/// material is one group; the groups of another cannot be told here: its table shows them all.
+fn table_groups(document: &mut Value) {
+    let types = document.pointer("/catalog/materials").cloned().unwrap_or_default();
+    in_drawing(document, &mut |kind| {
+        let Some(table) = kind.get_mut("parts_table").and_then(Value::as_object_mut) else { return };
+        if let Some(on) = table.remove("by_material") {
+            table.insert("by_group".to_owned(), on);
+        }
+        let Some(material) = table.remove("material") else { return };
+        if types.get(material.to_string()).and_then(|m| m.get("type")) == Some(&Value::from("generic")) {
+            table.insert("groups".to_owned(), serde_json::json!([{ "material": { "material": material, "dim": "none" } }]));
+        }
+    });
+}
+
 /// The revision this build writes, and the newest it reads.
 pub const REVISION: u32 = STEPS.len() as u32;
 
@@ -329,20 +347,28 @@ fn parts_options(document: &mut Value) {
 /// `{"group": g}` becomes `{"groups": {"groups": [{"group": g}], "within": []}}`, wherever the
 /// drawing holds it (a sheet, a composition).
 fn view_groups(document: &mut Value) {
-    fn walk(v: &mut Value) {
+    in_drawing(document, &mut |v| {
         if let Some(subject) = v.get_mut("base").and_then(|b| b.get_mut("subject"))
             && let Some(group) = subject.get_mut("group").map(Value::take)
         {
             *subject = serde_json::json!({ "groups": { "groups": [{ "group": group }], "within": [] } });
         }
+    });
+}
+
+/// `change` on every value the drawing holds, in a sheet or a composition, those holding others
+/// before them.
+fn in_drawing(document: &mut Value, change: &mut dyn FnMut(&mut Value)) {
+    fn walk(v: &mut Value, change: &mut dyn FnMut(&mut Value)) {
+        change(v);
         match v {
-            Value::Object(map) => map.values_mut().for_each(walk),
-            Value::Array(items) => items.iter_mut().for_each(walk),
+            Value::Object(map) => map.values_mut().for_each(|v| walk(v, change)),
+            Value::Array(items) => items.iter_mut().for_each(|v| walk(v, change)),
             _ => {}
         }
     }
     if let Some(drawing) = document.get_mut("drawing") {
-        walk(drawing);
+        walk(drawing, change);
     }
 }
 
@@ -550,6 +576,22 @@ mod tests {
         assert_eq!(document, held(groups(json!({ "material": { "material": 4, "dim": { "thickness": 18.0 } } })), groups(json!("bare"))));
         let read: crate::Subject = serde_json::from_value(groups(json!("bare"))).unwrap();
         assert_eq!(read, crate::PartsGroup::Bare.into());
+    }
+
+    #[test]
+    fn a_tables_material_becomes_its_groups() {
+        let held = |tables: [Value; 3]| {
+            let elements: Vec<Value> = tables.into_iter().map(|t| json!({ "kind": { "parts_table": t } })).collect();
+            json!({ "catalog": { "materials": { "4": { "type": "generic" }, "5": { "type": "sheet" } } },
+                    "drawing": { "presentations": [{ "sheets": [{ "elements": elements }] }] } })
+        };
+        let mut document =
+            held([json!({ "view": 1, "material": 4, "by_material": true }), json!({ "view": 1, "material": 5 }), json!({ "view": 1 })]);
+        table_groups(&mut document);
+        let groups = json!([{ "material": { "material": 4, "dim": "none" } }]);
+        assert_eq!(document, held([json!({ "view": 1, "groups": groups, "by_group": true }), json!({ "view": 1 }), json!({ "view": 1 })]));
+        let read: Vec<crate::PartsGroup> = serde_json::from_value(groups).unwrap();
+        assert_eq!(read, [crate::PartsGroup::Material { material: crate::Id(4), dim: crate::StdDim::None }]);
     }
 
     #[test]

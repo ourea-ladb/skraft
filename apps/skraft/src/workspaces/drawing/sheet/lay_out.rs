@@ -26,7 +26,7 @@ pub fn lay_out(ctx: &egui::Context, e: &mut Editor, st: &mut SheetState, ask: La
     let page = paper.size();
     let (mut lo, mut hi) = (DVec2::splat(EDGE_MM), page - DVec2::splat(EDGE_MM));
     let table = (table != TableAsked::None).then(|| {
-        let mut t = PartsTable { by_material: table == TableAsked::ByMaterial, ..PartsTable::new(view, hi) };
+        let mut t = PartsTable { by_group: table == TableAsked::ByGroup, ..PartsTable::new(view, hi) };
         let (a, b) = PartsCache::measured(ctx, e, &subject, &t).bounds(DVec2::ZERO);
         let size = b - a;
         t.at = DVec2::new(hi.x - size.x, hi.y);
