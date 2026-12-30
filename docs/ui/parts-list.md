@@ -140,7 +140,8 @@ paper. Its tip also gives the box of the part as it stands. Decision record:
   and the other skin puts the pieces back in place.
 - **Length and width keep the part's axes** (`laid_flat`), so the grain keeps its direction: the
   developed size replaces the one across the bend. A part bent about its blue axis stands on its edge;
-  the developed size then replaces the longer of the two others.
+  the developed size then replaces the longer of the two others. When the bend is askew to the
+  part's axes, the nearest axis decides: the size is right, but the grain is not.
 - **Bent, but not laid flat** (`flat` is none): a cone, a tube closed on itself, a shell curved both
   ways. The row keeps the dimensions of the box, and the tip says so.
 - **Everything the row feeds follows**: groups, totals, mass, cost and cutting diagrams. A diagram draws
