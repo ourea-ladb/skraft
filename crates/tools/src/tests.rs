@@ -9601,6 +9601,22 @@ fn round_tool_takes_the_edges_running_on() {
     assert_eq!(edges_previewed(&e), 0);
 }
 
+/// From straight above, the bottom's edges lie under the top's: the top's are taken.
+#[test]
+fn round_tool_seen_from_above_takes_the_top_s_edges() {
+    let mut e = top_editor(Document::new());
+    board_with_round_corners(&mut e);
+    let d = 10.0 * (1.0 - 0.5f64.sqrt());
+    for (x, y) in [(100.0, 0.0), (200.0, 50.0), (100.0, 100.0), (0.0, 50.0), (d, d), (200.0 - d, 100.0 - d)] {
+        click(&mut e, DVec3::new(x, y, 20.0));
+        let Some(Operation::Blend { picks, .. }) = e.preview().blend.map(|p| p.op) else { panic!("nothing taken at {x}, {y}") };
+        assert_eq!(picks.len(), 8, "at {x}, {y}");
+        assert!(picks.iter().all(|p| (p.z - 20.0).abs() < 1e-6), "at {x}, {y}: {picks:?}");
+        click(&mut e, DVec3::new(x, y, 20.0));
+        assert_eq!(edges_previewed(&e), 0, "at {x}, {y}");
+    }
+}
+
 /// Issue #81: a corner's edges rounded in two operations, the upright one last, make the
 /// corner one operation makes — the mitre of the first two rounds runs on from it.
 #[test]

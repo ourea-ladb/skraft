@@ -19,6 +19,8 @@ SketchUp): the interaction is Skraft's.
   bodies (each body's own, as its recipe is shown); else the edges of the parts' shapes. A
   linked body's are never taken (they follow its source, [Links](../model/bodies.md#links)):
   with no other edge there, the cursor `select-refused` and a tip naming its source.
+  Of edges one under the other (a board's top and bottom ones, from straight above), the one
+  nearest the eye.
 - **A click** takes the edge with its **tangent chain**, or lets them go when all are taken
   (some only: the click completes them); the hover lights what it would take. All the edges are
   of one body or one part: once one is taken, only the edges of its body or part light and are
