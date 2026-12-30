@@ -25,7 +25,9 @@ pub struct PartLines {
 /// the solid first.
 ///
 /// # Errors
-/// SolidCore's refusal (a body or a scene it does not draw, a budget), as text.
+/// SolidCore's refusal (a body or a scene it does not draw, a budget), as text; and a part with a
+/// face it leaves out (a free surface: a round along a free curve), whose silhouettes would be
+/// missing and all it may hide uncertain, so drawn hidden in front as well.
 pub fn part_lines(solid: &Solid, place: &DAffine3, right: DVec3, up: DVec3, forward: DVec3) -> Result<PartLines, String> {
     let m = place.matrix3;
     let rigid = (m.transpose() * m - glam::DMat3::IDENTITY).to_cols_array().iter().all(|v| v.abs() < 1e-9) && m.determinant() > 0.0;
@@ -37,7 +39,8 @@ pub fn part_lines(solid: &Solid, place: &DAffine3, right: DVec3, up: DVec3, forw
         (&placed, DAffine3::IDENTITY)
     };
     let opts = h::Options { threads: 1, ..Default::default() };
-    let def = h::prepare(&body.record, &opts).map_err(|e| format!("{e:?}"))?;
+    let def = h::prepare_unless_freeform(&body.record, &opts, &|| false).map_err(|e| format!("{e:?}"))?;
+    let def = def.filter(|d| d.report.unsupported_trims.is_empty()).ok_or("a face its hidden lines leave out")?;
     let v = |p: DVec3| V { x: p.x, y: p.y, z: p.z };
     let view = h::View::new(v(forward), v(up)).map_err(|e| format!("{e:?}"))?;
     let back = |p: V| DVec3::new(p.x, p.y, p.z);
