@@ -10,6 +10,8 @@ pub struct LayOut {
     /// Each sheet's name written at its top.
     pub titled: bool,
     pub views: ViewsAsked,
+    /// The overall dimensions, on three views only.
+    pub dims: bool,
     pub marks: MarksAsked,
     pub table: TableAsked,
     /// The presentation its sheets go to; none: a new one.

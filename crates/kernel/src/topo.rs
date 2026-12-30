@@ -42,6 +42,44 @@ impl EdgeShape {
         if sweep <= 1e-9 { sweep + TAU } else { sweep }
     }
 
+    /// Its point the farthest along `dir`; of a curve neither straight nor a circle, its ends'.
+    pub fn farthest(&self, dir: DVec3) -> DVec3 {
+        let (a, b) = self.ends();
+        let end = if a.dot(dir) >= b.dot(dir) { a } else { b };
+        let &EdgeShape::Circle { centre, normal, radius, .. } = self else { return end };
+        let n = normal.normalize_or_zero();
+        let top = (dir - n * dir.dot(n)).try_normalize().map(|d| centre + d * radius);
+        top.filter(|p| self.covers(*p)).unwrap_or(end)
+    }
+
+    /// Does a circle's arc pass where the ray from its centre through `p` does?
+    fn covers(&self, p: DVec3) -> bool {
+        let &EdgeShape::Circle { centre, normal, a, .. } = self else { return false };
+        let x = (a - centre).normalize_or_zero();
+        let d = p - centre;
+        let turn = d.dot(normal.normalize_or_zero().cross(x)).atan2(d.dot(x));
+        turn.rem_euclid(TAU) <= self.sweep() + 1e-9
+    }
+
+    /// How far `p` is from it; from a curve neither straight nor a circle, from its chord.
+    pub fn distance(&self, p: DVec3) -> f64 {
+        match *self {
+            EdgeShape::Circle { centre, normal, radius, a, b } => {
+                if !self.covers(p) {
+                    return p.distance(a).min(p.distance(b));
+                }
+                let d = p - centre;
+                let along = d.dot(normal);
+                ((d - normal * along).length() - radius).hypot(along)
+            }
+            EdgeShape::Line { a, b } | EdgeShape::Other { a, b } => {
+                let ab = b - a;
+                let k = ((p - a).dot(ab) / ab.length_squared().max(1e-300)).clamp(0.0, 1.0);
+                (a + ab * k).distance(p)
+            }
+        }
+    }
+
     /// Its points: a circle or an arc in `n` steps from its start to its end about its normal (a
     /// whole turn when closed), any other shape its ends.
     pub fn points(&self, n: usize) -> Vec<DVec3> {
@@ -267,6 +305,15 @@ impl Solid {
             }
         }
         best
+    }
+
+    /// Is its farthest point, any way, on a vertex or a circular edge? True of plane faces,
+    /// cylinders and cones between straight and circular edges.
+    pub fn reaches_by_edges(&self) -> bool {
+        self.record.edges.iter().all(|e| matches!(e.curve, Curve::Line { .. } | Curve::Circle { .. }))
+            && self.record.faces.iter().all(|f| {
+                matches!(f.surface, Surface::Plane { .. } | Surface::PlaneThrough { .. } | Surface::Cylinder { .. } | Surface::Cone { .. })
+            })
     }
 
     /// How many faces it has.

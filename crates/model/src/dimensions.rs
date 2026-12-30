@@ -88,7 +88,7 @@ pub enum DimKind {
     /// in an oblique view along `across`, when it has one: the direction its extension lines
     /// take in the subject's axes, square to what it measures (one of the subject's axes, or
     /// its part square to it), as a drawing in axonometry has them. A `diameter` one, between
-    /// a cylinder's two silhouettes, reads « Ø 24 ».
+    /// a cylinder's two silhouettes, reads « Ø 24 ». On a circular edge, to its far side.
     Linear {
         a: Anchor,
         b: Anchor,
@@ -333,24 +333,12 @@ impl Document {
                 (map.is_some() || best.1 <= tolerance).then_some((t, part, best.0))
             }
             Entity::Edge => {
-                let near = |s: &EdgeShape| match *s {
-                    EdgeShape::Circle { centre, normal, radius, .. } => {
-                        let d = a.at - centre;
-                        let along = d.dot(normal);
-                        ((d - normal * along).length() - radius).hypot(along)
-                    }
-                    EdgeShape::Line { a: p, b: q } | EdgeShape::Other { a: p, b: q } => {
-                        let ab = q - p;
-                        let k = ((a.at - p).dot(ab) / ab.length_squared().max(1e-300)).clamp(0.0, 1.0);
-                        (p + ab * k).distance(a.at)
-                    }
-                };
                 let best = (0..shape.edge_count() as u32)
                     .filter(|&e| match names_of(&shape.edge_faces(e)) {
                         Some(cand) => carries(&a.names, &cand),
                         None => true,
                     })
-                    .filter_map(|e| shape.edge_shape(e).map(|s| (near(&s), e)))
+                    .filter_map(|e| shape.edge_shape(e).map(|s| (s.distance(a.at), e)))
                     .min_by(|x, y| x.0.total_cmp(&y.0))?;
                 (map.is_some() || best.0 <= tolerance).then_some((t, part, best.1))
             }

@@ -21,6 +21,7 @@ pub struct Dialog {
     scope: usize,
     /// What was chosen by hand; else what suits the scope.
     views: Option<ViewsAsked>,
+    dims: bool,
     marks: Option<MarksAsked>,
     table: Option<TableAsked>,
     title: Option<String>,
@@ -124,6 +125,7 @@ impl Dialog {
             scopes,
             scope,
             views: None,
+            dims: true,
             marks: None,
             table: None,
             title: None,
@@ -175,6 +177,7 @@ impl Dialog {
             sheets,
             titled: self.titled || !self.each(),
             views: self.views(),
+            dims: self.dims && self.views() != ViewsAsked::Iso,
             marks: self.marks(),
             table: self.table(),
             presentation: self.on_sheet.presentation(),
@@ -248,6 +251,13 @@ impl Dialog {
                     (ViewsAsked::ThreeAndIso, v(t!("lay_out.views_three_iso"), t!("lay_out.views_three_iso_tip"))),
                 ];
                 self.views = pick(f, &t!("lay_out.views"), views, self.views(), "lay_out:views").or(self.views);
+                if self.views() != ViewsAsked::Iso {
+                    let dims = [
+                        (true, v(t!("lay_out.dims_overall"), t!("lay_out.dims_overall_tip"))),
+                        (false, v(t!("lay_out.dims_none"), String::new())),
+                    ];
+                    self.dims = pick(f, &t!("lay_out.dims"), dims, self.dims, "lay_out:dims").unwrap_or(self.dims);
+                }
                 let marks = [
                     (MarksAsked::Occurrences, v(t!("lay_out.marks_occurrences"), t!("lay_out.marks_occurrences_tip"))),
                     (MarksAsked::Parts, v(t!("lay_out.marks_parts"), t!("lay_out.marks_parts_tip"))),
@@ -351,12 +361,14 @@ mod tests {
         let sheet = |subject, name: Option<&str>| vec![SheetAsked { subject, name: name.map(str::to_owned) }];
         let name = |p| doc.component(p).unwrap().name.as_str();
         assert_eq!((all.views, all.marks, all.table), (ViewsAsked::Iso, MarksAsked::Occurrences, TableAsked::One));
+        assert!(!all.dims, "none on an isometric view");
         assert_eq!(all.sheets, sheet(Subject::Model, Some("Caisson")));
         (b.each, b.titled) = (true, false);
         let each = b.asked();
         let parts = order.map(|p| sheet(Subject::Component(p), Some(name(p)))).concat();
         assert_eq!((each.sheets, each.titled), (parts, false));
         assert_eq!((each.views, each.marks, each.table), (ViewsAsked::ThreeAndIso, MarksAsked::None, TableAsked::One));
+        assert!(each.dims);
         b.scope = 1;
         let own = b.asked();
         assert_eq!((own.views, own.marks, own.table), (ViewsAsked::ThreeAndIso, MarksAsked::None, TableAsked::One));

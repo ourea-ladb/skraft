@@ -11,6 +11,9 @@ const EDGE_MM: f64 = 10.0;
 const MARKS_MM: f64 = 15.0;
 /// What is left between a view and those projected from it, their dimensions' room.
 const GAP_MM: f64 = 15.0;
+/// How far off the views their overall dimensions are, and what they take with their text.
+const DIM_OFF_MM: f64 = 8.0;
+const DIM_ROOM_MM: f64 = 14.0;
 /// The title's height, smaller when it is long.
 const TITLE_MM: f64 = 7.0;
 /// The least an isometric view beside three others is, of their scale.
@@ -128,7 +131,7 @@ pub fn lay_out(ctx: &egui::Context, e: &mut Editor, st: &mut SheetState, ask: La
 
 /// The sheet `of` drawn as `ask` tells; none when it has nothing to show.
 fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, of: &SheetAsked) -> Option<DrawnSheet> {
-    let LayOut { views, marks, table, presentation, paper, titled, .. } = *ask;
+    let LayOut { views, dims, marks, table, presentation, paper, titled, .. } = *ask;
     let SheetAsked { subject, name } = of;
     let seen = |d| seen_along(e, subject, d);
     let page = paper.size();
@@ -152,6 +155,7 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
     let around = if marks == MarksAsked::None { 0.0 } else { MARKS_MM };
     let base = |look, scale, at| ViewKind::Base { subject: subject.clone(), look: Look::Standard(look), scale, at };
     let iso = Direction::Iso;
+    let mut dimensions = Vec::new();
     let (kinds, at) = if views == ViewsAsked::Iso {
         let size = seen(iso)?.truncate();
         let ((lo, hi), at) = arrange((lo, hi), size, measured, around, low);
@@ -161,10 +165,18 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
         let along = seen(main)?;
         let with_iso = views == ViewsAsked::ThreeAndIso;
         let block = Block { size: along.truncate(), depth: along.z, iso: if with_iso { Some(seen(iso)?.truncate()) } else { None } };
-        let (room, at) = arrange((lo, hi), block.proportions(), measured, around, low);
+        let (mut room, at) = arrange((lo, hi), block.proportions(), measured, around, low);
         let d = e.document().drawing();
         let below =
             presentation.and_then(|p| d.presentation(p)).map_or_else(Projection::default, |p| p.projection) == Projection::FirstAngle;
+        // The dimensions outside the views, not between them: across on the free side, up at the
+        // left; the depth's text may stand after its line.
+        let free = if below { Side::Above } else { Side::Below };
+        if dims {
+            room.0.x += DIM_ROOM_MM;
+            room.1.x -= if with_iso { 0.0 } else { DIM_ROOM_MM };
+            if below { room.1.y -= DIM_ROOM_MM } else { room.0.y += DIM_ROOM_MM }
+        }
         let p = block.place(room, GAP_MM + around, below);
         let across = if below { Side::Below } else { Side::Above };
         let projected = |side, distance| ViewKind::Projected { base: first, side, distance };
@@ -173,6 +185,20 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
             (projected(Side::Right, p.right), ViewStyle::Lines),
             (projected(across, p.across), ViewStyle::Lines),
         ];
+        if dims {
+            let (frame, perspective) = Look::Standard(main).frame();
+            let front = Resolved { subject, frame, perspective, scale: p.scale, at: p.at, crop: None, explode: DVec3::ZERO };
+            let projection = if below { Projection::FirstAngle } else { Projection::ThirdAngle };
+            let right = Resolved { frame: frame.projected(Side::Right, projection), at: p.at + DVec2::X * p.right, ..front.clone() };
+            let placed = e.document().subject_parts(&front);
+            // Past the marks, when they are around the first view.
+            let off = DIM_OFF_MM + if with_iso { 0.0 } else { around };
+            for (r, view, side) in [(&front, first, free), (&front, first, Side::Left), (&right, Id(1), free)] {
+                let Some((lo, hi)) = super::subject_box(e, r) else { continue };
+                let bounds = |s: &Arc<skraft_model::kernel::Solid>| e.scene().box_of(s);
+                dimensions.extend(e.document().overall_dimension(r, view, &placed, (lo, hi), (side, off), bounds));
+            }
+        }
         kinds.extend(p.iso.map(|(scale, at)| (base(iso, scale, at), ViewStyle::VisibleLines)));
         (kinds, at)
     };
@@ -192,6 +218,7 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
             })
         })
         .collect();
+    elements.extend(dimensions.into_iter().map(ElementKind::Dimension));
     if marks != MarksAsked::None {
         // On the isometric view when there is one: every part shows there.
         let of = if views == ViewsAsked::ThreeAndIso { Id(3) } else { first };
@@ -291,6 +318,7 @@ mod tests {
             sheets: parts.iter().map(|p| SheetAsked { subject: Subject::Component(*p), name: named(*p) }).collect(),
             titled: true,
             views: ViewsAsked::ThreeAndIso,
+            dims: true,
             marks: MarksAsked::None,
             table: TableAsked::One,
             presentation: None,
@@ -306,10 +334,16 @@ mod tests {
         let sheets = &d.presentations[0].sheets;
         assert_eq!(sheets.iter().map(|s| s.name.clone()).collect::<Vec<_>>(), names);
         let mut cache = PartsCache::default();
-        let mut counts = Vec::new();
+        let (mut counts, mut sizes) = (Vec::new(), Vec::new());
         for s in sheets {
             let views = s.elements.iter().filter(|el| matches!(el.kind, ElementKind::View(_))).count();
-            assert!(views == 4 && s.elements.len() == 6, "four views, the table and the title");
+            assert!(views == 4 && s.elements.len() == 9, "four views, their three dimensions, the table and the title");
+            let read = |el: &skraft_model::Element| match &el.kind {
+                ElementKind::Dimension(dim) => dim_shape(&e, dim, Projection::FirstAngle),
+                _ => None,
+            };
+            let values: Vec<f64> = s.elements.iter().filter_map(read).map(|d| d.value.unwrap()).collect();
+            sizes.push(values);
             let groups = cache.shown(&e, d, s.elements[0].id);
             counts.push(groups.iter().map(|g| g.quantity()).sum::<usize>());
             // From above: its length across, its thickness deep.
@@ -319,6 +353,7 @@ mod tests {
             assert!(size.x > size.y && (size.z - 18.0).abs() < 1e-6, "{size}");
         }
         assert_eq!(counts, [2, 1]);
+        assert_eq!(sizes, [[800.0, 300.0, 18.0], [900.0, 300.0, 18.0]], "length, width, thickness");
         if let Ok(out) = std::env::var("DRAW_OUT") {
             let bytes = crate::workspaces::drawing::pdf::drawing_pdf(&ctx, &e, "T", d.presentations[0].id, |_| None).unwrap();
             std::fs::write(std::path::Path::new(&out).join("sheet_a_part.pdf"), bytes).unwrap();

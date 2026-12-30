@@ -1435,3 +1435,96 @@ fn a_drawn_sheet_shows_a_materials_group_as_it_is_now() {
     h.undo();
     assert_eq!(h.document().drawing(), &before, "undone at once");
 }
+
+/// The overall dimensions of round shapes, square and turned: their true size, on the side asked;
+/// none of a sphere, whose far points are on no vertex nor circle.
+#[test]
+fn an_overall_dimension_reaches_the_farthest_points() {
+    let corner = |x: f64, y: f64, bulge: f64| kernel::profile::Corner { p: DVec2::new(x, y), bulge, fillet: 0.0, id: 0 };
+    let origin = DVec3::ZERO;
+    let disc = Primitive::Cylinder { origin, radius: 100.0, height: 18.0 };
+    // A board 300 long between two half circles of 50.
+    let profile = vec![corner(0.0, 0.0, 0.0), corner(300.0, 0.0, 1.0), corner(300.0, 100.0, 0.0), corner(0.0, 100.0, 1.0)];
+    let board = Primitive::Prism { origin, profile, height: 18.0 };
+    let ball = Primitive::Sphere { center: origin, radius: 50.0 };
+    let turn = 37f64.to_radians();
+    let cases = [
+        (disc.clone(), 0.0, Some([200.0, 200.0])),
+        (disc, turn, Some([200.0, 200.0])),
+        (board.clone(), 0.0, Some([400.0, 100.0])),
+        (board, turn, Some([300.0 * turn.cos() + 100.0, 300.0 * turn.sin() + 100.0])),
+        (ball, 0.0, None),
+    ];
+    for (primitive, angle, sizes) in cases {
+        let mut h = History::new(Document::new());
+        let context = h.document().root();
+        let placement = DAffine3::from_rotation_z(angle);
+        h.apply(Operation::AddPrimitive { context, primitive, placement, material: None }).unwrap();
+        let s = sheet(&mut h);
+        let view = add(&mut h, s, base(Look::Standard(Direction::Top))).unwrap();
+        let doc = h.document();
+        let r = doc.drawing().resolve(view).unwrap();
+        let placed = doc.subject_parts(&r);
+        let half = DVec2::splat(200.0);
+        let made = |side| {
+            let bounds = |s: &std::sync::Arc<kernel::Solid>| s.bounds().ok();
+            doc.overall_dimension(&r, view, &placed, (-half, half), (side, 8.0), bounds)
+        };
+        for (k, side) in [Side::Above, Side::Left, Side::Below, Side::Right].into_iter().enumerate() {
+            let Some(sizes) = sizes else {
+                assert!(made(side).is_none(), "a sphere");
+                continue;
+            };
+            let dim = made(side).unwrap();
+            let shape = drawing::dims::shape(doc, &r, DVec2::ZERO, &dim);
+            let value = shape.value.unwrap();
+            assert!(!shape.orphan && (value - sizes[k % 2]).abs() < 1e-6, "{value} for {}", sizes[k % 2]);
+            // Its line 8 mm past the box, 20 mm of paper from where the view stands.
+            let off = (shape.grip - r.at).dot(Side::dir(side));
+            assert!((off - 28.0).abs() < 1e-6, "{off}");
+        }
+    }
+}
+
+/// A board stretched: its overall dimension reads its new length, its ends square or round.
+#[test]
+fn an_overall_dimension_follows_its_part() {
+    for bulge in [0.0, 1.0] {
+        let mut h = History::new(Document::new());
+        let context = h.document().root();
+        let corner = |x: f64, y: f64, bulge: f64| kernel::profile::Corner { p: DVec2::new(x, y), bulge, fillet: 0.0, id: 0 };
+        let profile = vec![corner(0.0, 0.0, 0.0), corner(300.0, 0.0, bulge), corner(300.0, 100.0, 0.0), corner(0.0, 100.0, bulge)];
+        let primitive = Primitive::Prism { origin: DVec3::ZERO, profile, height: 18.0 };
+        let add_board = Operation::AddPrimitive { context, primitive, placement: DAffine3::IDENTITY, material: None };
+        let board = h.apply(add_board).unwrap().created[0];
+        let s = sheet(&mut h);
+        let view = add(&mut h, s, base(Look::Standard(Direction::Top))).unwrap();
+        let dim = {
+            let doc = h.document();
+            let r = doc.drawing().resolve(view).unwrap();
+            let half = DVec2::splat(200.0);
+            let bounds = |s: &std::sync::Arc<kernel::Solid>| s.bounds().ok();
+            doc.overall_dimension(&r, view, &doc.subject_parts(&r), (-half, half), (Side::Above, 8.0), bounds).unwrap()
+        };
+        let read = |h: &History| {
+            let r = h.document().drawing().resolve(view).unwrap();
+            let shape = drawing::dims::shape(h.document(), &r, DVec2::ZERO, &dim);
+            assert!(!shape.orphan);
+            shape.value.unwrap()
+        };
+        let length = 300.0 + 100.0 * bulge;
+        assert!((read(&h) - length).abs() < 1e-6);
+        h.apply(Operation::Stretch {
+            context: vec![],
+            occurrences: vec![board],
+            frame: DAffine3::IDENTITY,
+            axis: DVec3::X,
+            cuts: vec![150.0],
+            moves: vec![0.0, 50.0],
+            scope: Scope::All,
+            cutters: None,
+        })
+        .unwrap();
+        assert!((read(&h) - length - 50.0).abs() < 1e-6, "{}", read(&h));
+    }
+}
