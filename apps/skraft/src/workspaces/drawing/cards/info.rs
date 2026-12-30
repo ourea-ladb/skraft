@@ -661,6 +661,19 @@ fn view_rows(
         }
     });
     ui.end_row();
+    // Its holes' axes: none is square to an isometric view, nor means anything in perspective.
+    field_label(ui, t!("panel.entity_info.view_centre_lines"));
+    let mut on = view.centre_lines;
+    let square = match &view.kind {
+        ViewKind::Base { look, .. } => look.frame().1.is_none() && *look != skraft_model::Look::Standard(skraft_model::Direction::Iso),
+        ViewKind::Projected { .. } => true,
+    };
+    let check = ui.add_enabled(square, egui::Checkbox::new(&mut on, ""));
+    crate::kit::handles::publish(|| "drawing_view_centre_lines".into(), check.rect);
+    if check.tip(t!("panel.entity_info.view_centre_lines_tip")).changed() {
+        actions.push(set(View { centre_lines: on, ..view.clone() }));
+    }
+    ui.end_row();
     // Its picture on a clear ground, what lies under it showing through.
     field_label(ui, t!("panel.entity_info.view_transparent"));
     let mut on = view.transparent;

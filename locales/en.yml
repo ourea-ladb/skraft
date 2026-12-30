@@ -1469,6 +1469,8 @@ panel:
     view_transparent: "Transparent background"
     view_explode: "Explode"
     view_tangent_edges: "$t(prefs.model.tangent_edges)"
+    view_centre_lines: "Center lines"
+    view_centre_lines_tip: "The axis of each hole: a cross from the front, a line from the side when the view shows hidden edges. No effect on an isometric or perspective view"
     value: "Value"
     type_text: "Text"
     type_line: "Line"

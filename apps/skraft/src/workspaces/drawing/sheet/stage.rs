@@ -1059,6 +1059,7 @@ fn place_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
                     crop: None,
                     transparent: false,
                     tangent_edges: Default::default(),
+                    centre_lines: false,
                     explode: DVec3::ZERO,
                     margin: skraft_model::VIEW_MARGIN,
                     border: None,
@@ -1111,9 +1112,9 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
         tool_cursor(ui, s, Cursor::ProjectView);
         if clicked {
             let n = drawing.elements_in(to).unwrap_or(&[]).iter().filter(|e| matches!(e.kind, ElementKind::View(_))).count() + 1;
-            // Its base's style, ground, tangent edges, margin and border.
-            let (style, transparent, tangent_edges, margin, border) = match drawing.element(base).map(|el| &el.kind) {
-                Some(ElementKind::View(v)) => (v.style, v.transparent, v.tangent_edges, v.margin, v.border),
+            // Its base's style, ground, tangent edges, center lines, margin and border.
+            let (style, transparent, tangent_edges, centre_lines, margin, border) = match drawing.element(base).map(|el| &el.kind) {
+                Some(ElementKind::View(v)) => (v.style, v.transparent, v.tangent_edges, v.centre_lines, v.margin, v.border),
                 _ => Default::default(),
             };
             let view = View {
@@ -1123,6 +1124,7 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
                 crop: None,
                 transparent,
                 tangent_edges,
+                centre_lines,
                 explode: DVec3::ZERO,
                 margin,
                 border,
@@ -1182,6 +1184,7 @@ mod tests {
                 crop: None,
                 transparent: false,
                 tangent_edges: Default::default(),
+                centre_lines: false,
                 explode: DVec3::ZERO,
                 margin: 2.0,
                 border: Some(0.25),

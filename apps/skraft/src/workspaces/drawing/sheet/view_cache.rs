@@ -37,6 +37,8 @@ pub(super) struct ViewData {
     pub(super) images: Arc<[String]>,
     /// Its vertices and edges on the sheet, made when a dimension's tool asks.
     pub(super) snaps: std::sync::OnceLock<Snaps>,
+    /// Its holes' axes, read when it draws them.
+    pub(super) axes: std::sync::OnceLock<Vec<super::centre_lines::Axis>>,
     /// What its visible lines show a dimension's tool, made once for the lines they are and how
     /// its tangent joins are drawn.
     #[allow(clippy::type_complexity)]
@@ -200,6 +202,7 @@ impl ViewsCache {
                     lines: crate::workspaces::drawing::sheet::lines::LinesJob::of(e, r, &placed).map(Arc::new),
                     placed,
                     snaps: std::sync::OnceLock::new(),
+                    axes: std::sync::OnceLock::new(),
                     visible: Default::default(),
                 })
             })

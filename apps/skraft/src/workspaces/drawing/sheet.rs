@@ -1189,6 +1189,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -1509,6 +1510,7 @@ mod tests {
             crop: Some(crop),
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -1675,6 +1677,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -1740,6 +1743,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -1752,6 +1756,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -1869,6 +1874,7 @@ mod tests {
                 crop: None,
                 transparent: false,
                 tangent_edges: Default::default(),
+                centre_lines: false,
                 explode: DVec3::ZERO,
                 margin: 0.0,
                 border: None,
@@ -1937,6 +1943,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -2028,6 +2035,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -2366,6 +2374,7 @@ mod tests {
 }
 
 mod board;
+mod centre_lines;
 mod compositions;
 mod dimensions;
 mod fields;

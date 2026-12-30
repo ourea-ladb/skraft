@@ -158,6 +158,7 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
     let base = |look, scale, at| ViewKind::Base { subject: subject.clone(), look: Look::Standard(look), scale, at };
     let iso = Direction::Iso;
     let mut dimensions = Vec::new();
+    let mut centred = false;
     let (kinds, at) = if views == ViewsAsked::Iso {
         let size = seen(iso)?.truncate();
         let ((lo, hi), at) = arrange((lo, hi), size, measured, around, low);
@@ -181,6 +182,7 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
         let turned = |side| Resolved { frame: frame.projected(side, projection), ..front.clone() };
         let shown = [front.clone(), turned(Side::Right), turned(across)];
         let placed = e.document().subject_parts(&front);
+        centred = dims == DimsAsked::Machinings && placed.len() == 1;
         // Past the marks, when they are around the first view.
         let off = DIM_OFF_MM + if with_iso || !marked { 0.0 } else { around };
         // A part's machinings, between each view and its overall dimensions: the first's and the
@@ -285,6 +287,8 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
                 crop: None,
                 transparent: false,
                 tangent_edges: Default::default(),
+                // Where a part's holes are dimensioned to.
+                centre_lines: centred && i < 3,
                 explode: DVec3::ZERO,
                 margin: skraft_model::VIEW_MARGIN,
                 border: None,
@@ -534,6 +538,11 @@ mod tests {
                 hold.settle(|| e.poll());
                 let d = e.document().drawing();
                 let drawn = d.presentations.last().unwrap();
+                let views = drawn.sheets[0].elements.iter().filter_map(|el| match &el.kind {
+                    ElementKind::View(v) => Some(v.centre_lines),
+                    _ => None,
+                });
+                assert_eq!(views.collect::<Vec<_>>(), [true, true, true, false], "the holes' axes but on the isometric view");
                 let (mut got_runs, mut got_notes) = (Vec::new(), Vec::new());
                 for el in &drawn.sheets[0].elements {
                     let ElementKind::Dimension(dim) = &el.kind else { continue };

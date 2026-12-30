@@ -26,6 +26,10 @@ pub struct View {
     /// only as the other edges (docs/ui/drawing.md#tangent-edges).
     #[serde(default, skip_serializing_if = "is_default")]
     pub tangent_edges: TangentEdges,
+    /// The axes of its round holes drawn: a cross on one seen from its end, a line along one seen
+    /// from its side where the hidden lines are drawn (docs/ui/drawing.md#center-lines).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub centre_lines: bool,
     /// How far apart a base view moves its parts along its subject's axes, those projected from it taking it
     /// ([`super::Shown`], docs/ui/drawing.md#exploded-views).
     #[serde(default, skip_serializing_if = "is_default")]

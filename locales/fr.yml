@@ -1587,6 +1587,8 @@ panel:
     view_transparent: "Fond transparent"
     view_explode: "Éclaté"
     view_tangent_edges: "$t(prefs.model.tangent_edges)"
+    view_centre_lines: "Traits d'axe"
+    view_centre_lines_tip: "L'axe de chaque trou : une croix de face, un trait de côté si la vue montre les arêtes cachées. Sans effet sur une vue isométrique ou en perspective"
     value: "Valeur"
     type_text: "Texte"
     type_line: "Trait"

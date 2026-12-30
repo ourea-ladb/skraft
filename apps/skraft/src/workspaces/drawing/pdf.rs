@@ -185,7 +185,7 @@ fn print_view(
     let d = e.document().drawing();
     let at = |p: DVec2| page_point(p, h);
     let Some(r) = d.resolve_as(shown.element.id, shown.projection) else { return };
-    let Some(p) = crate::workspaces::drawing::sheet::printed(e, shown.element.id, v.style, v.transparent, v.tangent_edges, &r, DPI) else {
+    let Some(p) = crate::workspaces::drawing::sheet::printed(e, shown.element.id, v, &r, DPI) else {
         return;
     };
     // Its picture under its lines, past its frame by its margin.
@@ -216,6 +216,8 @@ fn print_view(
             polylines(surface, lines, on_sheet, stroke(mm, look.grey(), dash));
         }
     }
+    let look = crate::workspaces::drawing::sheet::StrokeLook::of(skraft_tools::hidden_lines::Stroke::Thin);
+    polylines(surface, &p.axes, |q| at(*q), stroke(look.mm(), look.grey(), None));
     if let Some(width) = v.border {
         print_border(surface, p.frame, width, h);
     }
@@ -422,6 +424,7 @@ mod tests {
                 crop: None,
                 transparent: false,
                 tangent_edges: Default::default(),
+                centre_lines: false,
                 explode: glam::DVec3::ZERO,
                 margin: 0.0,
                 border: None,
@@ -582,6 +585,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: glam::DVec3::ZERO,
             margin: 0.0,
             border: Some(0.5),
@@ -589,7 +593,8 @@ mod tests {
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());
         let r = e.document().drawing().resolve(id).unwrap();
-        let p = crate::workspaces::drawing::sheet::printed(&e, id, ViewStyle::Lines, false, Default::default(), &r, super::DPI).unwrap();
+        let ElementKind::View(v) = &e.document().drawing().element(id).unwrap().kind else { panic!("a view") };
+        let p = crate::workspaces::drawing::sheet::printed(&e, id, v, &r, super::DPI).unwrap();
         let lines = p.lines.as_ref().unwrap();
         let on_paper: Vec<DVec2> = lines.visible.iter().flatten().map(|q| r.at + (*q - p.centre) * p.to_paper).collect();
         assert!(on_paper.len() >= 9, "a box's seen edges");
