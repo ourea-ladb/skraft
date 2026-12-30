@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/render/src/shadow.rs, crates/render/src/shadow.wgsl, crates/kernel/src/engine.rs, crates/tools/src/scene.rs, apps/skraft/src/workspaces/common/cards/navigator.rs, crates/model/src/io/assets.rs, crates/theme/src/lib.rs, apps/skraft/src/kit/style.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/section_cut.rs, crates/tools/src/tools/paint.rs, crates/tools/src/texture.rs, crates/tools/src/tools/sample.rs, crates/tools/src/editor/view.rs, crates/tools/src/tools/section.rs, crates/model/src/settings.rs, crates/tools/src/grid.rs]
+code: [crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/render/src/shadow.rs, crates/render/src/shadow.wgsl, crates/kernel/src/engine.rs, crates/kernel/src/skins.rs, crates/tools/src/scene.rs, apps/skraft/src/workspaces/common/cards/navigator.rs, crates/model/src/io/assets.rs, crates/theme/src/lib.rs, apps/skraft/src/kit/style.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/section_cut.rs, crates/tools/src/tools/paint.rs, crates/tools/src/texture.rs, crates/tools/src/tools/sample.rs, crates/tools/src/editor/view.rs, crates/tools/src/tools/section.rs, crates/model/src/settings.rs, crates/tools/src/grid.rs]
 ---
 
 # Rendering and look
@@ -317,15 +317,17 @@ Without one, a cut shows the faces' colour and texture. Decision record:
   core, image }` sets it. Changing the type drops it. Its image is one of the document's, kept
   and dropped as the faces' is (`Material::textures`).
 - **Where it shows** is read from the type and the face's normal in the part's axes, in the
-  shader (`textured`). Nothing is stored per face.
+  shader (`textured`). Nothing is stored in the document.
   - *Sheet* (« Âme »): everywhere but on the two outer planes of its thickness
     (`GpuMesh::outer`): edges, grooves, pockets, drillings. A face along the sheet inside it, a
     pocket's bottom, shows the core's mean colour, or its image when the core is `uniform`: the
     layers of a plywood are only right on its edges, chips are alike in every direction.
   - *Solid wood* (« Bois de bout »): the faces that cut the grain, from about 30° to the
     length, blended over a few degrees so that a round has no hard line.
-- **A bent sheet shows no core**: its faces are not the planes of its thickness. It has outer
-  planes only when they are at least a tenth of its faces.
+  - *A bent sheet*: everywhere but on its two **skins** ([Bent sheets](#bent-sheets)). A `uniform`
+    core shows its image there. Any other shows its mean color, on the edges too: a plywood's
+    layers would have to follow the curve.
+- **A flat sheet has outer planes** only when they are at least a tenth of its faces.
 - **A covering hides the core** of the face it is laid on: an edge without its banding is seen
   at once.
 - **Mapping**: the image keeps its real size and repeats, centred on the part's mesh. Its height
@@ -341,6 +343,25 @@ Without one, a cut shows the faces' colour and texture. Decision record:
 - **Rendering**: four vectors per palette entry (`Style::textures`, then `Style::cores`: its
   image, its colour and where it shows, its gain), its images in the same array as the faces'.
 - **Section caps** keep the faces' colour ([Caps](#caps)).
+
+### Bent sheets
+
+Nothing says that a part is a bent sheet: its shape tells. `Mesh::bent_skins`
+(`crates/kernel/src/skins.rs`) finds its two skins, the faces that stay at one thickness from each
+other, when a mesh is uploaded (`set_mesh`).
+
+- **The thickness** is measured inward from the largest face, at a few of its triangles. The mesh's
+  chords are first brought back onto the curved surface.
+- **A face is a skin** when it has that thickness, and either lies across from a skin or continues
+  one without an edge. A groove's wall is not a skin, even when it is as far from the edge as the
+  sheet is thick.
+- **There are no skins** when a face would be on both sides (a rod), or when the skins are less than
+  three quarters of the faces. A curved strip cut out of a flat sheet has the same shape as a
+  narrow bent one: under that share it is read as flat, and a narrow, thick bent strip with it.
+- **The cuts are marked on the vertices** (`CUT`, a bit of their paint), and `GpuMesh::outer` holds
+  `BENT` instead of two planes.
+- **Cost**: once per mesh, never per frame. The search stops at once when no curved face is a
+  twentieth of the whole. On a sofa of 72 parts, it takes about 10 ms in all.
 
 ### Why
 

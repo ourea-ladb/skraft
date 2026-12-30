@@ -127,7 +127,8 @@ Avec une image, une ligne de plus apparaît :
   du bois, un peu plus foncée, et la suivent si elle change ; « Celle de l'image » garde l'image
   telle quelle, pour une vraie photo.
 
-Un panneau cintré ne montre pas son âme.
+Un panneau cintré montre aussi son âme, sur ses chants et dans ses découpes. Les plis d'un
+contreplaqué n'y sont pas dessinés : ses chants prennent la couleur moyenne de l'âme.
 
 ### Une couche
 

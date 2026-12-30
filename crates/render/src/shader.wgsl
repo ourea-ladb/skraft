@@ -49,6 +49,8 @@ struct Globals {
 const NO_MATERIAL: u32 = 0xffffffffu;
 // Set in an instance's palette entry: it wins over its faces' own paint (lib.rs's `FORCED`).
 const FORCED: u32 = 0x40000000u;
+// Set in a vertex's paint: its face is a cut of a bent sheet (lib.rs's `CUT`).
+const CUT: u32 = 0x80000000u;
 
 // One placement of a part's mesh: its transform to the camera (model-view), the inverse
 // transpose of its linear part for normals (n0.w: -1 when the placement mirrors, which turns
@@ -116,6 +118,8 @@ struct FaceOut {
     @location(8) local: vec3<f32>,
     @location(9) local_normal: vec3<f32>,
     @location(10) @interpolate(flat) outer: vec2<f32>,
+    // 1 on a cut of a bent sheet.
+    @location(11) @interpolate(flat) cut: u32,
 };
 
 // The palette entry a face shows: its own paint, else its placement's material; the placement's
@@ -126,7 +130,8 @@ fn colour_of(paint: u32, material: u32) -> u32 {
 }
 
 @vertex
-fn vs_face(@location(0) pos: vec3<f32>, @location(1) normal: vec3<f32>, @location(2) paint: u32, inst: Instance) -> FaceOut {
+fn vs_face(@location(0) pos: vec3<f32>, @location(1) normal: vec3<f32>, @location(2) marked: u32, inst: Instance) -> FaceOut {
+    let paint = select(marked & ~CUT, NO_MATERIAL, (marked | CUT) == NO_MATERIAL);
     let model = mat4x4<f32>(inst.m0, inst.m1, inst.m2, inst.m3);
     let nmat = mat3x3<f32>(inst.n0.xyz, inst.n1.xyz, inst.n2.xyz);
     let world = model * vec4<f32>(pos, 1.0);
@@ -144,6 +149,7 @@ fn vs_face(@location(0) pos: vec3<f32>, @location(1) normal: vec3<f32>, @locatio
     out.local_normal = texture * normal;
     out.colour = colour_of(paint, inst.material.x);
     out.outer = bitcast<vec2<f32>>(inst.material.yz);
+    out.cut = marked >> 31u;
     return out;
 }
 
@@ -187,7 +193,11 @@ fn textured(in: FaceOut, base: vec3<f32>) -> vec3<f32> {
 
     // How much of the cut shows.
     var cut_share = 0.0;
-    if (cut_colour.w == 1.0 && in.outer.y > in.outer.x) {
+    // A bent sheet: the faces that are not its two skins (lib.rs's `BENT`).
+    let bent = cut_colour.w == 1.0 && in.outer.x > in.outer.y;
+    if (bent) {
+        cut_share = f32(in.cut);
+    } else if (cut_colour.w == 1.0 && in.outer.y > in.outer.x) {
         // A sheet: everything but its two outer planes (a groove's bottom is core).
         let outer = a.z > 0.999 && (p.z > in.outer.y - 0.05 || p.z < in.outer.x + 0.05);
         cut_share = select(1.0, 0.0, outer);
@@ -213,9 +223,9 @@ fn textured(in: FaceOut, base: vec3<f32>) -> vec3<f32> {
     var inside = cut_colour.rgb;
     let gain = textures[4u * i + 3u];
     // A groove's bottom: the image when it is alike in every direction, never a plywood's
-    // layers, the mean colour there.
+    // layers, the mean colour there; nor on a bent sheet, whose layers would have to follow it.
     let bottom = cut_colour.w == 1.0 && a.z >= 0.7071;
-    if (core.x >= 0.0 && (!bottom || gain.w > 0.5)) {
+    if (core.x >= 0.0 && (!(bottom || bent) || gain.w > 0.5)) {
         // Its middle on the thickness's.
         let q = vec3<f32>(p.xy, p.z - (in.outer.x + in.outer.y) / 2.0);
         // End grain always seen along the length: an oblique cut stretches the rings.

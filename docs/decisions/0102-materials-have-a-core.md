@@ -15,7 +15,8 @@ edge without its banding could not be told from a banded one.
 - **A material may have a second look, its core**: a colour or an image, for sheets and solid
   wood only. None by default.
 - **Where it shows follows from the type and the shape**: on a sheet, everywhere but on its two
-  outer planes; on solid wood, on the faces that cut the grain.
+  outer planes, or on its two skins when it is bent; on solid wood, on the faces that cut the
+  grain.
 - **The image keeps its real size and repeats.**
 - **Ready cores come with the app**: chipboard, MDF, plywood, growth rings.
 - **The growth rings take the color of the wood**, slightly darker, computed when drawn. One
@@ -32,11 +33,15 @@ edge without its banding could not be told from a banded one.
   user's own texture.
 - **The tinted image stored in the document**: it would have to be made again at each change of
   the faces, and each wood would add an image to the file.
+- **A part marked as bent in the document**: the mark would have to be set by hand and could
+  disagree with the shape. The shape tells, on older files too.
 - **The name of the ready core stored in the material**: a name could disagree with the image.
 
 ## Consequences
 
 - An older version opens a file with cores without showing them, and loses them when it saves.
-- Bent sheets show no core, and section caps keep the color of the faces.
+- Section caps keep the color of the faces.
+- A bent plywood shows the mean color of its core, not its layers. A narrow, thick bent strip is
+  read as a flat sheet.
 - A plywood's image has a fixed number of layers per millimeter: its real size is adjusted by
   hand to match the layers of a given board.

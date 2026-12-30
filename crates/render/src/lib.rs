@@ -29,6 +29,7 @@
 //! drawn [`Batch::over`] has its faces alone, see-through over everything (a body hovered in
 //! the navigator, its part closed, whose lines the editor draws).
 
+use std::collections::BTreeSet;
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
 
@@ -122,6 +123,15 @@ pub fn texture_entry(layer: u32, size: [f64; 2], rotation: f64) -> [f32; 4] {
 /// Set in an instance's palette entry: its faces take it over their own paint (a face the
 /// paint tool would paint, [`Highlight::face`]). The shader's `FORCED`.
 const FORCED: u32 = 1 << 30;
+/// Set in a vertex's paint: its face is a cut of a bent sheet, where its core shows
+/// ([`GpuMesh::outer`]); the paint is below it, its bits all set for [`NO_MATERIAL`]. The
+/// shader's `CUT`.
+const CUT: u32 = 1 << 31;
+
+/// A vertex's paint as the shader reads it ([`CUT`]).
+fn vertex_paint(paint: u32, cut: bool) -> u32 {
+    paint & !CUT | if cut { CUT } else { 0 }
+}
 
 /// One solid of a definition's mesh.
 pub struct Part<'a> {
@@ -656,7 +666,7 @@ pub const GRID_WIDTH: f32 = 1.0;
 struct Vertex {
     pos: [f32; 3],
     normal: [f32; 3],
-    /// The face's palette entry, or [`NO_MATERIAL`].
+    /// The face's palette entry, or [`NO_MATERIAL`]; [`vertex_paint`].
     paint: u32,
 }
 
@@ -817,6 +827,9 @@ fn texture_axes(texture: Option<&DMat4>, origin: DVec3) -> [[f32; 4]; 3] {
     let c = |v: glam::DVec4, w: f64| [v.x as f32, v.y as f32, v.z as f32, w as f32];
     [c(m.x_axis, m.w_axis.x), c(m.y_axis, m.w_axis.y), c(m.z_axis, m.w_axis.z)]
 }
+
+/// [`GpuMesh::outer`] of a bent sheet: its cuts are marked on its vertices ([`CUT`]).
+const BENT: [f32; 2] = [1.0, 0.0];
 
 /// [`GpuMesh::outer`] of these triangles, `(lo, hi)` their bounds.
 fn outer_planes(vertices: &[Vertex], indices: &[u32], (lo, hi): (Vec3, Vec3)) -> [f32; 2] {
@@ -1000,8 +1013,8 @@ struct GpuMesh {
     /// lies off the view is not drawn ([`in_view`]). None: nothing to draw.
     bounds: Option<(Vec3, Vec3)>,
     /// The heights along its blue axis of its two outer planes, relative to `origin`, when it is
-    /// a flat sheet's (they are a real share of its faces), else 0 both: where a sheet's core
-    /// shows ([`CORE_SHEET`]).
+    /// a flat sheet's (they are a real share of its faces), [`BENT`] for a bent one, else 0
+    /// both: where a sheet's core shows ([`CORE_SHEET`]).
     outer: [f32; 2],
 }
 
@@ -1868,7 +1881,11 @@ impl Renderer {
             .map(|p| p.mesh.origin)
             .fold(None, |b: Option<(DVec3, DVec3)>, o| Some(b.map_or((o, o), |(lo, hi)| (lo.min(o), hi.max(o)))))
             .map_or(DVec3::ZERO, |(lo, hi)| (lo + hi) * 0.5);
-        for p in parts {
+        // A bent sheet's cuts, when every solid is one.
+        let skins: Option<Vec<BTreeSet<u32>>> = parts.iter().map(|p| p.mesh.bent_skins()).collect();
+        let skins = skins.filter(|s| !s.is_empty());
+        for (k, p) in parts.iter().enumerate() {
+            let skins = skins.as_ref().map(|s| &s[k]);
             let shift = (p.mesh.origin - origin).as_vec3();
             let at = |v: &[f32; 3]| (Vec3::from_array(*v) + shift).to_array();
             let base = vertices.len() as u32;
@@ -1889,8 +1906,8 @@ impl Renderer {
                     Some((f, run)) if *f == face && run.end == first => run.end = first + 3,
                     _ => faces.push((face, first..first + 3)),
                 }
-                let face = face as usize;
-                let paint = p.face_paint.get(face).copied().unwrap_or(NO_MATERIAL);
+                let cut = skins.is_some_and(|s| !s.contains(&face));
+                let paint = vertex_paint(p.face_paint.get(face as usize).copied().unwrap_or(NO_MATERIAL), cut);
                 for &i in tri {
                     let slot = &mut paint_of[i as usize];
                     match slot {
@@ -1910,7 +1927,7 @@ impl Renderer {
             vertices.extend(p.mesh.positions.iter().zip(&p.mesh.normals).zip(&paint_of).map(|((pos, n), paint)| Vertex {
                 pos: at(pos),
                 normal: *n,
-                paint: paint.unwrap_or(NO_MATERIAL),
+                paint: paint.unwrap_or(vertex_paint(NO_MATERIAL, false)),
             }));
             vertices.extend(extra);
             indices.extend(tri_indices);
@@ -1943,7 +1960,10 @@ impl Renderer {
             .fold(None, |b: Option<(Vec3, Vec3)>, p| Some(b.map_or((p, p), |(lo, hi)| (lo.min(p), hi.max(p)))));
         let mesh = GpuMesh {
             bounds,
-            outer: bounds.map_or([0.0; 2], |b| outer_planes(&vertices, &indices, b)),
+            outer: match skins {
+                Some(_) => BENT,
+                None => bounds.map_or([0.0; 2], |b| outer_planes(&vertices, &indices, b)),
+            },
             revision,
             origin,
             vertices: buffer("vertices", bytemuck::cast_slice(&vertices), wgpu::BufferUsages::VERTEX),

@@ -11,6 +11,7 @@
 //! stay with the caller.
 
 use glam::DVec3;
+use skraft_kernel::ray_box_entry;
 
 /// Items per leaf, at most.
 const LEAF: usize = 4;
@@ -238,29 +239,6 @@ fn morton(x: u64) -> u64 {
     x = (x | x << 4) & 0x10c30c30c30c30c3;
     x = (x | x << 2) & 0x1249249249249249;
     x
-}
-
-/// Where the ray `o + t·d` (t ≥ `t_min`) enters the box (slab test, slightly padded), if it
-/// meets it: `t_min` when it starts inside (−∞ for a parallel projection's ray).
-pub(crate) fn ray_box_entry(o: DVec3, d: DVec3, (lo, hi): &Aabb, t_min: f64) -> Option<f64> {
-    let pad = ((*hi - *lo).length() * 1e-6).max(1e-9);
-    let (lo, hi) = (*lo - pad, *hi + pad);
-    let (mut t0, mut t1) = (t_min, f64::INFINITY);
-    for k in 0..3 {
-        if d[k].abs() < 1e-300 {
-            if o[k] < lo[k] || o[k] > hi[k] {
-                return None;
-            }
-            continue;
-        }
-        let (a, b) = ((lo[k] - o[k]) / d[k], (hi[k] - o[k]) / d[k]);
-        t0 = t0.max(a.min(b));
-        t1 = t1.min(a.max(b));
-        if t0 > t1 {
-            return None;
-        }
-    }
-    Some(t0)
 }
 
 #[cfg(test)]
