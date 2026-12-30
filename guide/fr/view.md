@@ -1,7 +1,7 @@
 # La vue
 
 La vue montre le modèle en 3D. On y tourne, on zoome et on se déplace à la souris ou au
-trackpad, selon le style de navigation choisi dans les « Préférences ».
+trackpad, selon le style de navigation choisi dans les [« Préférences »](preferences.md#navigation).
 
 ## Tourner, zoomer, se déplacer
 
