@@ -184,6 +184,9 @@ pub struct Display {
     pub snaps: Snaps,
     #[serde(default)]
     pub bounds: Option<(glam::DVec3, glam::DVec3)>,
+    /// The bent sheet it is ([`Mesh::bent`]), read on the final mesh.
+    #[serde(default)]
+    pub bent: Option<crate::Bent>,
 }
 
 /// One task's result. A display the mesher refused does not fail the task: the solid is

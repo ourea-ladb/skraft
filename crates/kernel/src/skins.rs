@@ -25,6 +25,14 @@ struct FaceOf {
     curved: bool,
 }
 
+/// A bent sheet's two skins.
+pub(crate) struct Skins {
+    /// Its faces that are skins, and on which of the two sides: true, the largest face's.
+    pub side: BTreeMap<u32, bool>,
+    /// About how far apart they are.
+    pub thickness: f64,
+}
+
 impl Mesh {
     /// The faces (by their index in the record) that are the two skins of a bent sheet: at one
     /// thickness from each other everywhere, the other faces being its cuts. None when it is no
@@ -34,6 +42,11 @@ impl Mesh {
     /// goes on smoothly from one: a groove's wall as far from the edge as the sheet is thick is
     /// none.
     pub fn bent_skins(&self) -> Option<BTreeSet<u32>> {
+        self.skins().map(|s| s.side.into_keys().collect())
+    }
+
+    /// [`Mesh::bent_skins`], each with its side.
+    pub(crate) fn skins(&self) -> Option<Skins> {
         let faces = self.faces_read();
         let all: f64 = faces.values().map(|f| f.area).sum();
         let bends: Vec<u32> = faces.iter().filter(|(_, f)| f.curved && f.area > CURVED_SHARE * all).map(|(f, _)| *f).collect();
@@ -71,7 +84,7 @@ impl Mesh {
             }
         }
         let area: f64 = side.keys().map(|f| faces[f].area).sum();
-        (area >= SKINS_SHARE * all && side.keys().any(|f| faces[f].curved)).then(|| side.into_keys().collect())
+        (area >= SKINS_SHARE * all && side.keys().any(|f| faces[f].curved)).then_some(Skins { side, thickness })
     }
 
     fn corner(&self, i: u32) -> (DVec3, DVec3) {
@@ -79,7 +92,7 @@ impl Mesh {
         (v(self.positions[i as usize]), v(self.normals[i as usize]))
     }
 
-    fn corners(&self, triangle: usize) -> [(DVec3, DVec3); 3] {
+    pub(crate) fn corners(&self, triangle: usize) -> [(DVec3, DVec3); 3] {
         [0, 1, 2].map(|k| self.corner(self.indices[3 * triangle + k]))
     }
 
@@ -188,7 +201,7 @@ fn on_surface(c: &[(DVec3, DVec3); 3], w: [f64; 3]) -> (DVec3, DVec3) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use glam::DVec2;
 
     use super::*;
@@ -197,7 +210,7 @@ mod tests {
 
     /// A strip `t` thick bent by `sweep` (radians) at the radius `r` outside, 500 high, its two
     /// ends going on flat over `flat`.
-    fn bent(r: f64, t: f64, sweep: f64, flat: f64) -> Solid {
+    pub(crate) fn bent(r: f64, t: f64, sweep: f64, flat: f64) -> Solid {
         let at = |r: f64, a: f64, l: f64| {
             let (s, c) = a.sin_cos();
             DVec2::new(r * c - l * s, r * s + l * c)

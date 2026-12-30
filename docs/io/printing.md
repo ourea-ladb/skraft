@@ -113,8 +113,8 @@ widest text but one, `fill`, which takes what is left (a name).
   a count in its corner, white on black (« × 2 »), in the error's colour for the parts not
   placed.
 - **A cell** (`TableCell`): its text, faint or bold or bold from a byte on, a chip before it,
-  the screen's info marks at its right end (`Mark::Mirror`, the copy tools' mirror drawn in
-  lines), not words.
+  the screen's info marks at its right end (`Mark::Mirror`, the copy tools' mirror, and
+  `Mark::Bent`, drawn in lines), not words.
 - **Broken across pages**, each slice a whole table: its title followed by « (suite) » (its note
   left out), its headers again (`draw`'s `continued`).
 - **Within a cell of another** (`Edges::Within`, a layout's parts): no outer lines but its last
@@ -185,7 +185,7 @@ page](#the-page):
 - then **each group**, its title row its material's chip and its title (« CP Bouleau / **18** »,
   the material and the slash regular, the dimension bold, as the screen's), its count and total
   at the right (« 38 pièces | 7,84 m² »); its table the screen's columns, the numbers bare and
-  bold, a mirrored part's mark at its name's end, as the screen's (`rows_table`, a cutting
+  bold, a mirrored or bent part's mark at its name's end, as the screen's (`rows_table`, a cutting
   diagram's layout printing its parts with it).
 
 **The groups follow one another**, a group kept whole on a page when it fits one, else broken

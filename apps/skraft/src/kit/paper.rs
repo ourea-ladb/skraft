@@ -529,23 +529,41 @@ fn footer(c: &mut dyn Canvas, page: egui::Vec2, parts: &[String], n: usize, coun
 pub enum Mark {
     /// The copy tools' mirror (a part placed mirrored).
     Mirror,
+    /// A bent strip (a part bent from a sheet).
+    Bent,
 }
 
 const MARK: f32 = 9.0;
 
 /// `mark` within the square `r`, in `ink`: the screen's icon, as lines.
 pub fn mark(c: &mut dyn Canvas, mark: Mark, r: Rect, ink: Color32) {
+    // The icons' 24 units.
+    let at = |x: f32, y: f32| r.min + vec2(x, y) * (r.width() / 24.0);
+    let stroke = Stroke::new(1.6 * r.width() / 24.0, ink);
     match mark {
         Mark::Mirror => {
-            // The icon's 24 units (assets/icons/options/mirror.svg): its axis dashed, a
-            // triangle on each side.
-            let at = |x: f32, y: f32| r.min + vec2(x, y) * (r.width() / 24.0);
-            let stroke = Stroke::new(1.6 * r.width() / 24.0, ink);
+            // assets/icons/options/mirror.svg: its axis dashed, a triangle on each side.
             for (a, b) in [(3.0, 6.6), (10.2, 13.8), (17.4, 21.0)] {
                 c.line(&[at(12.0, a), at(12.0, b)], stroke);
             }
             c.line(&[at(3.0, 6.6), at(8.4, 12.0), at(3.0, 17.4), at(3.0, 6.6), at(8.4, 12.0)], stroke);
             c.line(&[at(21.0, 6.6), at(15.6, 12.0), at(21.0, 17.4), at(21.0, 6.6), at(15.6, 12.0)], stroke);
+        }
+        Mark::Bent => {
+            // assets/icons/options/bent.svg: a strip bent square, its two arcs about one centre.
+            const STEPS: u8 = 8;
+            let arc = |radius: f32| {
+                (0..=STEPS).map(move |i| {
+                    let (sin, cos) = (std::f32::consts::FRAC_PI_2 * f32::from(i) / f32::from(STEPS)).sin_cos();
+                    at(11.0 + radius * sin, 13.0 - radius * cos)
+                })
+            };
+            let mut line = vec![at(3.0, 4.0)];
+            line.extend(arc(9.0));
+            line.extend([at(20.0, 21.0), at(14.5, 21.0)]);
+            line.extend(arc(3.5).rev());
+            line.extend([at(3.0, 9.5), at(3.0, 4.0), at(11.0, 4.0)]);
+            c.line(&line, stroke);
         }
     }
 }
