@@ -5,10 +5,16 @@ pub(crate) mod lay_out;
 pub(crate) mod options;
 pub(crate) mod print;
 
-/// The notice of a box that acts on the `checked` parts of a group alone (decision 0083), none
-/// when none is: `text` of the count, set in bold.
-fn checked_scope(text: impl Fn(&str) -> String, checked: usize) -> Option<Vec<(String, bool)>> {
+/// The notice of a box that acts on some parts of a group alone, those `limit` tells, none when it
+/// acts on all: `text` of the count, set in bold.
+fn limited_scope(text: impl Fn(&str) -> String, limit: super::table::Limit) -> Option<Vec<(String, bool)>> {
+    use super::table::Limit;
     // Where the count goes in the text.
     const MARK: &str = "\u{1}";
-    (checked > 0).then(|| crate::kit::widgets::notice_parts(&text(MARK), MARK, &skraft_i18n::tp!("cutting.scope_parts", checked)))
+    let parts = match limit {
+        Limit::None => return None,
+        Limit::Shown(n) => skraft_i18n::tp!("lay_out.scope_shown", n),
+        Limit::Checked(n) => skraft_i18n::tp!("cutting.scope_parts", n),
+    };
+    Some(crate::kit::widgets::notice_parts(&text(MARK), MARK, &parts))
 }

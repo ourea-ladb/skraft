@@ -6,6 +6,7 @@
 //! « Calepinage » keeps them as the group's and shows its diagram; « Calepinage » in the diagram's
 //! title bar opens it again.
 
+use crate::workspaces::parts::table::Limit;
 use skraft_i18n::t;
 use skraft_model::cutting::{
     Bars, CuttingSettings, FirstCuts, FormatUse, Guillotine, Origin, PartShapes, Problem, ShelfOffcut, StageOrder, problem_of, problems,
@@ -260,7 +261,7 @@ impl Dialog {
         let mut menu = std::mem::take(&mut self.menu);
         let (answer, event) = ActionBox::new(ID, t!("cutting.title"), t!("parts_list.diagram.open"))
             .subject(self.subject.clone())
-            .scope(super::checked_scope(|parts| t!("cutting.scope", parts = parts), self.checked))
+            .scope(super::limited_scope(|parts| t!("cutting.scope", parts = parts), Limit::checked(self.checked)))
             .guide("parts")
             .tabs(tabs)
             .command()

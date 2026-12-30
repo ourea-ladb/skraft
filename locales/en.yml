@@ -3119,6 +3119,8 @@ lay_out:
   open_checked_tip: "Lay out the checked part in this group on a sheet"
   open_checked_tip_plural: "Lay out the %{count} checked parts in this group on a sheet"
   scope: "The sheet is limited to %{parts}."
+  scope_shown: "the part shown in the list"
+  scope_shown_plural: "the %{count} parts shown in the list"
   title: "Lay Out"
   ok: "Lay Out"
   parts: "Parts"

@@ -373,6 +373,23 @@ pub(crate) fn edit(ui: &mut egui::Ui, g: &Group, handle: String, row: Option<boo
     }
 }
 
+/// What limits a group laid out to some of its parts, and how many.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Limit {
+    None,
+    /// Those the list shows, a selection or a search leaving others out.
+    Shown(usize),
+    /// Those checked (decision 0083).
+    Checked(usize),
+}
+
+impl Limit {
+    /// `n` parts checked, none: no limit.
+    pub fn checked(n: usize) -> Limit {
+        if n > 0 { Limit::Checked(n) } else { Limit::None }
+    }
+}
+
 impl PartsListState {
     /// Whether a group's diagram is open over the list (decision 0068): the one whose box was just
     /// run, else the one open. Its group is drawn until it has slid out ([`Self::diagram_closed`]).
@@ -437,15 +454,22 @@ impl PartsListState {
         (out, first)
     }
 
-    /// What laying out group `of` shows: its parts checked, how many, else the group.
-    pub fn group_scope(&mut self, editor: &Editor, of: skraft_model::PartsGroup) -> (skraft_model::Subject, usize) {
+    /// What laying out group `of` shows, and what limits it: its parts checked, else those the
+    /// list shows when a selection or a search leaves some out, else the group, as a rule.
+    pub fn group_scope(&mut self, editor: &Editor, of: skraft_model::PartsGroup) -> (skraft_model::Subject, Limit) {
         use skraft_model::Subject;
-        let Some(g) = self.groups(editor).iter().find(|g| g.kind.group() == of).cloned() else { return (of.into(), 0) };
+        let Some(g) = self.groups(editor).iter().find(|g| g.kind.group() == of).cloned() else { return (of.into(), Limit::None) };
         let rows: Vec<&Row> = g.rows.iter().filter(|r| self.checked.has(group_key(&g), r.key())).collect();
-        match rows.len() {
-            0 => (of.into(), 0),
-            n => (Subject::Occurrences(rows.iter().flat_map(|r| r.paths.clone()).collect()), n),
+        let paths = |rows: &[&Row]| rows.iter().flat_map(|r| r.paths.clone()).collect::<Vec<_>>();
+        if !rows.is_empty() {
+            return (Subject::Occurrences(paths(&rows)), Limit::Checked(rows.len()));
         }
+        let whole = Subject::from(of);
+        let shown = paths(&g.rows.iter().collect::<Vec<_>>());
+        if (self.filtered || self.filter.is_active()) && shown.len() < editor.document().listed_in(&whole).len() {
+            return (Subject::Occurrences(shown), Limit::Shown(g.rows.len()));
+        }
+        (whole, Limit::None)
     }
 
     /// The tools of the list's title bar, from its right end: its options' (decision 0081), then
@@ -1797,5 +1821,37 @@ mod tests {
         assert_eq!(left[0].rows.iter().map(|r| (r.name.as_str(), r.number_text())).collect::<Vec<_>>(), [("Tablette", "B".to_owned())]);
         // The material's name is searched too.
         assert!(Filter { text: "chene mont".into() }.keeps(&whole[0].rows[0]));
+    }
+
+    /// A group laid out with a part of it selected in the view: that part alone, though none is
+    /// checked; all of them selected, or none, the group as a rule.
+    #[test]
+    fn a_group_laid_out_keeps_to_the_parts_shown() {
+        use glam::{DAffine3, DVec3};
+        use skraft_model::{Document, History, Operation, Primitive, Subject};
+        let mut h = History::new(Document::new());
+        let context = h.document().root();
+        let mut place = |x: f64| {
+            let primitive = Primitive::Box { origin: DVec3::X * x, size: DVec3::new(300.0 + x, 200.0, 18.0) };
+            h.apply(Operation::AddPrimitive { context, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0]
+        };
+        let (one, two) = (place(0.0), place(500.0));
+        let hold = skraft_kernel::Held::default();
+        let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
+        hold.settle(|| e.poll());
+        let mut list = PartsListState::default();
+        let of = list.groups(&e)[0].kind.group();
+        let whole = (Subject::from(of), Limit::None);
+        assert_eq!(list.group_scope(&e, of), whole);
+        let alone = Subject::Occurrences(vec![EntityPath::root(one)]);
+        e.select(vec![one]);
+        assert_eq!(list.group_scope(&e, of), (alone.clone(), Limit::Shown(1)));
+        e.select(vec![one, two]);
+        assert_eq!(list.group_scope(&e, of), whole);
+        e.select(vec![]);
+        // A search does as the selection.
+        let name = list.groups(&e)[0].rows.iter().find(|r| r.paths[0].entity == one).unwrap().name.clone();
+        list.filter = Filter { text: name };
+        assert_eq!(list.group_scope(&e, of), (alone, Limit::Shown(1)));
     }
 }

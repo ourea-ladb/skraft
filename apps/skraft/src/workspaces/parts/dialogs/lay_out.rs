@@ -1,6 +1,7 @@
 //! « Mettre en plan… » (docs/ui/parts-list.md#laying-out): the list's parts on a new sheet, or
 //! one each: their views, their marks and their parts list. An action box (decision 0067).
 
+use crate::workspaces::parts::table::Limit;
 use skraft_i18n::t;
 use skraft_model::{Document, Drawing, Id, Paper, Source, Subject, Units};
 
@@ -15,8 +16,8 @@ pub struct Dialog {
     pub doc: DocId,
     /// What it is on: the list, or a group's name.
     on: String,
-    /// How many of the group's parts are checked, laid out alone (decision 0083).
-    checked: usize,
+    /// What limits the group to some of its parts.
+    limit: Limit,
     scopes: Vec<Scope>,
     scope: usize,
     /// What was chosen by hand; else what suits the scope.
@@ -121,7 +122,7 @@ impl Dialog {
         Dialog {
             doc,
             on: t!("parts_list.title"),
-            checked: 0,
+            limit: Limit::None,
             scopes,
             scope,
             views: None,
@@ -135,9 +136,9 @@ impl Dialog {
         }
     }
 
-    /// On a group: `scope`, it or its `checked` parts checked.
-    pub fn of_group(doc: DocId, scope: Scope, checked: usize, on_sheet: OnSheet) -> Dialog {
-        Dialog { on: scope.label.clone(), checked, ..Dialog::new(doc, vec![scope], 0, on_sheet) }
+    /// On a group: `scope`, it or the parts `limit` leaves.
+    pub fn of_group(doc: DocId, scope: Scope, limit: Limit, on_sheet: OnSheet) -> Dialog {
+        Dialog { on: scope.label.clone(), limit, ..Dialog::new(doc, vec![scope], 0, on_sheet) }
     }
 
     fn one_part(&self) -> bool {
@@ -233,7 +234,7 @@ impl Dialog {
     pub fn show(&mut self, ctx: &egui::Context) -> Answer {
         let box_ = ActionBox::new("lay_out", t!("lay_out.title"), t!("lay_out.ok"))
             .subject(self.on.clone())
-            .scope(super::checked_scope(|parts| t!("lay_out.scope", parts = parts), self.checked))
+            .scope(super::limited_scope(|parts| t!("lay_out.scope", parts = parts), self.limit))
             .guide("parts");
         let (answer, _) = box_.show(ctx, None, |ui, _| {
             form(ui, |f| {

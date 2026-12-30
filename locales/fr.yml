@@ -3396,6 +3396,8 @@ lay_out:
   open_checked_tip: "Mettre en plan la pièce cochée de ce groupe"
   open_checked_tip_plural: "Mettre en plan les %{count} pièces cochées de ce groupe"
   scope: "La mise en plan se limite %{parts}."
+  scope_shown: "à la pièce affichée dans la liste"
+  scope_shown_plural: "aux %{count} pièces affichées dans la liste"
   title: "Mettre en plan"
   ok: "Mettre en plan"
   parts: "Pièces"

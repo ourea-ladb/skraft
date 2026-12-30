@@ -286,10 +286,10 @@ impl SkraftApp {
         let order = d.parts_list.order(&d.editor);
         self.lay_out = Some(match of {
             Some(of) => {
-                let (subject, checked) = d.parts_list.group_scope(&d.editor, of);
+                let (subject, limit) = d.parts_list.group_scope(&d.editor, of);
                 let name = crate::workspaces::common::parts_table::group_name(d.editor.document(), &of);
                 let scope = Scope::new(d.editor.document(), name.clone(), subject, name, &order);
-                Dialog::of_group(d.id, scope, checked, on_sheet)
+                Dialog::of_group(d.id, scope, limit, on_sheet)
             }
             None => {
                 let (scopes, scope) = d.parts_list.scopes(&d.editor);
