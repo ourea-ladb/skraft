@@ -1,6 +1,6 @@
 # Drawing: a view adjusted where it is on the sheet
 
-- Status: accepted (2026-12-29; built)
+- Status: accepted (2026-12-29; built; a view others are projected from stays straight since [0101](0101-drawing-sheets-laid-out-ready-to-use.md))
 - Design: [Drawing](../ui/drawing.md#adjusting-a-view)
 - Amends [0051](0051-drawing-views-chosen-and-framed-on-the-sheet.md) (the framing screen, the focal
   length) and [0052](0052-drawing-a-view-frames-what-it-shows.md) (the frame that never moves, the

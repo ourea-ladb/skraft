@@ -91,7 +91,7 @@ sa taille s'écrivent dans les infos sur l'entité.
 
 Le pointeur s'aimante sur les coins, centres, bouts et milieux des éléments, sur les sommets des
 vues, et sur la feuille elle-même : ses coins, les milieux de ses côtés, son centre, et de même
-pour son cadre. Sinon il s'aligne sur eux, un pointillé rouge ou vert le montrant, par exemple
+pour sa bordure. Sinon il s'aligne sur eux, un pointillé rouge ou vert le montrant, par exemple
 sur le centre de la feuille pour y centrer un titre ; sinon il suit la grille de la feuille.
 
 Sélectionné seul, un élément a des poignées, des petits carrés blancs : les coins et les milieux
@@ -103,6 +103,9 @@ ajoute le nom du document, la date, le nom ou le numéro de la feuille, le nombr
 l'échelle, ou un « Nouveau champ » à soi, un client par exemple. Sa valeur se tape sous
 « Valeurs », dans les infos du document, d'une présentation, d'une feuille ou d'un exemplaire de
 composition : la plus proche du texte l'emporte.
+
+« Centré », dans ses infos, garde le milieu du texte à sa place quand son contenu change : utile pour un
+titre fait d'un champ.
 
 ![Un texte dans les infos sur l'entité](../images/fr/annotate-02-text.png)
 

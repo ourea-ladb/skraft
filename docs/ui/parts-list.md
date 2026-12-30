@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, crates/tools/src/editor/flat_parts.rs, apps/skraft/src/workspaces/common/dialogs/component.rs, apps/skraft/src/workspaces/common/parts_table.rs, apps/skraft/src/workspaces/parts/dialogs/lay_out.rs, apps/skraft/src/workspaces/drawing/sheet/lay_out.rs]
+code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, crates/tools/src/editor/flat_parts.rs, apps/skraft/src/workspaces/common/dialogs/component.rs, apps/skraft/src/workspaces/common/parts_table.rs, apps/skraft/src/workspaces/parts/dialogs/lay_out.rs, apps/skraft/src/workspaces/drawing/sheet/lay_out.rs, apps/skraft/src/workspaces/common/lay_out.rs]
 ---
 
 # Parts list
@@ -411,17 +411,43 @@ of the list's parts and opens it in the « Mise en plan » workspace
 ([decision 0099](../decisions/0099-drawing-the-parts-of-a-view-on-its-sheet.md), OpenCutList's « Layout »).
 A group's own button, after « Calepinage… » (`parts_list_lay_out:<k>`), does it for the group.
 
-- **An action box** (`parts/dialogs/lay_out.rs`) asks for the parts, the marks (on each occurrence,
-  one per part, none) and the parts list (one table, one per material, none). The parts offered are
-  the whole model, those the list shows when a selection, a search or a hidden group leaves some out, and those
-  checked; the last of these that applies comes chosen.
-- **From a group**, the view shows the group as a rule (`Subject::Groups`), which follows the model; its
-  parts checked, when there are some, as a fixed list, the box saying so with the same notice as
-  the cutting diagram's.
-- **The sheet** (`sheet::lay_out`, `Operation::AddDrawnSheet`, one step to undo) goes to the
-  presentation shown, or to a new one: an isometric view in visible lines, at the largest standard
-  scale that fits, its marks around it, its parts list in the top right corner, or above the view
-  when it is wider than 45 % of the paper.
+- **An action box** (`parts/dialogs/lay_out.rs`) asks for the parts, what is drawn of them, and the
+  sheet. The parts offered are the whole model, those the list shows when a selection, a search or a hidden
+  group leaves some out, and those checked. The last of these that applies is chosen at first.
+- **From a group** (`PartsListState::group_scope`), the parts laid out are the first of these that applies: its parts checked; those
+  the list shows, when a selection or a search leaves some out; the whole group. The first two are a fixed
+  list, and a notice says so, as in the cutting diagram's box. The whole group is a rule
+  (`Subject::Groups`), which follows the model.
+- **What suits the parts** is proposed until something is chosen by hand:
+
+  | | Several parts | One part, or one sheet per part |
+  |---|---|---|
+  | « Vues » | isometric | three views and isometric |
+  | « Cotes » (with three views) | overall | overall |
+  | « Repères » | on each occurrence | none |
+  | « Nomenclature » | one table | one table |
+
+- **The sheet**: its « Titre » (the document's or the part's name; empty, no title), its presentation (the
+  one shown, or a new one), its paper and orientation (those of the presentation's last sheet).
+- **« Une par pièce »** makes a sheet for each part made, in the list's order, titled with its name.
+  Components bought get none.
+
+**The sheets** (`sheet::lay_out`, `Operation::AddDrawnSheets`, one step to undo;
+[decision 0101](../decisions/0101-drawing-sheets-laid-out-ready-to-use.md)) are arranged by one rule:
+
+- 10 mm are left clear at the edges, and the title is centered at the top: a text holding `{sheet}`, so
+  it follows the sheet's name.
+- **The view and the table** go side by side, the table in the top right corner, or one above the other,
+  the table at the bottom: whichever gives the larger view (`arrange`). One part's row is always at the
+  bottom, at the same place on every sheet.
+- **Three views** (`Block`): the first one, one projected to its right, one projected below it (above it in
+  third-angle projection), and the isometric one in the corner left. They have the largest standard scale
+  that fits; the isometric one may be smaller, down to 0.4 of it. A part is seen **from above** in its own
+  axes, its length across the sheet; an assembly from the front.
+- **The overall dimensions** ([Drawing](drawing.md#overall-dimensions)): length and width on the first
+  view, thickness on the one at its right, outside the views, on the side where no view is projected. An
+  isometric view has none.
+- **The marks** go on the isometric view when there is one, because every part shows there.
 
 The box is the parts list's and the sheet the drawing's: `workspaces/common/lay_out.rs` holds what one asks
 of the other.

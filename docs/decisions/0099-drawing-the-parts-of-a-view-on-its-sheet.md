@@ -1,6 +1,6 @@
 # Drawing: the parts of a view on its sheet
 
-- Status: accepted (2026-12-29; built; a view of several groups, within modules, since [0100](0100-drawing-what-a-view-shows-two-filters.md))
+- Status: accepted (2026-12-29; built; a view of several groups, within modules, since [0100](0100-drawing-what-a-view-shows-two-filters.md); what « Mettre en plan » makes, since [0101](0101-drawing-sheets-laid-out-ready-to-use.md))
 - Design: [Drawing](../ui/drawing.md#the-parts-of-a-view), [Parts list](../ui/parts-list.md#laying-out)
 - Follows [0097](0097-parts-list-options-in-the-document.md)
 

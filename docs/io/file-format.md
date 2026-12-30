@@ -228,6 +228,7 @@ The steps so far:
 | 10 | 2026-12-20 | A module holds its `children`, as a part does ([Data model](../model/data-model.md)): a module's `occurrences` → `children`, a property definition's `applies_to` value `occurrence` → `component_occurrence` |
 | 11 | 2026-12-29 | The parts list's sort is the document's ([decision 0097](../decisions/0097-parts-list-options-in-the-document.md)): `view.json`'s `parts_sort` → the document's `parts_options` (put in its JSON before the steps, `catch_up::with_view`), one that does not read dropped |
 | 12 | 2026-12-30 | A view shows several groups of the parts list, within occurrences ([decision 0100](../decisions/0100-drawing-what-a-view-shows-two-filters.md)): a base view's subject `{"group": g}` → `{"groups": {"groups": [{"group": g}], "within": []}}` |
+| 13 | 2026-12-30 | A sheet's parts list keeps groups of the parts list ([Drawing](../ui/drawing.md#parts-lists)): `by_material` → `by_group`, `material` → `groups` for a generic material, which is one group; a filter on another material is dropped, the table showing every group |
  **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 
