@@ -282,6 +282,18 @@ pub(crate) fn listed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, values:
     chosen.or(typed)
 }
 
+/// [`framed_field`] on several lines, as high as what is typed (two at least). Enter starts a new
+/// line, a click puts the caret where it is; a click away applies.
+pub(crate) fn framed_area(ui: &mut egui::Ui, id: egui::Id, shown: &str, f: Field) -> Option<String> {
+    /// What the frame, its margins and its « × » take of the width.
+    const AROUND: f32 = 40.0;
+    let typed = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| shown.to_owned());
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let laid = ui.painter().layout(typed, font, egui::Color32::PLACEHOLDER, (f.width - AROUND).max(1.0));
+    let f = Field { align: egui::Align2::LEFT_TOP, ..f };
+    framed_field_as(ui, id, shown, shown, f, Kind::Lines(laid.rows.len().max(2))).0
+}
+
 /// [`framed_field`] holding `kind`, and what it drew.
 fn framed_field_as(
     ui: &mut egui::Ui,
@@ -341,10 +353,20 @@ fn framed_field_as(
             text.clear();
         } else {
             text = exact.to_owned();
-            select_all(ui, &r, &text);
+            if !matches!(kind, Kind::Lines(_)) {
+                select_all(ui, &r, &text);
+            }
         }
     }
-    if r.lost_focus() {
+    // Left as soon as the button is pressed elsewhere: let go on the stage, the click changes what is
+    // picked, and the card no longer shows this field to apply it.
+    let frame = drawn.frame.rect;
+    let away =
+        focused && f.blur_applies && ui.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !frame.contains(p)));
+    if away {
+        ui.memory_mut(|m| m.surrender_focus(field_id));
+    }
+    if r.lost_focus() || away {
         ui.data_mut(|d| d.remove::<String>(id));
         let applied =
             ui.input(|i| if i.key_pressed(egui::Key::Escape) { false } else { f.blur_applies || i.key_pressed(egui::Key::Enter) });
@@ -653,6 +675,46 @@ mod clear_tests {
         click(&ctx, field, "20");
         let steps = click(&ctx, cross, "20");
         assert_eq!(steps.last().unwrap(), &(None, String::new(), true), "{steps:?}");
+    }
+
+    /// Lines typed are applied as the button is pressed elsewhere, once, before a click there is one.
+    #[test]
+    fn pressing_elsewhere_applies_the_lines_typed() {
+        let ctx = egui::Context::default();
+        let id = egui::Id::unique("area");
+        let mut heights = Vec::new();
+        let mut run = |events: Vec<egui::Event>, shown: &str| {
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)));
+            let input = egui::RawInput { screen_rect, events, ..Default::default() };
+            let mut out = None;
+            ctx.run_ui(input, |ui| {
+                let r = ui.scope(|ui| framed_area(ui, id, shown, Field::text(160.0)));
+                heights.push(r.response.rect.height());
+                out = r.inner;
+            })
+            .textures_delta
+            .clear();
+            out
+        };
+        run(vec![], "a");
+        ctx.memory_mut(|m| m.request_focus(id.with("field")));
+        run(vec![], "a");
+        let enter =
+            |pressed| egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
+        for text in ["b", "c"] {
+            assert_eq!(run(vec![enter(true), enter(false), egui::Event::Text(text.into())], "a"), None);
+        }
+        run(vec![], "a");
+        let at = egui::pos2(380.0, 280.0);
+        let button =
+            |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        run(vec![egui::Event::PointerMoved(at)], "a");
+        let typed = run(vec![button(true)], "a").expect("applied at the press");
+        let mut lines: Vec<&str> = typed.lines().collect();
+        lines.sort_unstable();
+        assert_eq!(lines, ["a", "b", "c"]);
+        assert_eq!((run(vec![button(false)], &typed), run(vec![], &typed)), (None, None), "once");
+        assert!(heights.last() > heights.first(), "as high as its lines");
     }
 
     #[test]

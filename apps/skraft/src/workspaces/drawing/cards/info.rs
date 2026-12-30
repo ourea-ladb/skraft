@@ -11,7 +11,7 @@ use skraft_tools::Editor;
 
 use crate::commands::Action;
 use crate::kit::style::Tip;
-use crate::kit::widgets::{Field, OPTION_HEIGHT, Reset, framed_field, listed_field};
+use crate::kit::widgets::{Field, OPTION_HEIGHT, Reset, framed_area, framed_field, listed_field};
 use crate::workspaces::common::cards::{field_label, info_field_width, info_grid, info_label_width, text_field};
 
 /// What the rows of the drawing's entity info read.
@@ -445,17 +445,10 @@ fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, shown: Option<(
     let set = |text: String, size: f64| put(*at, text, size, *centred);
     field_label(ui, t!("panel.entity_info.text"));
     ui.vertical(|ui| {
-        // The words as typed, applied when the field is left.
+        let look = Field { empty_applies: true, handle: Some("drawing_text".into()), ..Field::text(field) };
         let key = ui.make_persistent_id(("drawing_text", id.0));
-        let mut buf: String = ui.data(|m| m.get_temp::<String>(key)).unwrap_or_else(|| text.clone());
-        let edit = ui.add(egui::TextEdit::multiline(&mut buf).desired_width(field).desired_rows(2));
-        if edit.has_focus() {
-            ui.data_mut(|m| m.insert_temp(key, buf.clone()));
-        } else {
-            ui.data_mut(|m| m.remove::<String>(key));
-        }
-        if edit.lost_focus() && buf != *text {
-            actions.push(set(buf.clone(), *size));
+        if let Some(words) = framed_area(ui, key, text, look) {
+            actions.push(set(words, *size));
         }
         // A field put at the end (docs/ui/drawing.md#fields).
         let append = |f: &str| set(format!("{text}{{{f}}}"), *size);
