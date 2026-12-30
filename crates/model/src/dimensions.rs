@@ -122,10 +122,15 @@ pub enum DimKind {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         steps: bool,
     },
-    /// What the machining an edge is of is, how many alike its part has: « 16 × Ø5 prof. 12 »,
-    /// its text's middle at `at` millimetres of paper from the edge's point picked (a hole's
-    /// centre), at the end of a leader.
-    Machining { edge: Anchor, at: DVec2 },
+    /// What is written of what `on` is, its text's middle at `at` millimetres of paper from the
+    /// point picked (a circle's centre), at the end of a leader: `text`, on one line or several, or without one what the
+    /// machining edge or vertex `on` is of is, how many alike its part has: « 16 × Ø5 prof. 12 ».
+    Note {
+        on: Anchor,
+        at: DVec2,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+    },
 }
 
 /// Where a dimension is put, whatever it measures.
@@ -141,7 +146,7 @@ impl DimKind {
     pub(crate) fn anchors_mut(&mut self) -> Vec<&mut Anchor> {
         match self {
             DimKind::Linear { a, b, .. } | DimKind::Angle { a, b, .. } => vec![a, b],
-            DimKind::Radius { edge, .. } | DimKind::Chamfer { edge, .. } | DimKind::Machining { edge, .. } => vec![edge],
+            DimKind::Radius { edge, .. } | DimKind::Chamfer { edge, .. } | DimKind::Note { on: edge, .. } => vec![edge],
             DimKind::Run { from, points, .. } => points.iter_mut().chain([from]).collect(),
         }
     }
@@ -150,7 +155,7 @@ impl DimKind {
     pub fn place_mut(&mut self) -> DimAt<'_> {
         match self {
             DimKind::Linear { orient, offset, .. } | DimKind::Run { orient, offset, .. } => DimAt::Line(*orient, offset),
-            DimKind::Radius { at, .. } | DimKind::Chamfer { at, .. } | DimKind::Angle { at, .. } | DimKind::Machining { at, .. } => {
+            DimKind::Radius { at, .. } | DimKind::Chamfer { at, .. } | DimKind::Angle { at, .. } | DimKind::Note { at, .. } => {
                 DimAt::Point(at)
             }
         }
@@ -362,9 +367,9 @@ impl Document {
         self.locate(shown, a).map(|(t, ..)| t.transform_point3(a.at))
     }
 
-    /// The machining edge anchor `a` is around, as seen along `axes` (the subject's), else along one
-    /// of the subject's own: how many its part has alike, the edge's point nearest the one picked
-    /// — a hole's centre (the subject's axes). `alike` tells what it is.
+    /// The machining edge or vertex anchor `a` is around, as seen along `axes` (the subject's), else along one
+    /// of the subject's own: how many its part has alike, the vertex, or the edge's point nearest the
+    /// one picked — a hole's centre (the subject's axes). `alike` tells what it is.
     pub fn find_hollow<'a, T: PartialEq>(
         &self,
         shown: impl Into<Shown<'a>>,
@@ -372,8 +377,13 @@ impl Document {
         axes: ViewAxes,
         alike: impl Fn(&Hollow) -> T,
     ) -> Option<(Hollow, usize, DVec3)> {
-        let (t, part, index) = self.locate(shown, a).filter(|_| a.entity == Entity::Edge)?;
+        let (t, part, index) = self.locate(shown, a)?;
         let shape = part.shape();
+        let edges = match a.entity {
+            Entity::Edge => vec![index],
+            Entity::Vertex => shape.vertex_edges(index),
+            Entity::Face | Entity::Centre => return None,
+        };
         let eye = |v: DVec3| if v.dot(axes.toward) < 0.0 { -v } else { v };
         let own = [(DVec3::Z, DVec3::X), (DVec3::Y, DVec3::X), (DVec3::X, DVec3::Y)].map(|(z, x)| ViewAxes {
             x,
@@ -382,10 +392,11 @@ impl Document {
         });
         std::iter::once(axes).chain(own).find_map(|seen| {
             let all = shape.hollows(seen.within(&t));
-            let h = all.iter().find(|h| h.edges.contains(&index))?;
+            let h = Hollow::of(&all, &edges)?;
             let of = alike(h);
             let count = all.iter().filter(|h| alike(h) == of).count();
             let at = match h.form {
+                _ if a.entity == Entity::Vertex => *shape.vertex_points().get(index as usize)?,
                 Form::Round { centre, .. } => centre,
                 Form::Slot(_) => foot(&shape.edge_shape(index)?, a.at),
             };
@@ -475,7 +486,7 @@ impl Document {
 }
 
 /// The point of a straight edge nearest `p` (another edge's: its start).
-fn foot(s: &EdgeShape, p: DVec3) -> DVec3 {
+pub(crate) fn foot(s: &EdgeShape, p: DVec3) -> DVec3 {
     match *s {
         EdgeShape::Line { a, b } => {
             let ab = b - a;

@@ -48,8 +48,19 @@ pub struct Hollow {
     pub toward: bool,
     /// From where it opens to its bottom; none: through.
     pub depth: Option<f64>,
-    /// The edges around it, by which it is found again.
+    /// The edges around it, by which it is found again: a slot's, around its floor.
     pub edges: Vec<u32>,
+    /// A slot's others: around its walls, where it opens and at its corners.
+    pub rim: Vec<u32>,
+}
+
+impl Hollow {
+    /// Which of `all` one of `edges` is of: the one around whose floor it is, else one whose walls
+    /// it is around.
+    pub fn of<'a>(all: &'a [Hollow], edges: &[u32]) -> Option<&'a Hollow> {
+        let has = |l: &[u32]| l.iter().any(|e| edges.contains(e));
+        all.iter().find(|h| has(&h.edges)).or_else(|| all.iter().find(|h| has(&h.rim)))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -310,7 +321,7 @@ impl Reader<'_> {
             _ => None,
         });
         let (rim, centre) = circles.min_by(|a, b| level(a.0).total_cmp(&level(b.0)))?;
-        Some(Hollow { form: Form::Round { rim, centre, radius: wall.turned.radius }, toward, depth, edges })
+        Some(Hollow { form: Form::Round { rim, centre, radius: wall.turned.radius }, toward, depth, edges, rim: Vec::new() })
     }
 
     /// The slots with a floor, square to the direction, below where the solid ends that way.
@@ -340,7 +351,8 @@ impl Reader<'_> {
             let (slot, depth) = self.slot(&edges, |e| self.wall(e, f as u32, toward, level));
             // Nothing rises around it: a land lower than the rest, no hollow.
             let Some(depth) = depth else { continue };
-            out.push((Hollow { form: Form::Slot(slot), toward, depth: Some(depth), edges }, level));
+            let rim = self.walls_edges(&edges, f as u32, |e| self.wall(e, f as u32, toward, level).is_some());
+            out.push((Hollow { form: Form::Slot(slot), toward, depth: Some(depth), edges, rim }, level));
         }
         joined(out)
     }
@@ -401,7 +413,13 @@ impl Reader<'_> {
                     side.open = side.at_end && side.edge.is_none();
                 }
                 if slot.plain && slot.sides.iter().any(|s| s.open) {
-                    out.push(Hollow { form: Form::Slot(slot), toward: true, depth: None, edges: chain.to_vec() });
+                    out.push(Hollow {
+                        form: Form::Slot(slot),
+                        toward: true,
+                        depth: None,
+                        edges: chain.to_vec(),
+                        rim: self.walls_edges(chain, f as u32, |_| true),
+                    });
                 }
             }
         }
@@ -427,11 +445,37 @@ impl Reader<'_> {
                 };
                 if edges.iter().all(through) {
                     let (slot, _) = self.slot(&edges, |_| Some(0.0));
-                    out.push(Hollow { form: Form::Slot(slot), toward: true, depth: None, edges });
+                    let rim = self.walls_edges(&edges, f as u32, |_| true);
+                    out.push(Hollow { form: Form::Slot(slot), toward: true, depth: None, edges, rim });
                 }
             }
         }
         out
+    }
+
+    /// The edges around the walls beside `edges` of face `f`, where `wall` says there is one; not
+    /// `edges` themselves.
+    fn walls_edges(&self, edges: &[u32], f: u32, wall: impl Fn(u32) -> bool) -> Vec<u32> {
+        let walls = edges.iter().filter(|e| wall(**e)).filter_map(|e| self.across(*e, |g| g == f));
+        // Not what is drilled in them.
+        let around = walls.filter_map(|g| {
+            let loops = self.solid.record.faces[g as usize].loops.iter().map(Self::loop_edges);
+            loops.max_by(|a, b| self.size3(a).total_cmp(&self.size3(b)))
+        });
+        let mut out: Vec<u32> = around.flatten().filter(|e| !edges.contains(e)).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// How large loop `l` is, whichever way it is seen.
+    fn size3(&self, l: &[u32]) -> f64 {
+        let along = |a: DVec3| {
+            let spans = l.iter().map(|&e| self.edge_span(a, e));
+            let (lo, hi) = spans.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), s| (lo.min(s.lo), hi.max(s.hi)));
+            (hi - lo).max(0.0)
+        };
+        DVec3::new(along(self.seen.x), along(self.seen.y), along(self.seen.toward)).length()
     }
 
     /// How high the wall beside edge `e` of floor `f`, at `level`, rises over it; none when the
@@ -551,6 +595,7 @@ fn joined(mut floors: Vec<(Hollow, f64)>) -> Vec<Hollow> {
         }
         a.depth = a.depth.zip(b.depth).map(|(x, y)| x.max(y));
         a.edges.extend(&b.edges);
+        a.rim.extend(&b.rim);
         floors.remove(j);
     }
     floors.into_iter().map(|(h, _)| h).collect()

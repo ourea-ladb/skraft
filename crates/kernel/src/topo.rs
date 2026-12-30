@@ -239,6 +239,11 @@ impl Solid {
         self.record.vertices.iter().map(|v| v3(v.point)).collect()
     }
 
+    /// The edges that end at vertex `v`.
+    pub fn vertex_edges(&self, v: u32) -> Vec<u32> {
+        (0u32..).zip(&self.record.edges).filter(|(_, e)| e.vertices.contains(&v)).map(|(i, _)| i).collect()
+    }
+
     /// The faces around vertex `v` (of its edges), each once.
     pub fn vertex_faces(&self, v: u32) -> Vec<u32> {
         let mut out: Vec<u32> =

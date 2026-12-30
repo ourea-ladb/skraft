@@ -212,7 +212,7 @@ pub fn notes_placed(mut notes: Vec<(Id, &Note, DVec2)>, (lo, hi): (f64, f64), (b
         let middles = spread(&row.iter().map(|(.., at, w)| (at.x, *w)).collect::<Vec<_>>(), gap, (lo, hi));
         let y = edge + way * (NOTE_OFF_MM + r as f64 * NOTE_ROW_MM) * k;
         for ((view, n, at, _), x) in row.iter().zip(middles) {
-            dimensions.push(Dimension::new(*view, DimKind::Machining { edge: n.edge.clone(), at: DVec2::new(x, y) - *at }));
+            dimensions.push(Dimension::new(*view, DimKind::Note { on: n.edge.clone(), at: DVec2::new(x, y) - *at, text: None }));
         }
     }
     let room = if rows.is_empty() { 0.0 } else { (NOTE_OFF_MM + rows.len() as f64 * NOTE_ROW_MM) * k };

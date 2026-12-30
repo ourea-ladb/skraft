@@ -307,7 +307,7 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     /// A paper within its edges.
@@ -441,7 +441,11 @@ mod tests {
     }
 
     /// A part less round holes (x, y, diameter, from where up) and boxes, alone in a document.
-    fn machined(size: DVec3, holes: &[(f64, f64, f64, f64)], boxes: &[(DVec3, DVec3)]) -> (skraft_kernel::Held, Editor, Id) {
+    pub(in super::super) fn machined(
+        size: DVec3,
+        holes: &[(f64, f64, f64, f64)],
+        boxes: &[(DVec3, DVec3)],
+    ) -> (skraft_kernel::Held, Editor, Id) {
         use glam::DAffine3;
         use skraft_model::{Document, EntityPath, History, Primitive, Scope, Sign};
         let mut h = History::new(Document::new());
@@ -552,7 +556,7 @@ mod tests {
                     texts.sort();
                     match dim.kind {
                         DimKind::Run { .. } => got_runs.push(texts.join("|")),
-                        DimKind::Machining { .. } => got_notes.extend(texts),
+                        DimKind::Note { .. } => got_notes.extend(texts),
                         _ => {}
                     }
                     let (lo, hi) = s.bounds();

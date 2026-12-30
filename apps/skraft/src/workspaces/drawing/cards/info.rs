@@ -90,7 +90,8 @@ pub(crate) fn dim_kind_name(kind: &skraft_model::DimKind) -> String {
         DimKind::Chamfer { .. } => t!("drawing.dim.chamfer"),
         DimKind::Run { steps: false, .. } => t!("drawing.dim.run"),
         DimKind::Run { .. } => t!("drawing.dim.steps"),
-        DimKind::Machining { .. } => t!("drawing.dim.machining"),
+        DimKind::Note { text: None, .. } => t!("drawing.dim.machining"),
+        DimKind::Note { .. } => t!("drawing.dim.note"),
     }
 }
 
@@ -123,9 +124,10 @@ fn element_rows(
     ui.label(t!("panel.entity_info.type"));
     ui.label(element_type(&el.kind));
     ui.end_row();
-    // A dimension's value as the model is now, or why it has none.
+    // A dimension's value as the model is now, or why it has none; a note's is its text, below.
     if let ElementKind::Dimension(dim) = &el.kind
         && let Some(s) = crate::workspaces::drawing::sheet::dim_shape(editor, dim, d.projection_of(dim.view))
+        && (s.orphan || s.unseen || !matches!(dim.kind, skraft_model::DimKind::Note { .. }))
     {
         ui.label(t!("panel.entity_info.value"));
         if s.orphan {
@@ -140,6 +142,7 @@ fn element_rows(
         ui.end_row();
     }
     if let ElementKind::Dimension(dim) = &el.kind {
+        note_row(ui, cx, id, dim, actions);
         dim_text_row(ui, cx, id, dim, actions);
         if matches!(dim.kind, skraft_model::DimKind::Linear { .. } | skraft_model::DimKind::Run { steps: true, .. }) {
             dim_layout_rows(ui, cx, id, dim, actions);
@@ -158,6 +161,32 @@ fn element_rows(
     if let ElementKind::Occurrence(i) = &el.kind {
         occurrence_rows(ui, cx, id, i, sheet, (&st.open, st.box_of(id)), actions);
     }
+}
+
+/// What a note says, typed: a machining's until then, and again once emptied.
+fn note_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_model::Dimension, actions: &mut Vec<Action>) {
+    let skraft_model::DimKind::Note { on, at, text: was } = &dim.kind else { return };
+    let with = |text| skraft_model::Dimension { kind: skraft_model::DimKind::Note { on: on.clone(), at: *at, text }, ..dim.clone() };
+    let machining = crate::workspaces::drawing::sheet::dim_shape(cx.editor, &with(None), cx.d.projection_of(dim.view))
+        .filter(|s| !s.orphan)
+        .map(|s| s.text);
+    field_label(ui, t!("panel.entity_info.text"));
+    let shown = was.as_deref().unwrap_or_default();
+    let field = Field {
+        hint: machining.as_deref(),
+        empty_applies: machining.is_some(),
+        handle: Some("drawing_note_text".into()),
+        ..Field::text(cx.field)
+    };
+    let key = ui.make_persistent_id(("drawing_note", id.0));
+    let typed = ui.vertical(|ui| framed_area(ui, key, shown, field)).inner;
+    if let Some(typed) = typed {
+        let text = Some(typed.trim().to_owned()).filter(|t| !t.is_empty() && Some(t) != machining.as_ref());
+        if text != *was && (text.is_some() || machining.is_some()) {
+            actions.push(Action::apply(Operation::SetElement { element: id, kind: ElementKind::Dimension(with(text)) }));
+        }
+    }
+    ui.end_row();
 }
 
 /// The text heights offered for dimensions (paper millimetres): ISO 3098's.

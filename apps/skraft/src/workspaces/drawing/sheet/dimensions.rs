@@ -44,7 +44,8 @@ fn near_polyline(line: &[DVec2], p: DVec2) -> (f64, usize, f64) {
 
 /// What a dimension's tool picks at `p` (sheet millimetres) within `reach`: a vertex or a
 /// centre (a circle's, a regular polygon's) or, none near, a straight edge or a turned face's silhouette (linear; after an edge, one parallel to
-/// it, as the view shows them — as the model has them in an oblique view) or an edge (a
+/// it, as the view shows them — as the model has them in an oblique view), a vertex or a centre only
+/// (run), a vertex or a centre, else any edge or a silhouette (note) or an edge (a
 /// circle's seen face on, or a straight one along a cylinder: radius, diameter; a straight
 /// one: angle; one of a chamfer: chamfer), a cylinder's silhouette (diameter)
 /// of a view right in `list`, what is edited (after a `first` pick: its
@@ -81,6 +82,11 @@ pub(super) fn pick_at(
         let data = views.get(e, id, &r);
         let snaps = data.snaps(e, &r);
         let Some(centre) = data.centre() else { continue };
+        let sight = dims::Sight::of(&r, centre);
+        // A run is along the sheet's axes: nothing there in an oblique view.
+        if tool == SheetTool::Run && sight.oblique() {
+            continue;
+        }
         // What it shows: all of its vertices and edges, its hidden ones drawn too; else those
         // its visible lines draw, nothing until they are computed.
         let seen = if v.style.hidden_lines() {
@@ -95,18 +101,20 @@ pub(super) fn pick_at(
         };
         // The first pick's straight edge, in the subject's axes: what a second edge runs along.
         let along = first.filter(|_| tool == SheetTool::Linear).and_then(|(_, a)| e.document().find(&r, a)?.line(r.frame.forward));
-        let pick = ViewPick { e, id, r: &r, data: &data, snaps, sight: dims::Sight::of(&r, centre), seen, along, tool, p, reach };
+        let pick = ViewPick { e, id, r: &r, data: &data, snaps, sight, seen, along, tool, p, reach };
         // A vertex or a centre first (linear), else an edge, else a turned face's silhouette; a linear
         // dimension's silhouette also beats another silhouette's face of this view.
-        if tool == SheetTool::Linear {
+        let points = matches!(tool, SheetTool::Linear | SheetTool::Run | SheetTool::Note);
+        if points {
             pick.points(&mut best);
         }
-        if tool != SheetTool::Linear || best.0.is_none() {
+        if tool != SheetTool::Run && (!points || best.0.is_none()) {
             pick.edges(&mut best);
         }
         let silhouettes = match tool {
             SheetTool::Linear => best.0.as_ref().is_none_or(|b| b.2 == id && b.3.entity == Entity::Face),
             SheetTool::Diameter => true,
+            SheetTool::Note => best.0.is_none(),
             _ => false,
         };
         if silhouettes {
@@ -162,6 +170,7 @@ impl ViewPick<'_> {
     /// of its edges is drawn).
     fn points(&self, best: &mut Best) {
         // Each with the edges of its centre (none: a vertex).
+        let note = self.tool == SheetTool::Note;
         let vertices = self.snaps.vertices.iter().map(|&(k, v, q, at)| (k, v, q, at, None));
         let centres = self.snaps.centres.iter().map(|(k, c, q, at, edges)| (*k, *c, *q, *at, Some(edges.as_slice())));
         for (k, index, q, at, edges) in vertices.chain(centres) {
@@ -172,11 +181,26 @@ impl ViewPick<'_> {
                 Some(edges) => s.shows_any(k, edges),
             };
             if dist <= self.reach && best.better(dist, depth) && self.seen.as_ref().is_none_or(shown) {
+                // A note on a circle's centre is on the circle: a hole's tells the hole.
+                if note && let Some((edge, on, line)) = edges.and_then(|edges| self.circle_of(k, edges)) {
+                    let Some(anchor) = self.e.document().anchor(&self.data.placed[k], Entity::Edge, edge, on) else { continue };
+                    best.0 = Some((dist, depth, self.id, anchor, line));
+                    continue;
+                }
                 let entity = if edges.is_some() { Entity::Centre } else { Entity::Vertex };
                 let Some(anchor) = self.e.document().anchor(&self.data.placed[k], entity, index, q) else { continue };
                 best.0 = Some((dist, depth, self.id, anchor, vec![at]));
             }
         }
+    }
+
+    /// The first circle of part `k`'s `edges`: its index, a point of it, its line on the sheet.
+    fn circle_of(&self, k: usize, edges: &[u32]) -> Option<(u32, DVec3, Vec<DVec2>)> {
+        use skraft_model::kernel::topo::EdgeShape;
+        self.snaps.edges.iter().find_map(|(j, i, shape, _, line)| match shape {
+            EdgeShape::Circle { a, .. } if *j == k && edges.contains(i) => Some((*i, *a, line.clone())),
+            _ => None,
+        })
     }
 
     /// Its edges the tool takes.
@@ -207,6 +231,9 @@ impl ViewPick<'_> {
             // The part's shape, read only for the edges near (its cylinders, its chamfers).
             let part = || self.e.document().part(self.data.placed[*k].part).ok().map(|p| p.shape());
             let fits = match shape {
+                _ if self.tool == SheetTool::Note => {
+                    line.first().zip(line.last()).is_some_and(|(s, t)| line.len() > 2 || s.distance(*t) > SAME_MM)
+                }
                 // Its normal in the subject's axes: not seen edge on.
                 EdgeShape::Circle { .. } => {
                     matches!(self.tool, SheetTool::Radius | SheetTool::Diameter) && !dims::edge_on(&self.r.frame, &shape.placed(&place))
@@ -276,13 +303,15 @@ pub(super) fn pick_mark(
     })
 }
 
-/// The dimension the picks and the pointer at `p` make (none while it needs more picks).
+/// The dimension the picks and the pointer at `p` make (none while it needs more picks); a run along
+/// `settled` when there is one.
 pub(super) fn dimension_of(
     e: &Editor,
     d: &Drawing,
     views: &mut ViewsCache,
     tool: SheetTool,
     picks: &[(Id, skraft_model::Anchor)],
+    settled: Option<Orient>,
     p: DVec2,
     projection: Projection,
 ) -> Option<Dimension> {
@@ -317,6 +346,28 @@ pub(super) fn dimension_of(
             };
             DimKind::Radius { edge: edge.clone(), diameter: tool == SheetTool::Diameter, at: p - on_sheet(&r, centre, c) }
         }
+        (SheetTool::Run, [(_, from), points @ ..]) if !points.is_empty() => {
+            let at = |a: &skraft_model::Anchor| found(a).map(|x| x.point());
+            let through: Vec<DVec3> = points.iter().filter_map(|(_, a)| at(a)).collect();
+            let (orient, offset) = dims::run_place(&dims::Sight::of(&r, centre), at(from)?, &through, settled, p);
+            DimKind::Run { from: from.clone(), points: points.iter().map(|(_, a)| a.clone()).collect(), orient, offset, steps: false }
+        }
+        (SheetTool::Note, [(_, on)]) => {
+            // What the machining there is; elsewhere a text to write.
+            let note = |text| Dimension::new(*view, DimKind::Note { on: on.clone(), at: DVec2::ZERO, text });
+            let told = |dim: &Dimension| dims::shape(e.document(), &r, centre, dim);
+            let mut dim = note(None);
+            let mut shape = told(&dim);
+            if shape.orphan {
+                dim = note(Some(t!("drawing.text_default")));
+                shape = told(&dim);
+            }
+            // Its text's middle is at what it is on.
+            if let DimKind::Note { at, .. } = &mut dim.kind {
+                *at = p - shape.grip;
+            }
+            return Some(dim);
+        }
         (SheetTool::Chamfer, [(_, edge)]) => {
             let (_, q) = e.document().find_chamfer(&r, edge)?;
             DimKind::Chamfer { edge: edge.clone(), at: p - on_sheet(&r, centre, q) }
@@ -342,8 +393,40 @@ pub(super) fn dimension_of(
 /// How many picks a dimension's tool takes before its last click places it.
 pub(super) fn picks_needed(tool: SheetTool) -> usize {
     match tool {
-        SheetTool::Radius | SheetTool::Diameter | SheetTool::Chamfer => 1,
+        SheetTool::Radius | SheetTool::Diameter | SheetTool::Chamfer | SheetTool::Note => 1,
         _ => 2,
+    }
+}
+
+/// Point `pick` of a run added to `picks` (its origin first), or taken off with those it is at the
+/// place of: along `settled` when there is one, else at the same point of the sheet. Its origin
+/// stays.
+pub(super) fn toggle_point(
+    e: &Editor,
+    d: &Drawing,
+    views: &mut ViewsCache,
+    projection: Projection,
+    picks: &mut Vec<(Id, skraft_model::Anchor)>,
+    settled: Option<Orient>,
+    pick: (Id, skraft_model::Anchor),
+) {
+    let mut place = |x: &(Id, skraft_model::Anchor)| {
+        let q = *pick_mark(e, d, views, projection, x)?.first()?;
+        Some(match settled {
+            Some(Orient::Vertical) => DVec2::new(0.0, q.y),
+            Some(_) => DVec2::new(q.x, 0.0),
+            None => q,
+        })
+    };
+    let Some(at) = place(&pick) else { return };
+    let mut same = |x: &(Id, skraft_model::Anchor)| place(x).is_some_and(|q| q.distance(at) < SAME_MM);
+    if picks.first().is_some_and(&mut same) {
+        return;
+    }
+    let before = picks.len();
+    picks.retain(|x| !same(x));
+    if picks.len() == before {
+        picks.push(pick);
     }
 }
 

@@ -329,7 +329,7 @@ impl Document {
                         }
                         crate::DimKind::Radius { edge, at, .. }
                         | crate::DimKind::Chamfer { edge, at }
-                        | crate::DimKind::Machining { edge, at } => anchor_ok(edge) && finite(*at),
+                        | crate::DimKind::Note { on: edge, at, .. } => anchor_ok(edge) && finite(*at),
                         crate::DimKind::Angle { a, b, at } => anchor_ok(a) && anchor_ok(b) && finite(*at),
                     }
             }

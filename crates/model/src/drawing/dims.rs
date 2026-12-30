@@ -437,6 +437,22 @@ pub fn linear_place(s: &Sight, a: DVec3, b: DVec3, p: DVec2) -> (Orient, f64, Op
     linear_offset(s, orient, a, b, p)
 }
 
+/// Where a run from `from` through `points` (the subject's axes, seen in `s`) goes for the pointer at
+/// `p` (on the sheet): along x when `p` is above or below what it measures, else along y — `orient`
+/// when it is settled, the only one they do not all share a place on —, and its offset.
+pub fn run_place(s: &Sight, from: DVec3, points: &[DVec3], orient: Option<Orient>, p: DVec2) -> (Orient, f64) {
+    let o = s.on_sheet(from);
+    let (lo, hi) = points.iter().map(|q| s.on_sheet(*q)).fold((o, o), |(lo, hi), q| (lo.min(q), hi.max(q)));
+    let out = (p - hi).max(lo - p);
+    let orient = orient.unwrap_or(match (hi - lo).cmpgt(DVec2::splat(1e-6)) {
+        apart if !apart.y => Orient::Horizontal,
+        apart if !apart.x => Orient::Vertical,
+        _ if out.y >= out.x => Orient::Horizontal,
+        _ => Orient::Vertical,
+    });
+    (orient, if orient == Orient::Vertical { p.x - o.x } else { p.y - o.y })
+}
+
 /// Where linear dimension `orient` between the points `a` and `b` (in the subject's axes, seen
 /// in `s`) goes for the pointer at `p` (on the sheet): its line through it, its extension
 /// lines along the subject's axes in an oblique view (`linear_across`). Its offset is
@@ -656,19 +672,29 @@ fn run_drawn(s: &mut DimShape, origin: DVec2, t: DVec2, out: DVec2, places: &[(f
     }
 }
 
-/// A machining's note, its text's middle at `text_at`: a line under or over it, on the side of what
-/// it tells, and a leader from there to `to` — given where the leader leaves.
+/// A note, its text's middle at `text_at`, one line under the other: a line under or over them, on
+/// the side of what it tells, and a leader from there to `to` — given where the leader leaves.
 fn note_drawn(s: &mut DimShape, text_at: DVec2, on: DVec2, to: impl Fn(DVec2) -> DVec2, k: f64) {
-    let half = text_width(&s.text, s.text_mm) / 2.0;
+    let lines: Vec<String> = s.text.lines().map(str::to_owned).collect();
+    let half = lines.iter().map(|l| text_width(l, s.text_mm)).fold(0.0, f64::max) / 2.0;
+    // From the block's middle to its first line's.
+    let up = lines.len().saturating_sub(1) as f64 * LINE_STEP_EM * s.text_mm / 2.0;
+    let mut placed = lines.into_iter().enumerate().map(|(i, text)| {
+        let at = text_at + DVec2::Y * (up - i as f64 * LINE_STEP_EM * s.text_mm);
+        DimText { text, at, angle: 0.0 }
+    });
+    let first = placed.next();
+    s.others = placed.collect();
+    s.text = first.map_or_else(String::new, |l| l.text);
+    s.text_at = text_at + DVec2::Y * up;
     let side = if on.y >= text_at.y { 1.0 } else { -1.0 };
-    let y = text_at.y + side * s.text_mm * 0.8;
+    let y = text_at.y + side * (up + s.text_mm * 0.8);
     s.lines.push([DVec2::new(text_at.x - half, y), DVec2::new(text_at.x + half, y)]);
     let from = DVec2::new(on.x.clamp(text_at.x - half, text_at.x + half), y);
     let tip = to(from);
     s.lines.push([from, tip]);
     s.arrows.push(arrow(tip, tip - from, k));
     s.grip = text_at;
-    s.text_at = text_at;
 }
 
 /// A chamfer's size as written (`len` a length's text): « 5 × 45° » — its longer leg and its
@@ -839,18 +865,22 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             let o = see(origin);
             let line = o + n * *offset;
             let out = n * if *offset < 0.0 { -1.0 } else { 1.0 };
-            let feet: Vec<f64> = places.iter().map(|(_, p)| (see(*p) - o).dot(t)).collect();
-            let extend = |s: &mut DimShape, at: f64| {
-                if offset.abs() > GAP_MM {
-                    s.lines.push([o + t * at + out * GAP_MM, line + t * at + out * PAST_MM]);
+            // Each one's place along the line, and how far towards it: its extension line starts from
+            // there, from level with the origin when it is behind.
+            let feet: Vec<(f64, f64)> = places.iter().map(|(_, p)| see(*p) - o).map(|q| (q.dot(t), q.dot(out).max(0.0))).collect();
+            let extend = |s: &mut DimShape, (at, from): (f64, f64)| {
+                let way = if from > offset.abs() { -out } else { out };
+                if (offset.abs() - from).abs() > GAP_MM {
+                    s.lines.push([o + t * at + out * from + way * GAP_MM, line + t * at + way * PAST_MM]);
                 }
             };
             s.backed = true;
             let ends = places.first().zip(places.last()).zip(feet.first().zip(feet.last()));
             match ends {
-                Some(((a, b), (fa, fb))) if *steps => {
-                    extend(&mut s, *fa);
-                    extend(&mut s, *fb);
+                Some(((a, b), (first, last))) if *steps => {
+                    extend(&mut s, *first);
+                    extend(&mut s, *last);
+                    let (fa, fb) = (first.0, last.0);
                     let (whole, count) = (b.0 - a.0, places.len() - 1);
                     let step = whole / count.max(1) as f64;
                     let even = count > 1 && places.windows(2).all(|w| (w[1].0 - w[0].0 - step).abs() < 1e-2);
@@ -858,30 +888,53 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
                     s.text =
                         if even { format!("{count} × {} = {}", units.number(step), units.format(whole)) } else { units.format(whole) };
                     s.grip = line + t * (fa + fb) / 2.0;
-                    linear_drawn(&mut s, line + t * *fa, line + t * *fb, t, dim, k);
+                    linear_drawn(&mut s, line + t * fa, line + t * fb, t, dim, k);
                 }
                 _ => {
-                    extend(&mut s, 0.0);
+                    extend(&mut s, (0.0, 0.0));
                     feet.iter().for_each(|x| extend(&mut s, *x));
-                    s.value = places.last().map(|p| p.0);
-                    let written: Vec<(f64, String)> = feet.iter().zip(&places).map(|(x, p)| (*x, units.number(p.0))).collect();
+                    // A sign only tells the points on one side of the origin from those on the other.
+                    let one_way = places.iter().all(|p| p.0 <= 1e-6);
+                    let told = |p: &(f64, DVec3)| if one_way { p.0.abs() } else { p.0 };
+                    s.value = places.last().map(told);
+                    let written: Vec<(f64, String)> = feet.iter().zip(&places).map(|((x, _), p)| (*x, units.number(told(p)))).collect();
                     run_drawn(&mut s, line, t, out, &written, k);
                 }
             }
         }
-        DimKind::Machining { edge, at } => {
-            let found = doc.find_hollow(r, edge, super::machinings::axes(&sight.frame), |h| super::machinings::note_text(h, 1, units));
-            let on3 = found.as_ref().map_or(edge.at, |(.., q)| *q);
-            let on = see(on3);
-            s.text = found.as_ref().map_or_else(|| "?".into(), |(h, count, _)| super::machinings::note_text(h, *count, units));
-            s.value = found.as_ref().and_then(|(h, ..)| h.depth);
-            // A hole's: to its rim, on the leader's side.
-            let radius = match found.as_ref().map(|(h, ..)| &h.form) {
-                Some(crate::kernel::hollows::Form::Round { radius, .. }) => radius * sight.per_mm(on3),
-                _ => 0.0,
+        DimKind::Note { on, at, text } => {
+            // Where it points, and the circle around there it stops at.
+            let (on3, radius) = match text {
+                None => {
+                    let found =
+                        doc.find_hollow(r, on, super::machinings::axes(&sight.frame), |h| super::machinings::note_text(h, 1, units));
+                    s.text = found.as_ref().map_or_else(|| "?".into(), |(h, count, _)| super::machinings::note_text(h, *count, units));
+                    s.value = found.as_ref().and_then(|(h, ..)| h.depth);
+                    orphan |= found.is_none();
+                    let radius = match found.as_ref().map(|(h, ..)| &h.form) {
+                        Some(crate::kernel::hollows::Form::Round { radius, .. }) if on.entity != crate::Entity::Vertex => *radius,
+                        _ => 0.0,
+                    };
+                    (found.map_or(on.at, |(.., q)| q), radius)
+                }
+                Some(text) => {
+                    s.text = text.clone();
+                    match find(on) {
+                        Some(Found::Edge(circle @ EdgeShape::Circle { centre, radius, a, b, .. }))
+                            if a.distance(b) <= radius * 1e-9 && !edge_on(&sight.frame, &circle) =>
+                        {
+                            (centre, radius)
+                        }
+                        Some(Found::Edge(line @ EdgeShape::Line { .. })) => {
+                            (crate::dimensions::foot(&line, doc.placed_at(r, on).unwrap_or(on.at)), 0.0)
+                        }
+                        Some(Found::Edge(_)) => (doc.placed_at(r, on).unwrap_or(on.at), 0.0),
+                        found => (found.map_or(on.at, |x| x.point()), 0.0),
+                    }
+                }
             };
-            note_drawn(&mut s, on + *at, on, |from| on + (from - on).normalize_or_zero() * radius, k);
-            orphan |= found.is_none();
+            let (q, rim) = (see(on3), radius * sight.per_mm(on3));
+            note_drawn(&mut s, q + *at, q, |from| q + (from - q).normalize_or_zero() * rim, k);
         }
         DimKind::Angle { a, b, at } => {
             let mut line = |found: Option<Found>| match found {
@@ -944,7 +997,7 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
     s.apart = match &dim.kind {
         DimKind::Linear { a, b, .. } | DimKind::Angle { a, b, .. } => doc.moved_apart(r, a, b),
         DimKind::Run { from, points, .. } => points.iter().any(|p| doc.moved_apart(r, from, p)),
-        DimKind::Radius { .. } | DimKind::Chamfer { .. } | DimKind::Machining { .. } => false,
+        DimKind::Radius { .. } | DimKind::Chamfer { .. } | DimKind::Note { .. } => false,
     };
     if orphan && !s.text.ends_with('?') {
         s.text.push_str(" ?");
