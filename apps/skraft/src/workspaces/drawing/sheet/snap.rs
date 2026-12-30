@@ -36,7 +36,7 @@ pub(super) type Snap = (DVec2, SnapKind);
 
 /// The points of sheet `sheet`'s elements a point snaps on, and those it aligns with: rectangles'
 /// and images' corners and sides' middles, circles' centres and quadrants, lines' ends and
-/// middles, views' frame corners (both);
+/// middles, views' corners ([`View::aligned`]) (both);
 /// views' vertices (snapped on only: so many would align everywhere), through its occurrences; not
 /// those of `skip` (right in the level `open`), nor what is hidden.
 pub(super) fn snap_points(e: &Editor, d: &Drawing, views: &mut ViewsCache, sheet: Id, open: &[Id], skip: &[Id]) -> (Vec<Snap>, Vec<DVec2>) {
@@ -64,10 +64,10 @@ pub(super) fn snap_points(e: &Editor, d: &Drawing, views: &mut ViewsCache, sheet
                 let quadrants = [DVec2::X * r, DVec2::Y * r, DVec2::NEG_X * r, DVec2::NEG_Y * r];
                 align.extend(quadrants.map(|q| (t.transform_point2(*center + q), SnapKind::Quadrant)));
             }
-            ElementKind::View(_) => {
+            ElementKind::View(v) => {
                 let Some(r) = d.resolve_as(el.id, shown.projection) else { continue };
                 let data = views.get(e, el.id, &r);
-                let (lo, hi) = frame_of(&r, data.bx3.map(|(lo, hi)| (lo.truncate(), hi.truncate())));
+                let (lo, hi) = v.aligned(frame_of(&r, data.bx3.map(|(lo, hi)| (lo.truncate(), hi.truncate()))));
                 align.extend(corners(lo, hi).map(|q| (t.transform_point2(q), SnapKind::End)));
                 on.extend(data.snaps(e, &r).vertices.iter().map(|v| (t.transform_point2(v.3), SnapKind::End)));
             }
@@ -251,8 +251,12 @@ fn free_axes(d: &Drawing, moved: &[Id]) -> (bool, bool) {
 pub(super) fn start_moving(e: &Editor, st: &mut SheetState, sheet: Id, to: Container, place: DAffine2, from: DVec2) -> Moving {
     let d = e.document().drawing();
     let mut bounds: Option<(DVec2, DVec2)> = None;
-    for (lo, hi) in st.selected.iter().filter_map(|id| st.boxes.get(id)) {
-        for q in [*lo, DVec2::new(hi.x, lo.y), *hi, DVec2::new(lo.x, hi.y)].map(|q| place.transform_point2(q)) {
+    let aligned = |id: &Id| {
+        let frame = *st.boxes.get(id)?;
+        Some(d.view(*id).map_or(frame, |v| v.aligned(frame)))
+    };
+    for (lo, hi) in st.selected.iter().filter_map(aligned) {
+        for q in [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| place.transform_point2(q)) {
             bounds = Some(bounds.map_or((q, q), |(a, z)| (a.min(q), z.max(q))));
         }
     }

@@ -40,6 +40,16 @@ pub struct View {
     pub border: Option<f64>,
 }
 
+impl View {
+    /// What others align with of its frame `lo`–`hi`: the frame where it shows (its border) or is
+    /// held (set by hand, or in perspective); else what it surrounds, without its margin, which
+    /// nothing on paper shows.
+    pub fn aligned(&self, (lo, hi): (DVec2, DVec2)) -> (DVec2, DVec2) {
+        let margin = if self.border.is_none() && self.crop.is_none() { self.margin } else { 0.0 };
+        (lo + margin, hi - margin)
+    }
+}
+
 /// The margin of a new view's frame (paper millimetres).
 pub const VIEW_MARGIN: f64 = 2.0;
 

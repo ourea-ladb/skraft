@@ -1237,6 +1237,17 @@ mod tests {
         frame(&mut e, &mut st, vec![key(true)]);
         frame(&mut e, &mut st, vec![key(false)]);
         assert!(st.selected == [id] && st.framer.is_some() && st.oriented().is_none(), "the mouse the sheet's again");
+        // Moved, it aligns by what it shows, as others align with it; by its frame once it has a border.
+        let level = (Container::Sheet(sheet), glam::DAffine2::IDENTITY);
+        for (border, size) in [(None, DVec2::new(90.0, 50.0)), (Some(0.25), DVec2::new(94.0, 54.0))] {
+            let Some(ElementKind::View(v)) = e.document().drawing().element(other).map(|el| el.kind.clone()) else { panic!() };
+            e.apply(Operation::SetElement { element: other, kind: ElementKind::View(View { border, ..v }) }).unwrap();
+            let mut st = SheetState { selected: vec![other], boxes: st.boxes.clone(), ..Default::default() };
+            let (lo, hi) = start_moving(&e, &mut st, sheet, level.0, level.1, DVec2::ZERO).bounds.unwrap();
+            assert!((hi - lo - size).length() < 1e-6, "{lo} {hi}");
+            let (_, align) = snap_points(&e, e.document().drawing(), &mut st.views, sheet, &[], &[id]);
+            assert!(align.iter().any(|q| q.distance(lo) < 1e-6) && align.iter().any(|q| q.distance(hi) < 1e-6));
+        }
         let to = of(&st, other).center();
         frame(&mut e, &mut st, vec![Event::PointerMoved(to)]);
         frame(&mut e, &mut st, vec![button(to, true)]);
