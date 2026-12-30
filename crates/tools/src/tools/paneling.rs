@@ -665,6 +665,7 @@ impl Tool for PanelingTool {
             saved,
             icon: None,
             swatch: None,
+            enabled: true,
         };
         // OCL's motifs (`SmartReshapeTool#get_action_option_btn_child`).
         let toggle = |key: &'static str, label: String, tip: String, on: bool, icon: &'static str| ToolOption {
@@ -676,6 +677,7 @@ impl Tool for PanelingTool {
             saved,
             icon: Some(icon),
             swatch: None,
+            enabled: true,
         };
         let c = |value: &'static str, label: String, tip: String, icon: &'static str| OptionChoice { value, label, tip, icon: Some(icon) };
         let mut options = vec![
@@ -688,6 +690,7 @@ impl Tool for PanelingTool {
                 saved,
                 icon: None,
                 swatch: None,
+                enabled: true,
             },
             choice(
                 DIRECTION,

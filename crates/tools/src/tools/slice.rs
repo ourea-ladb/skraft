@@ -460,6 +460,7 @@ impl Tool for SliceTool {
             saved: cx.generator_edit.is_none(),
             icon: Some("reuse_parts"),
             swatch: None,
+            enabled: true,
         });
         options
     }

@@ -53,7 +53,7 @@ In the option bar ([Application interface](../ui/interface.md)), remembered:
 
 | Option | Key | |
 |---|---|---|
-| « Portée » | `scope` | All occurrences of a target's part, or only the one clicked ([Copies and propagation](../model/data-model.md#copies-and-propagation)); per tool, left out for a part placed once. |
+| « Portée » | `scope` | All occurrences of a target's part, or only the one clicked ([Copies and propagation](../model/data-model.md#copies-and-propagation)); per tool, greyed for a part placed once. |
 | « Conserver A » | `keep_targets` | The targets stay as they were; each result goes to a new part placed beside its target (same place, material, occurrence name). |
 | « Conserver B » | `keep_tools` | The tools' occurrences stay. |
 | Broom | `drop_unused` | The tools' parts left without occurrence are deleted, even named (OCL's `remove_unused_definitions`, its broom icon); without it they stay in the « Composants » card's « Inutilisés » until purged ([Components library](../ui/components-library.md)). |

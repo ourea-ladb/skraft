@@ -191,6 +191,7 @@ impl Tool for BooleanTool {
             saved: true,
             icon,
             swatch: None,
+            enabled: true,
         };
         out.push(toggle(KEEP_TARGETS, t!("tool.boolean.option.keep_targets"), t!("tool.boolean.option.keep_targets_tip"), None));
         out.push(toggle(KEEP_TOOLS, t!("tool.boolean.option.keep_tools"), t!("tool.boolean.option.keep_tools_tip"), None));

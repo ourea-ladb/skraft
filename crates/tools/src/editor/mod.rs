@@ -1287,6 +1287,7 @@ impl Editor {
                 saved: true,
                 icon: None,
                 swatch: None,
+                enabled: true,
             });
         }
         options
@@ -1393,10 +1394,10 @@ impl Editor {
         Some((option.key, len))
     }
 
-    /// The active tool's first choice that applies now (one greyed, [`Tool::option_enabled`],
+    /// The active tool's first choice that applies now (one greyed, [`ToolOption::enabled`],
     /// is passed over): what Tab turns.
     fn first_choice(&self) -> Option<ToolOption> {
-        self.tool_options().into_iter().find(|o| !o.choices.is_empty() && self.tool.option_enabled(o.key))
+        self.tool_options().into_iter().find(|o| !o.choices.is_empty() && o.enabled)
     }
 
     /// The toggle Tab turns, for a tool without a choice.
@@ -1408,11 +1409,6 @@ impl Editor {
     /// Why the active tool's option `key` cannot take `value`, if it cannot.
     pub fn tool_option_refused(&self, key: &str, value: &OptionValue) -> Option<String> {
         self.tool.option_refused(key, value)
-    }
-
-    /// Does the active tool's option `key` apply now? Not: greyed in the bar.
-    pub fn tool_option_enabled(&self, key: &str) -> bool {
-        self.tool.option_enabled(key)
     }
 
     /// Turns the active tool's first choice over to its next value (Tab; [`Editor::tab_hint`]

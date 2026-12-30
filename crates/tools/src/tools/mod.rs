@@ -647,6 +647,9 @@ pub struct ToolOption {
     /// A colour (sRGB) filling the toggle's button while it is on: « Pipette »'s material
     /// (docs/tools/draw-options.md).
     pub swatch: Option<[u8; 3]>,
+    /// Does the choice apply now? Not: shown greyed, kept in its place (the bar keeps its size),
+    /// and passed over by Tab.
+    pub enabled: bool,
 }
 
 /// The creation tools' toggle « Nommage des pièces » (OCL's `ask_name`): the part's name asked
@@ -1968,11 +1971,6 @@ pub trait Tool {
     /// Why its option `key` cannot take `value`, if it cannot: said, the option left as it was.
     fn option_refused(&self, _key: &str, _value: &OptionValue) -> Option<String> {
         None
-    }
-    /// Does its option `key` apply now? Not: shown greyed in the bar, kept in its place (the bar
-    /// keeps its size), and passed over by Tab.
-    fn option_enabled(&self, _key: &str) -> bool {
-        true
     }
     /// Does the bar show its choices as drop-down lists rather than segmented (« Capturer »'s:
     /// its values are many and long, docs/ui/capture.md)?

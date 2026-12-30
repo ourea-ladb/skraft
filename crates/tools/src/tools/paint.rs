@@ -222,27 +222,28 @@ impl Tool for PaintTool {
                 saved: true,
                 icon: None,
                 swatch: None,
+                enabled: true,
             });
         }
-        // A face is painted on every copy of its part: no scope. Nor for a part placed once:
-        // both choices are the same (docs/model/data-model.md).
         let aimed = self.hover.as_ref().and_then(|h| Self::part(h, cx));
-        let all = match aimed.map(|p| cx.copies_shown(&p)) {
-            Some(n) if n > 1 => Some(t!("tool.paint.option.all_count", count = n)),
-            Some(_) => None,
-            None => Some(t!("tool.paint.option.all")),
+        let texts = super::kit::scope::ScopeTexts {
+            label: t!("tool.paint.option.scope"),
+            tip: t!("tool.paint.option.scope_tip"),
+            all: t!("tool.paint.option.all"),
+            all_tip: t!("tool.paint.option.all_tip"),
+            this: t!("tool.paint.option.this"),
+            this_tip: t!("tool.paint.option.this_tip"),
         };
-        if let (false, Some(all)) = (faces, all) {
-            let texts = super::kit::scope::ScopeTexts {
-                label: t!("tool.paint.option.scope"),
-                tip: t!("tool.paint.option.scope_tip"),
-                all,
-                all_tip: t!("tool.paint.option.all_tip"),
-                this: t!("tool.paint.option.this"),
-                this_tip: t!("tool.paint.option.this_tip"),
+        out.push(if faces {
+            // A face is painted on every copy of its part, whatever the scope kept for the parts.
+            let option = ToolOption {
+                value: OptionValue::Choice(super::kit::scope::ALL.into()),
+                ..super::kit::scope::scope_option(cx, Scope::All, texts)
             };
-            out.push(super::kit::scope::scope_option(cx, Scope::All, texts));
-        }
+            super::kit::scope::greyed(option, &t!("tool.paint.option.scope_faces"))
+        } else {
+            super::kit::scope::copies_scope_option(cx, aimed.as_ref(), texts, |n| t!("tool.paint.option.all_count", count = n))
+        });
         out
     }
 

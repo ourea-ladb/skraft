@@ -2361,14 +2361,15 @@ fn boolean_scope_option_counts_marks_and_cuts_one_or_all() {
     assert_eq!(part(doc, c), part(doc, a));
     assert_eq!(doc.resolve_part(&EntityPath::root(b)).unwrap().1.machinings().len(), 1);
     assert!(doc.resolve_part(&EntityPath::root(a)).unwrap().1.machinings().is_empty());
-    // The middle board, a part of its own now, placed once: no scope to choose; nothing aimed
-    // at, the scope back.
+    // The middle board, a part of its own now, placed once: the scope greyed in its place, its
+    // value kept; nothing aimed at, it applies again.
     // The status bar says Tab only while it switches something.
     hover(&mut e, DVec3::new(20.0, 320.0, 50.0));
-    assert!(e.tool_options().iter().all(|o| o.key != "scope"));
+    assert_eq!((scope(&e).enabled, scope(&e).value), (false, OptionValue::Choice("this".into())));
+    assert!(scope(&e).tip.starts_with("Un seul exemplaire"), "{}", scope(&e).tip);
     assert!(!e.status().contains("Tab"), "{}", e.status());
     hover(&mut e, DVec3::new(-2000.0, -2000.0, 0.0));
-    assert_eq!(scope(&e).choices[0].label, "Tous les exemplaires");
+    assert_eq!((scope(&e).enabled, &*scope(&e).choices[0].label), (true, "Tous les exemplaires"));
     assert!(e.status().ends_with(" · Tab : Portée → Tous les exemplaires"), "{}", e.status());
 
     // Back to all, by a click in the bar: the other two both get the cut.
@@ -4368,8 +4369,8 @@ fn stretch_tool_stretches_a_module() {
 
 #[test]
 fn stretch_tool_offers_the_scope_on_a_module_placed_twice() {
-    // A module of one board, seen from the top: placed once, no scope to choose; copied, both
-    // choices, counted.
+    // A module of one board, seen from the top: placed once, the scope greyed, the other modifier
+    // switching nothing; copied, both choices, counted.
     let doc = Document::new();
     let root = doc.root();
     let board = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 50.0, 18.0) };
@@ -4383,13 +4384,18 @@ fn stretch_tool_offers_the_scope_on_a_module_placed_twice() {
     let scope = |e: &Editor| e.tool_options().into_iter().find(|o| o.key == "scope");
     click(&mut e, DVec3::new(100.0, 25.0, 18.0));
     assert!(e.status().contains("Cliquer une poignée"), "{}", e.status());
-    assert!(scope(&e).is_none());
+    key(&mut e, Key::Alt);
+    let once = scope(&e).expect("the scope in its place");
+    assert_eq!((once.enabled, once.value), (false, OptionValue::Choice("all".into())));
 
     let t = glam::DAffine3::from_translation(DVec3::Y * 300.0);
     e.apply(Operation::Duplicate { context: root, entities: vec![module], transform: t }).unwrap().unwrap();
     e.set_tool(ToolKind::Stretch);
     click(&mut e, DVec3::new(100.0, 25.0, 18.0));
-    assert_eq!(scope(&e).expect("the scope on a module copied").choices[0].label, "Tous les exemplaires ×2");
+    let twice = scope(&e).expect("the scope on a module copied");
+    assert_eq!((twice.enabled, &*twice.choices[0].label), (true, "Tous les exemplaires ×2"));
+    key(&mut e, Key::Alt);
+    assert_eq!(scope(&e).unwrap().value, OptionValue::Choice("this".into()));
 }
 
 /// Three boards of one part at the root, 0–200 along X, 100 apart along Y (seen from the top).
@@ -14468,17 +14474,20 @@ fn node_tools_offer_the_scope_out_of_a_part() {
         let scope = |e: &Editor| e.tool_options().into_iter().find(|o| o.key == "scope").map(|o| (o.value, o.choices[0].label.clone()));
         let volume = |e: &Editor, id| e.document().resolve_part(&EntityPath::root(id)).unwrap().1.shape().volume().unwrap();
         let sharp = volume(&e, a);
-        // On a part placed once: none.
+        // On a part placed once: greyed, the other modifier switching nothing.
         let on = |x: f64| if kind == ToolKind::Taper { DVec3::new(x + 100.0, 50.0, 20.0) } else { DVec3::new(x + 100.0, 0.0, 20.0) };
         e.input(ToolInput::Hover { px: px(&e, on(-400.0)) });
-        assert!(scope(&e).is_none(), "{tell}: placed once");
+        let greyed = |e: &Editor| e.tool_options().iter().any(|o| o.key == "scope" && !o.enabled);
+        assert!(greyed(&e), "{tell}: placed once");
+        key(&mut e, Key::Alt);
+        assert_eq!(scope(&e).unwrap().0, OptionValue::Choice("all".into()), "{tell}: placed once");
         let at = px(&e, on(0.0));
         click(&mut e, on(0.0));
         if kind == ToolKind::Taper {
             e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
         }
         let (value, all) = scope(&e).unwrap_or_else(|| panic!("{tell}: offered"));
-        assert_eq!(value, OptionValue::Choice("all".into()), "{tell}");
+        assert_eq!((value, greyed(&e)), (OptionValue::Choice("all".into()), false), "{tell}");
         assert!(all.contains('2'), "{tell}: {all}");
         let related = |e: &Editor| e.view().highlights.iter().filter(|h| h.mark == Mark::Related).count();
         assert_eq!(related(&e), 1, "{tell}: the other one marked");

@@ -286,6 +286,11 @@ impl GripFrame {
 }
 
 impl TaperTool {
+    /// The part a taper would change: the fixed face's, else the one under the cursor.
+    fn aimed(&self) -> Option<&EntityPath> {
+        self.fixed.as_ref().or(self.hover.as_ref()).map(|p| &p.path)
+    }
+
     /// The angle saved, or the first one's.
     fn saved_angle(cx: &Cx<'_>) -> f64 {
         Some(cx.angle(ANGLE_OPTION)).filter(|a| *a != 0.0).unwrap_or(ANGLE)
@@ -872,7 +877,7 @@ impl Tool for TaperTool {
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.sync(cx);
-        if let Some(out) = switch_part_scope(input, cx) {
+        if let Some(out) = switch_part_scope(input, cx, || self.aimed().cloned()) {
             return out;
         }
         // The slope grip (docs/tools/taper.md#the-slope-grip): held, it follows the cursor, a
@@ -1079,14 +1084,16 @@ impl Tool for TaperTool {
             saved,
             icon: None,
             swatch: None,
+            enabled: true,
         };
         let (key, label, tip, value) = if by_inset {
             (INSET_OPTION, t!("tool.taper.option.inset"), t!("tool.taper.option.inset_tip"), OptionValue::Length(self.inset(cx)))
         } else {
             (ANGLE_OPTION, t!("tool.taper.vcb"), t!("tool.taper.option.angle_tip"), OptionValue::Angle(self.angle(cx)))
         };
-        let mut options = vec![slope, ToolOption { key, label, tip, value, choices: Vec::new(), saved, icon: None, swatch: None }];
-        options.extend(node_tool::scope_option(cx, self.fixed.as_ref().or(self.hover.as_ref()).map(|p| &p.path)));
+        let mut options =
+            vec![slope, ToolOption { key, label, tip, value, choices: Vec::new(), saved, icon: None, swatch: None, enabled: true }];
+        options.extend(node_tool::scope_option(cx, self.aimed()));
         options
     }
 

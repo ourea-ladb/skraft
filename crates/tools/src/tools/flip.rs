@@ -214,6 +214,7 @@ impl Tool for FlipTool {
                 saved: true,
                 icon: None,
                 swatch: None,
+                enabled: true,
             },
             super::kit::handle::axes_option(
                 axes(cx),
