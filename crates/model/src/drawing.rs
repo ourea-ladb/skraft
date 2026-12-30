@@ -199,6 +199,15 @@ impl Element {
     }
 }
 
+/// A sheet to add with what it holds.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DrawnSheet {
+    /// « Feuille n » when none.
+    pub name: Option<String>,
+    /// In their order: what hangs on a view gives it by its place among them (`Id(0)`: the first).
+    pub elements: Vec<ElementKind>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ElementKind {

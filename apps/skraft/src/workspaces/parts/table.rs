@@ -206,6 +206,20 @@ impl PartsListState {
         doc.parts_options().unwrap_or(&self.defaults).clone()
     }
 
+    /// Every part and component bought of the model, in the list's order, whatever it shows.
+    pub fn order(&self, editor: &Editor) -> Vec<skraft_model::Id> {
+        let doc = editor.document();
+        let whole = whole(doc, rows(doc, |shape| editor.scene().box_of(shape)), &self.options(doc));
+        let mut out: Vec<skraft_model::Id> = Vec::new();
+        for r in whole.iter().flat_map(|g| &g.rows) {
+            // Its two hands: one part.
+            if !out.contains(&r.component) {
+                out.push(r.component);
+            }
+        }
+        out
+    }
+
     fn groups(&mut self, editor: &Editor) -> &[Group] {
         let revision = editor.history().revision();
         let selected = selection_key(editor);
@@ -1628,6 +1642,7 @@ mod tests {
             article: false,
             dims: Some([100.0, 50.0, 18.0]),
             paths: vec![],
+            elsewhere: 0,
             suspect: false,
             mirrored,
             number: 0,
@@ -1683,6 +1698,7 @@ mod tests {
             article: false,
             dims: Some(dims),
             paths: vec![EntityPath::new(Vec::new(), Id(1)); n],
+            elsewhere: 0,
             suspect: false,
             mirrored: false,
             number: 9,
@@ -1753,6 +1769,7 @@ mod tests {
             article: false,
             dims: Some([length, 50.0, 18.0]),
             paths: vec![EntityPath::new(Vec::new(), Id(1))],
+            elsewhere: 0,
             suspect: false,
             mirrored: false,
             number: 0,

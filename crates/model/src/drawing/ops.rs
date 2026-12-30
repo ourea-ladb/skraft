@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 
 use super::{
-    Border, Container, Drawing, Element, ElementComposition, ElementKind, Look, Occurrence, Paper, Place, Presentation, Projection, Sheet,
-    Subject, ViewKind,
+    Border, Container, Drawing, DrawnSheet, Element, ElementComposition, ElementKind, Look, Occurrence, Paper, Place, Presentation,
+    Projection, Sheet, Subject, ViewKind,
 };
 use crate::document::{name_base, numbered_name};
 use crate::props::is_key;
@@ -157,29 +157,26 @@ impl Document {
         Ok(id)
     }
 
-    /// A sheet added last to `presentation` (none: a new one, made for it), holding `elements`; the view one hangs on is given
-    /// by its place among them (`Id(0)`: the first).
-    pub(crate) fn add_drawn_sheet(
-        &mut self,
-        presentation: Option<Id>,
-        name: Option<&str>,
-        paper: Paper,
-        elements: &[ElementKind],
-    ) -> Result<Id> {
+    /// `sheets` added last to `presentation` (none: a new one, made for them); the first of them.
+    pub(crate) fn add_drawn_sheets(&mut self, presentation: Option<Id>, paper: Paper, sheets: &[DrawnSheet]) -> Result<Id> {
         let presentation = match presentation {
             Some(p) => p,
             None => self.add_presentation(None)?,
         };
-        let sheet = self.add_sheet(Some(presentation), name, paper)?;
-        let mut ids: Vec<Id> = Vec::new();
-        for kind in elements {
-            let mut kind = kind.clone();
-            if let Some(view) = kind.hung_on_mut() {
-                *view = *ids.get(view.0 as usize).ok_or(Error::Invalid(Refusal::BadElement))?;
+        let mut first = None;
+        for drawn in sheets {
+            let sheet = self.add_sheet(Some(presentation), drawn.name.as_deref(), paper)?;
+            first.get_or_insert(sheet);
+            let mut ids: Vec<Id> = Vec::new();
+            for kind in &drawn.elements {
+                let mut kind = kind.clone();
+                if let Some(view) = kind.hung_on_mut() {
+                    *view = *ids.get(view.0 as usize).ok_or(Error::Invalid(Refusal::BadElement))?;
+                }
+                ids.push(self.add_element(Container::Sheet(sheet), &kind)?);
             }
-            ids.push(self.add_element(Container::Sheet(sheet), &kind)?);
         }
-        Ok(sheet)
+        first.ok_or(Error::Invalid(Refusal::BadElement))
     }
 
     fn sheet_mut(&mut self, id: Id) -> Result<&mut Sheet> {

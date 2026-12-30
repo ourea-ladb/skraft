@@ -74,7 +74,7 @@ const APART: &[&str] = &[
     "SetDimText",
     "MovePresentation",
     "AddSheet",
-    "AddDrawnSheet",
+    "AddDrawnSheets",
     "SetSheet",
     "DeleteSheet",
     "MoveSheet",

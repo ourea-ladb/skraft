@@ -283,11 +283,12 @@ impl SkraftApp {
         let drawing = d.editor.document().drawing();
         let shown = d.sheet.presentation(drawing).map(|p| p.id);
         let on_sheet = OnSheet::new(drawing, shown, d.editor.document().settings().units.clone());
+        let order = d.parts_list.order(&d.editor);
         self.lay_out = Some(match of {
             Some(of) => {
                 let (subject, checked) = d.parts_list.group_scope(&d.editor, of);
                 let name = crate::workspaces::common::parts_table::group_name(d.editor.document(), &of);
-                let scope = Scope::new(d.editor.document(), name.clone(), subject, name);
+                let scope = Scope::new(d.editor.document(), name.clone(), subject, name, &order);
                 Dialog::of_group(d.id, scope, checked, on_sheet)
             }
             None => {
@@ -295,13 +296,13 @@ impl SkraftApp {
                 let name = d.name();
                 let title = name.strip_suffix(".skraft").unwrap_or(&name);
                 let doc = d.editor.document();
-                let scopes = scopes.into_iter().map(|(label, subject)| Scope::new(doc, label, subject, title.to_owned())).collect();
+                let scopes = scopes.into_iter().map(|(label, subject)| Scope::new(doc, label, subject, title.to_owned(), &order)).collect();
                 Dialog::new(d.id, scopes, scope, on_sheet)
             }
         });
     }
 
-    /// « Mettre en plan… »: its sheet made, shown in the drawing workspace.
+    /// « Mettre en plan… »: its sheets made, shown in the drawing workspace.
     pub(super) fn lay_out_dialog(&mut self, ctx: &egui::Context) {
         use crate::workspaces::parts::dialogs::lay_out::Answer;
         let Some(dialog) = &mut self.lay_out else { return };

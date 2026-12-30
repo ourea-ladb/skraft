@@ -1,19 +1,27 @@
-//! What the parts list asks of the drawing (docs/ui/parts-list.md#laying-out): a sheet with a view
-//! of some parts, their marks, their parts list.
+//! What the parts list asks of the drawing (docs/ui/parts-list.md#laying-out): a sheet with
+//! views of some parts, their marks, their parts list, or one a part.
 
 use skraft_model::{Id, Paper, Subject};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayOut {
-    pub subject: Subject,
+    /// In their order; one at least.
+    pub sheets: Vec<SheetAsked>,
+    /// Each sheet's name written at its top.
+    pub titled: bool,
     pub views: ViewsAsked,
     pub marks: MarksAsked,
     pub table: TableAsked,
-    /// The presentation its sheet goes to; none: a new one.
+    /// The presentation its sheets go to; none: a new one.
     pub presentation: Option<Id>,
     pub paper: Paper,
-    /// Its sheet's name, written at its top.
-    pub title: Option<String>,
+}
+
+/// One of its sheets.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SheetAsked {
+    pub subject: Subject,
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

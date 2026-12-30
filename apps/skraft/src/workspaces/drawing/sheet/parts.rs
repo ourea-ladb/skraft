@@ -68,8 +68,9 @@ impl PartsCache {
     }
 
     /// Table `t` laid out for a view of `subject` not there yet.
-    pub fn measured(ctx: &egui::Context, e: &Editor, subject: &Subject, t: &PartsTable) -> LaidTable {
-        LaidTable::new(&ctx.debug_painter(), e, &PartsCache::default().groups_of(e, subject), t)
+    pub fn measured(&mut self, ctx: &egui::Context, e: &Editor, subject: &Subject, t: &PartsTable) -> LaidTable {
+        self.refresh(e);
+        LaidTable::new(&ctx.debug_painter(), e, &self.groups_of(e, subject), t)
     }
 
     /// Table `t` of `d` laid out, its texts measured by `ctx`'s fonts.

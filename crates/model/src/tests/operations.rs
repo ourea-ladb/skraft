@@ -564,7 +564,11 @@ fn samples() -> Vec<Sample> {
             Operation::MovePresentation { presentation: last, index: 0 }
         },
         |_| Operation::AddSheet { presentation: None, name: Some("Plan".into()), paper: Paper::A3 },
-        |_| Operation::AddDrawnSheet { presentation: None, name: None, paper: Paper::A4, elements: vec![d::rect()] },
+        |_| Operation::AddDrawnSheets {
+            presentation: None,
+            paper: Paper::A4,
+            sheets: vec![crate::DrawnSheet { name: None, elements: vec![d::rect()] }; 2],
+        },
         |h| Operation::SetSheet { sheet: d::sheet(h), name: "Plan".into(), paper: Paper::A2, grid: 5.0, border: None },
         |h| Operation::DeleteSheet { sheet: d::sheet(h) },
         |h| {

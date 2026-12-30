@@ -169,6 +169,8 @@ pub struct Row {
     pub dims: Option<[f64; 3]>,
     /// Its occurrences, from the root, in the model's order.
     pub paths: Vec<EntityPath>,
+    /// Those counted without being there: a part seen by itself is one of several ([`shown`]).
+    pub elsewhere: usize,
     /// Its thickness larger than its width: its axes to check (« Réorienter »).
     pub suspect: bool,
     /// Its place (0 first) in its group, or in the whole list when its numbering is continuous:
@@ -185,7 +187,7 @@ impl Row {
     }
 
     pub fn quantity(&self) -> usize {
-        self.paths.len()
+        self.paths.len() + self.elsewhere
     }
 
     /// Its number as written: on the list, its print and the diagrams.
@@ -249,6 +251,7 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
                 article,
                 dims,
                 paths: Vec::new(),
+                elsewhere: 0,
                 suspect,
                 number: 0,
                 numbered: NumberStyle::default(),
@@ -464,7 +467,8 @@ pub fn part_of(doc: &Document, rows: Vec<Row>, s: &PartsOptions, all: &[Group]) 
 }
 
 /// The parts a view of `subject` shows, as the parts list groups them, their quantities those
-/// shown, their numbers those in `all` ([`whole`]) (docs/ui/drawing.md#parts-lists).
+/// shown, their numbers those in `all` ([`whole`]) (docs/ui/drawing.md#parts-lists). A part seen
+/// by itself, in its own axes, has the quantity the model places, a row a hand.
 pub fn shown(
     doc: &Document,
     subject: &Subject,
@@ -472,7 +476,25 @@ pub fn shown(
     all: &[Group],
     bounds: impl Fn(&Arc<Solid>) -> Option<(DVec3, DVec3)>,
 ) -> Vec<Group> {
-    part_of(doc, rows_of(doc, doc.listed_in(subject), bounds), s, all)
+    let mut rows = rows_of(doc, doc.listed_in(subject), bounds);
+    if let (Subject::Component(c), [alone]) = (subject, &mut rows[..])
+        && alone.component == *c
+    {
+        let paths = std::mem::take(&mut alone.paths);
+        let mut placed: Vec<Row> = all.iter().flat_map(|g| &g.rows).filter(|r| r.component == *c).cloned().collect();
+        for r in &mut placed {
+            (r.elsewhere, r.paths) = (r.quantity(), Vec::new());
+        }
+        match placed.first_mut() {
+            Some(first) => (first.elsewhere, first.paths) = (first.elsewhere - paths.len(), paths),
+            // Placed nowhere: itself.
+            None => alone.paths = paths,
+        }
+        if !placed.is_empty() {
+            rows = placed;
+        }
+    }
+    part_of(doc, rows, s, all)
 }
 
 /// The groups of `groups` that are among `kept`: all of them when it is empty

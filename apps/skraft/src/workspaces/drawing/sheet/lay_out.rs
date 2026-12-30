@@ -1,9 +1,9 @@
-//! A sheet made from the parts list (docs/ui/parts-list.md#laying-out): its title, a view or
+//! Sheets made from the parts list (docs/ui/parts-list.md#laying-out): its title, a view or
 //! three and their isometric one, their marks, their parts list beside or below them.
 
 use super::*;
-use crate::workspaces::common::lay_out::{LayOut, MarksAsked, TableAsked, ViewsAsked};
-use skraft_model::{Marks, PartsTable};
+use crate::workspaces::common::lay_out::{LayOut, MarksAsked, SheetAsked, TableAsked, ViewsAsked};
+use skraft_model::{DrawnSheet, Marks, PartsTable};
 
 /// The paper left clear at its edges, and between the title, the views and the table (millimetres).
 const EDGE_MM: f64 = 10.0;
@@ -21,16 +21,16 @@ type Room = (DVec2, DVec2);
 
 /// Where a view of proportions `size` and a table of `table` (millimetres) go in `room`, so that
 /// the view is the largest: the table in the top right corner, the view on its left, or the table
-/// centred at the bottom, the view above it. What the view has, `marks` left clear around it, and
+/// centred at the bottom, the view above it — always there when `low`. What the view has, `marks` left clear around it, and
 /// the table's top left corner.
-fn arrange((lo, hi): Room, size: DVec2, table: Option<DVec2>, marks: f64) -> (Room, DVec2) {
+fn arrange((lo, hi): Room, size: DVec2, table: Option<DVec2>, marks: f64, low: bool) -> (Room, DVec2) {
     let clear = |lo: DVec2, hi: DVec2| (lo + DVec2::splat(marks), hi - DVec2::splat(marks));
     let Some(t) = table else { return (clear(lo, hi), hi) };
     let left = ((lo.x + hi.x - t.x) / 2.0).max(lo.x);
     let beside = (clear(lo, DVec2::new(hi.x - t.x - EDGE_MM, hi.y)), DVec2::new(hi.x - t.x, hi.y));
     let below = (clear(DVec2::new(lo.x, lo.y + t.y + EDGE_MM), hi), DVec2::new(left, lo.y + t.y));
     let fit = |(lo, hi): Room| ((hi - lo) / size.max(DVec2::splat(1e-9))).min_element();
-    let best = if fit(beside.0) >= fit(below.0) { beside } else { below };
+    let best = if !low && fit(beside.0) >= fit(below.0) { beside } else { below };
     if fit(best.0) > 0.0 {
         return best;
     }
@@ -100,25 +100,41 @@ fn seen_along(e: &Editor, subject: &Subject, d: Direction) -> Option<DVec3> {
     subject_box3(e, &probe).map(|(lo, hi)| hi - lo)
 }
 
-/// Where the first of three views looks: a part's on its largest face, else the front.
+/// Where the first of three views looks: every part from above, its length across the sheet, its
+/// thickness deep, so that all the sheets read alike; an assembly from the front.
 fn main_direction(e: &Editor, subject: &Subject) -> Direction {
-    if !matches!(subject, Subject::Component(c) if e.document().part(*c).is_ok()) {
-        return Direction::Front;
-    }
-    let area = |d: &Direction| seen_along(e, subject, *d).map_or(0.0, |s| s.x * s.y);
-    // Alike, the last of them.
-    let all = [Direction::Right, Direction::Front, Direction::Top];
-    all.into_iter().max_by(|a, b| area(a).total_cmp(&area(b))).unwrap_or(Direction::Front)
+    let part = matches!(subject, Subject::Component(c) if e.document().part(*c).is_ok());
+    if part { Direction::Top } else { Direction::Front }
 }
 
-/// Makes the sheet `ask` tells, and shows it.
+/// Makes the sheets `ask` tells, and shows the first; of several, those with nothing to show are
+/// left out.
 pub fn lay_out(ctx: &egui::Context, e: &mut Editor, st: &mut SheetState, ask: LayOut) -> Result<(), String> {
-    let LayOut { subject, views, marks, table, presentation, paper, title } = ask;
-    let seen = |d| seen_along(e, &subject, d).ok_or_else(|| t!("lay_out.nothing"));
+    let mut parts = PartsCache::default();
+    let sheets: Vec<DrawnSheet> = ask.sheets.iter().filter_map(|s| drawn(ctx, e, &mut parts, &ask, s)).collect();
+    if sheets.is_empty() {
+        return Err(t!("lay_out.nothing"));
+    }
+    let add = Operation::AddDrawnSheets { presentation: ask.presentation, paper: ask.paper, sheets };
+    let numbered = ask.marks != MarksAsked::None || ask.table != TableAsked::None;
+    let add = if numbered { with_numbers(e, add, &st.parts_defaults) } else { add };
+    let sheet = e.apply(add)?.and_then(|o| o.sheet);
+    if let Some(s) = sheet {
+        st.show_sheet(s);
+        st.set_tool(SheetTool::Select);
+    }
+    Ok(())
+}
+
+/// The sheet `of` drawn as `ask` tells; none when it has nothing to show.
+fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, of: &SheetAsked) -> Option<DrawnSheet> {
+    let LayOut { views, marks, table, presentation, paper, titled, .. } = *ask;
+    let SheetAsked { subject, name } = of;
+    let seen = |d| seen_along(e, subject, d);
     let page = paper.size();
     let (lo, mut hi) = (DVec2::splat(EDGE_MM), page - DVec2::splat(EDGE_MM));
     // The sheet's name at its top, in its middle.
-    let title_at = title.as_ref().map(|t| {
+    let title_at = name.as_ref().filter(|_| titled).map(|t| {
         let size = TITLE_MM.min((hi.x - lo.x) / text_width(t, 1.0).max(1e-9));
         hi.y -= size + EDGE_MM;
         ElementKind::Text { at: DVec2::new(page.x / 2.0, hi.y + EDGE_MM), text: "{sheet}".into(), size, centred: true }
@@ -128,22 +144,24 @@ pub fn lay_out(ctx: &egui::Context, e: &mut Editor, st: &mut SheetState, ask: La
     let table =
         (table != TableAsked::None).then(|| PartsTable { by_group: table == TableAsked::ByGroup, ..PartsTable::new(first, DVec2::ZERO) });
     let measured = table.as_ref().map(|t| {
-        let (a, b) = PartsCache::measured(ctx, e, &subject, t).bounds(DVec2::ZERO);
+        let (a, b) = parts.measured(ctx, e, subject, t).bounds(DVec2::ZERO);
         b - a
     });
+    // One part's row at the same place on every sheet, whatever the part's shape.
+    let low = matches!(subject, Subject::Component(_));
     let around = if marks == MarksAsked::None { 0.0 } else { MARKS_MM };
     let base = |look, scale, at| ViewKind::Base { subject: subject.clone(), look: Look::Standard(look), scale, at };
     let iso = Direction::Iso;
     let (kinds, at) = if views == ViewsAsked::Iso {
         let size = seen(iso)?.truncate();
-        let ((lo, hi), at) = arrange((lo, hi), size, measured, around);
+        let ((lo, hi), at) = arrange((lo, hi), size, measured, around, low);
         (vec![(base(iso, scale_to_fit(size, hi - lo), (lo + hi) / 2.0), ViewStyle::VisibleLines)], at)
     } else {
-        let main = main_direction(e, &subject);
+        let main = main_direction(e, subject);
         let along = seen(main)?;
         let with_iso = views == ViewsAsked::ThreeAndIso;
         let block = Block { size: along.truncate(), depth: along.z, iso: if with_iso { Some(seen(iso)?.truncate()) } else { None } };
-        let (room, at) = arrange((lo, hi), block.proportions(), measured, around);
+        let (room, at) = arrange((lo, hi), block.proportions(), measured, around, low);
         let d = e.document().drawing();
         let below =
             presentation.and_then(|p| d.presentation(p)).map_or_else(Projection::default, |p| p.projection) == Projection::FirstAngle;
@@ -174,7 +192,6 @@ pub fn lay_out(ctx: &egui::Context, e: &mut Editor, st: &mut SheetState, ask: La
             })
         })
         .collect();
-    let numbered = marks != MarksAsked::None || table.is_some();
     if marks != MarksAsked::None {
         // On the isometric view when there is one: every part shows there.
         let of = if views == ViewsAsked::ThreeAndIso { Id(3) } else { first };
@@ -182,14 +199,7 @@ pub fn lay_out(ctx: &egui::Context, e: &mut Editor, st: &mut SheetState, ask: La
     }
     elements.extend(table.map(|t| ElementKind::PartsTable(PartsTable { at, ..t })));
     elements.extend(title_at);
-    let add = Operation::AddDrawnSheet { presentation, name: title, paper, elements };
-    let add = if numbered { with_numbers(e, add, &st.parts_defaults) } else { add };
-    let sheet = e.apply(add)?.and_then(|o| o.sheet);
-    if let Some(s) = sheet {
-        st.show_sheet(s);
-        st.set_tool(SheetTool::Select);
-    }
-    Ok(())
+    Some(DrawnSheet { name: name.clone(), elements })
 }
 
 #[cfg(test)]
@@ -206,21 +216,22 @@ mod tests {
     fn the_view_is_the_largest_beside_or_above_its_table() {
         let (portrait, landscape) = (page(210.0, 297.0), page(297.0, 210.0));
         let (tall, table) = (DVec2::new(700.0, 1000.0), DVec2::new(96.0, 54.0));
-        let ((lo, hi), at) = arrange(portrait, tall, Some(table), 15.0);
+        let ((lo, hi), at) = arrange(portrait, tall, Some(table), 15.0, false);
         assert_eq!(at, DVec2::new(57.0, 64.0), "at the bottom, in the middle");
         assert_eq!((lo, hi), (DVec2::new(25.0, 89.0), DVec2::new(185.0, 272.0)));
-        let ((lo, hi), at) = arrange(landscape, tall, Some(table), 15.0);
+        let ((lo, hi), at) = arrange(landscape, tall, Some(table), 15.0, false);
         assert_eq!(at, DVec2::new(191.0, 200.0), "in the top right corner");
         assert_eq!((lo, hi), (DVec2::new(25.0, 25.0), DVec2::new(166.0, 185.0)));
+        assert_eq!(arrange(landscape, tall, Some(table), 15.0, true).1, DVec2::new(100.5, 64.0), "kept at the bottom");
         // A long table, on a high page: beside.
-        let ((_, hi), at) = arrange(portrait, tall, Some(DVec2::new(96.0, 250.0)), 15.0);
+        let ((_, hi), at) = arrange(portrait, tall, Some(DVec2::new(96.0, 250.0)), 15.0, false);
         assert!(at.y == 287.0 && hi.x < at.x);
         // A wide subject, on a wide page: above.
-        let ((lo, _), at) = arrange(landscape, DVec2::new(2000.0, 300.0), Some(table), 15.0);
+        let ((lo, _), at) = arrange(landscape, DVec2::new(2000.0, 300.0), Some(table), 15.0, false);
         assert!(lo.y > at.y);
         // Alone, or with a table that leaves it nothing.
-        assert_eq!(arrange(landscape, tall, None, 0.0).0, landscape);
-        let ((lo, hi), _) = arrange(portrait, tall, Some(DVec2::splat(400.0)), 15.0);
+        assert_eq!(arrange(landscape, tall, None, 0.0, false).0, landscape);
+        let ((lo, hi), _) = arrange(portrait, tall, Some(DVec2::splat(400.0)), 15.0, false);
         assert!((hi - lo).min_element() > 90.0);
     }
 
@@ -252,5 +263,67 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A sheet each: one operation, each named and titled by its part, its row the quantity the
+    /// model has.
+    #[test]
+    fn a_sheet_a_part_is_made_at_once() {
+        use glam::DAffine3;
+        use skraft_model::{Document, History, Primitive};
+        let mut h = History::new(Document::new());
+        let context = h.document().root();
+        let mut place = |origin: DVec3, size: DVec3| {
+            let primitive = Primitive::Box { origin, size };
+            let add = Operation::AddPrimitive { context, primitive, placement: DAffine3::IDENTITY, material: None };
+            h.apply(add).unwrap().created[0]
+        };
+        let shelf = place(DVec3::ZERO, DVec3::new(800.0, 300.0, 18.0));
+        let side = place(DVec3::X * 900.0, DVec3::new(900.0, 300.0, 18.0));
+        let transform = DAffine3::from_translation(DVec3::Z * 400.0);
+        h.apply(Operation::Duplicate { context, entities: vec![shelf], transform }).unwrap();
+        let hold = skraft_kernel::Held::default();
+        let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
+        hold.settle(|| e.poll());
+        let parts: Vec<Id> = [shelf, side].map(|o| e.document().resolve(&skraft_model::EntityPath::root(o)).unwrap().component).to_vec();
+        let named = |p: Id| Some(e.document().component(p).unwrap().name.clone());
+        let ask = LayOut {
+            sheets: parts.iter().map(|p| SheetAsked { subject: Subject::Component(*p), name: named(*p) }).collect(),
+            titled: true,
+            views: ViewsAsked::ThreeAndIso,
+            marks: MarksAsked::None,
+            table: TableAsked::One,
+            presentation: None,
+            paper: Paper::A4,
+        };
+        let names: Vec<_> = ask.sheets.iter().filter_map(|s| s.name.clone()).collect();
+        let ctx = crate::kit::paper::tests::context();
+        let mut st = SheetState::default();
+        lay_out(&ctx, &mut e, &mut st, ask).unwrap();
+        hold.settle(|| e.poll());
+        let d = e.document().drawing();
+        assert_eq!(d.presentations.len(), 1);
+        let sheets = &d.presentations[0].sheets;
+        assert_eq!(sheets.iter().map(|s| s.name.clone()).collect::<Vec<_>>(), names);
+        let mut cache = PartsCache::default();
+        let mut counts = Vec::new();
+        for s in sheets {
+            let views = s.elements.iter().filter(|el| matches!(el.kind, ElementKind::View(_))).count();
+            assert!(views == 4 && s.elements.len() == 6, "four views, the table and the title");
+            let groups = cache.shown(&e, d, s.elements[0].id);
+            counts.push(groups.iter().map(|g| g.quantity()).sum::<usize>());
+            // From above: its length across, its thickness deep.
+            let first = d.resolve(s.elements[0].id).unwrap();
+            assert_eq!(first.frame, Look::Standard(Direction::Top).frame().0);
+            let size = subject_box3(&e, &first).map(|(lo, hi)| hi - lo).unwrap();
+            assert!(size.x > size.y && (size.z - 18.0).abs() < 1e-6, "{size}");
+        }
+        assert_eq!(counts, [2, 1]);
+        if let Ok(out) = std::env::var("DRAW_OUT") {
+            let bytes = crate::workspaces::drawing::pdf::drawing_pdf(&ctx, &e, "T", d.presentations[0].id, |_| None).unwrap();
+            std::fs::write(std::path::Path::new(&out).join("sheet_a_part.pdf"), bytes).unwrap();
+        }
+        e.undo();
+        assert!(e.document().drawing().presentations.is_empty(), "undone at once");
     }
 }

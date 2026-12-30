@@ -1245,6 +1245,9 @@ fn a_view_counts_its_parts_under_the_whole_models_numbers() {
     assert_eq!(one.iter().map(|r| (r.1, r.2.clone())).collect::<Vec<_>>(), [(1, number(shelf))]);
     let own = rows(&Subject::Component(of(side)));
     assert_eq!(own.iter().map(|r| (r.1, r.2.clone())).collect::<Vec<_>>(), [(1, number(side))]);
+    // By itself, a part tells how many the model has.
+    let own = rows(&Subject::Component(of(shelf)));
+    assert_eq!(own.iter().map(|r| (r.1, r.2.clone())).collect::<Vec<_>>(), [(2, number(shelf))]);
 }
 
 #[test]
@@ -1388,14 +1391,19 @@ fn a_drawn_sheet_shows_a_materials_group_as_it_is_now() {
     let view = ElementKind::View(View { kind: ViewKind::Base { subject: subject.clone(), look, scale, at }, ..base });
     let elements = vec![view, ElementKind::Marks(Marks::new(Id(0))), ElementKind::PartsTable(PartsTable::new(Id(0), DVec2::ZERO))];
     let before = h.document().drawing().clone();
-    let add = |elements| Operation::AddDrawnSheet { presentation: None, name: Some("Caisson".into()), paper: Paper::DEFAULT, elements };
-    let sheet = h.apply(add(elements)).unwrap().sheet.unwrap();
+    let drawn = |elements| crate::DrawnSheet { name: Some("Caisson".into()), elements };
+    let add = |sheets| Operation::AddDrawnSheets { presentation: None, paper: Paper::DEFAULT, sheets };
+    let sheet = h.apply(add(vec![drawn(elements.clone()), drawn(elements)])).unwrap().sheet.unwrap();
     let made = h.document().drawing().elements_in(Container::Sheet(sheet)).unwrap().to_vec();
     assert_eq!(made.iter().filter(|e| e.kind.hung_on() == Some(made[0].id)).count(), 2, "what hangs on the view follows it");
     let own = h.document().drawing().presentation_of(sheet).unwrap();
     assert_eq!(own.sheets[0].name, "Caisson");
-    assert!(before.presentation(own.id).is_none() && own.sheets.len() == 1, "in a presentation made for it");
-    assert!(h.apply(add(vec![ElementKind::Marks(Marks::new(Id(3)))])).is_err(), "no such view");
+    assert!(before.presentation(own.id).is_none() && own.sheets.len() == 2, "in a presentation made for them");
+    assert_eq!(own.sheets[0].id, sheet, "the first told");
+    let other = own.sheets[1].elements.clone();
+    assert!(other[1..].iter().all(|e| e.kind.hung_on() == Some(other[0].id)), "each on its own view");
+    assert!(h.apply(add(vec![drawn(vec![ElementKind::Marks(Marks::new(Id(3)))])])).is_err(), "no such view");
+    assert!(h.apply(add(Vec::new())).is_err(), "nothing to add");
     let shown = |h: &History| {
         let mut ids: Vec<Id> = h.document().subject_parts(&subject).iter().map(|p| p.path.entity).collect();
         ids.sort();
