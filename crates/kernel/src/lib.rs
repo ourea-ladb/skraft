@@ -64,6 +64,7 @@ pub mod profile;
 pub mod projection;
 mod ray;
 mod shared;
+mod skins;
 mod skp;
 mod skp_export;
 mod slab;

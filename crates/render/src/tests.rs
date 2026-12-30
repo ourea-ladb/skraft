@@ -2014,3 +2014,45 @@ fn a_uniform_core_shows_its_image_on_a_groove_s_bottom() {
         assert_eq!(seen(uniform, edge, DVec3::Y), "blue", "edge, {uniform}");
     }
 }
+
+/// A bent sheet shows its core on its cuts, never on its two skins, in the colour of each face
+/// (docs/render/look.md#cores).
+#[test]
+fn a_bent_sheet_shows_its_core_on_its_cuts() {
+    use skraft_kernel::profile::{Corner, bulge_of};
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    // A quarter of a ring, 40 to 50 from the axis, 60 high, bent about Z.
+    let at = |r: f64, a: f64| DVec2::from_angle(a) * r;
+    let quarter = std::f64::consts::FRAC_PI_2;
+    let profile = [
+        Corner::arc(at(50.0, 0.0), bulge_of(quarter)),
+        Corner::new(at(50.0, quarter)),
+        Corner::arc(at(40.0, quarter), -bulge_of(quarter)),
+        Corner::new(at(40.0, 0.0)),
+    ];
+    let mesh = Solid::new_prism(DVec3::ZERO, &profile, 60.0).unwrap().mesh().unwrap();
+    let palette = [[0.8, 0.05, 0.05, 1.0]];
+    let cores = [[NO_TEXTURE, [0.05, 0.8, 0.05, CORE_SHEET], [1.0, 1.0, 1.0, 0.0]]];
+    let out = at(1.0, quarter / 2.0).extend(0.0);
+    // Painted by its material, then face by face.
+    for (material, face_paint) in [(0, &[][..]), (NO_MATERIAL, &[0; 6][..])] {
+        let mut r = Renderer::new(&device);
+        r.set_mesh(&device, 1, 1, &[Part { id: 1, mesh: &mesh, face_paint }]);
+        let mut seen = |target: DVec3, dir: DVec3| {
+            let up = if dir.z.abs() > 0.5 { DVec3::Y } else { DVec3::Z };
+            let view = glam::dcamera::rh::view::look_at_mat4(target - dir * 20.0, target, up);
+            let p = Placement { material, ..Placement::new(DMat4::IDENTITY) };
+            let (px, _) = shot(&mut r, &device, &queue, view, p, Style { palette: &palette, cores: &cores, ..Style::default() });
+            let c = pixel(&px, SIZE[0], SIZE[0] / 2, SIZE[1] / 2);
+            ["red", "green", "blue"][(0..3).max_by_key(|k| c[*k]).unwrap()]
+        };
+        let z = DVec3::Z * 30.0;
+        assert_eq!(seen(out * 50.0 + z, -out), "red", "outside");
+        assert_eq!(seen(out * 40.0 + z, out), "red", "inside");
+        assert_eq!(seen(out * 45.0 + DVec3::Z * 60.0, DVec3::NEG_Z), "green", "top");
+        assert_eq!(seen(DVec3::new(45.0, 0.0, 30.0), DVec3::Y), "green", "end");
+    }
+}
