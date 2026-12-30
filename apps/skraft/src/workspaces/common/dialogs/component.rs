@@ -463,7 +463,7 @@ impl Dialog {
                 let tick = match common_by(&all, |c| c.symmetric) {
                     Some(true) => crate::kit::widgets::Tick::Yes,
                     Some(false) => crate::kit::widgets::Tick::No,
-                    None => crate::kit::widgets::Tick::Covered,
+                    None => crate::kit::widgets::Tick::Partly,
                 };
                 let r = crate::kit::widgets::tick(ui, tick).tip(t!("panel.entity_info.symmetric_tip"));
                 crate::kit::handles::publish(|| format!("{ID}:symmetric"), r.rect);

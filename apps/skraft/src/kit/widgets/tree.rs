@@ -257,20 +257,31 @@ struct Hovered {
     pass: u64,
 }
 
+/// How much of its ink a [`Tick::Covered`] keeps.
+const FAINT_TICK: f32 = 0.55;
+
 /// A check box's state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Tick {
     No,
     Yes,
-    /// Through something above it (a row above, ticked): egui's indeterminate mark.
+    /// Through something above it (a row above, ticked): ticked, fainter.
     Covered,
+    /// Some of what it holds, or some of those it stands for: egui's indeterminate mark.
+    Partly,
 }
 
 /// The app's check box, egui's, without text, showing `tick`: its response (a click on it acts
 /// as one on its row).
 pub(crate) fn tick(ui: &mut egui::Ui, tick: Tick) -> egui::Response {
-    let mut on = tick == Tick::Yes;
-    ui.add(egui::Checkbox::without_text(&mut on).indeterminate(tick == Tick::Covered))
+    let mut on = matches!(tick, Tick::Yes | Tick::Covered);
+    ui.scope(|ui| {
+        if tick == Tick::Covered {
+            ui.multiply_opacity(FAINT_TICK);
+        }
+        ui.add(egui::Checkbox::without_text(&mut on).indeterminate(tick == Tick::Partly))
+    })
+    .inner
 }
 
 /// What follows the pointer while a navigator's row is dragged (docs/ui/interface.md#navigator):
