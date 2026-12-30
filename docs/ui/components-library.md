@@ -75,6 +75,8 @@ Decision [0038](../decisions/0038-components-library-card.md).
   5 000 placements at most). Square, `TILE` points at the screen's pixel density.
 - **Colours**: the view's palette; its faces' paints (in the meshes); each part's material,
   else the theme's default ([Palette and materials](../render/look.md#palette-and-materials)).
+  They are the colours of the last `Viewport::sync`, which a sheet runs as well as the 3D view: a file
+  opened on a sheet has thumbnails before its model is ever shown.
 - **The renderer's pictures** (`render::Picture`, `Renderer::render_picture`): a picture is its
   resolved texture only (64 kB at 128 px), drawn by tiles in a multisampled target the
   renderer keeps for pictures of every size ([Pictures](../render/display.md#pictures)); for one

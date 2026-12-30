@@ -7,7 +7,7 @@ use skraft_kernel::orient;
 use crate::document::{Behavior, ComponentKind, Document, Id, StretchMask, is_identity};
 use crate::drawing::{Direction, ElementKind, Frame, Look, Perspective, Subject, View, ViewKind};
 use crate::ops::{Solver, is_rigid};
-use crate::{Anchor, DimKind, Error, Primitive, Refusal, Result};
+use crate::{Error, Primitive, Refusal, Result};
 use skraft_kernel::profile;
 
 impl Document {
@@ -107,17 +107,8 @@ impl Document {
                         *look = turned_look(look, &into);
                     }
                     ElementKind::Dimension(d) => {
-                        let anchor = |a: &mut Anchor| {
-                            if a.part == component {
-                                a.at = into.transform_point3(a.at);
-                            }
-                        };
-                        match &mut d.kind {
-                            DimKind::Linear { a, b, .. } | DimKind::Angle { a, b, .. } => {
-                                anchor(a);
-                                anchor(b);
-                            }
-                            DimKind::Radius { edge, .. } | DimKind::Chamfer { edge, .. } => anchor(edge),
+                        for a in d.kind.anchors_mut().into_iter().filter(|a| a.part == component) {
+                            a.at = into.transform_point3(a.at);
                         }
                     }
                     _ => {}

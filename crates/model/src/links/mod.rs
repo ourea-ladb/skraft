@@ -787,18 +787,26 @@ impl Document {
     }
 
     /// The occurrences `entities` of `context` gathered in the module its occurrence `made`
-    /// places: their links go through it.
+    /// places: their links go through it, and the drawing's paths.
     pub(crate) fn links_gathered(&mut self, context: Id, entities: &[Id], made: Id) {
-        self.reroute_links(&|at, rest| (at == context && entities.contains(&rest[0])).then(|| (1, vec![made, rest[0]])));
+        let step: RouteStep = &|at, rest| (at == context && entities.contains(&rest[0])).then(|| (1, vec![made, rest[0]]));
+        self.reroute_links(step);
+        self.reroute_drawing(&|doc, from, path| doc.rerouted(from, path, step).into_iter().collect());
     }
 
     /// The occurrence `ungrouped` of `context`, an occurrence of `module`, replaced by copies
     /// of its content (`copies`: each occurrence of `module`, and its copy in `context`). The
-    /// links through it go through its copies; those it held are held by `context` too.
+    /// links through it, and the drawing's paths, go through its copies; those it held are held by
+    /// `context` too.
     pub(crate) fn links_ungrouped(&mut self, context: Id, ungrouped: Id, module: Id, copies: &[(Id, Id)]) -> Result<()> {
         let copy = |id: Id| copies.iter().find(|(old, _)| *old == id).map(|(_, new)| *new);
-        self.reroute_links(&|at, rest| {
-            (at == context && rest[0] == ungrouped).then(|| rest.get(1).and_then(|c| copy(*c)).map(|c| (2, vec![c]))).flatten()
+        let step: RouteStep =
+            &|at, rest| (at == context && rest[0] == ungrouped).then(|| rest.get(1).and_then(|c| copy(*c)).map(|c| (2, vec![c]))).flatten();
+        self.reroute_links(step);
+        self.reroute_drawing(&|doc, from, path| match path.split_last() {
+            // The module itself: all it held.
+            Some((last, above)) if *last == ungrouped => copies.iter().map(|(_, new)| [above, &[*new]].concat()).collect(),
+            _ => doc.rerouted(from, path, step).into_iter().collect(),
         });
         let inner: Vec<Link> = self.module(module)?.links().to_vec();
         for l in inner {
@@ -814,7 +822,8 @@ impl Document {
 
     /// The occurrences `occurrences` of the module `from` leads to, moved to the one
     /// `to` leads to: the links ending in them, held on the way to the first, go by the second,
-    /// held by a module above both when they were held below it.
+    /// held by a module above both when they were held below it. The drawing's paths go by the
+    /// second too.
     pub(crate) fn links_moved(&mut self, from: &[Id], occurrences: &[Id], to: &[Id]) -> Result<()> {
         let common = from.iter().zip(to).take_while(|(a, b)| a == b).count();
         for k in (0..=from.len()).rev() {
@@ -841,6 +850,14 @@ impl Document {
             self.module_mut(above)?.links_mut().extend(routed);
         }
         self.settle_link_holders();
+        self.reroute_drawing(&|doc, start, path| {
+            // Where the path starts on the way to both: the root, or a view's module.
+            let Some(k) = (0..=common).find(|k| doc.context_of(&from[..*k]).is_ok_and(|c| c == start)) else { return Vec::new() };
+            match path.strip_prefix(&from[k..]) {
+                Some(rest) if rest.first().is_some_and(|o| occurrences.contains(o)) => vec![[&to[k..], rest].concat()],
+                _ => Vec::new(),
+            }
+        });
         Ok(())
     }
 }
