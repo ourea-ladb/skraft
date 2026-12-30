@@ -1441,7 +1441,6 @@ panel:
     dim_text: "Dimension text"
     view_transparent: "Transparent background"
     view_explode: "Explode"
-    view_outline: "Outline"
     view_tangent_edges: "$t(prefs.model.tangent_edges)"
     value: "Value"
     type_text: "Text"

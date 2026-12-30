@@ -233,7 +233,7 @@ fn stroke_box(painter: &egui::Painter, pv: &Paperview, quad: [egui::Pos2; 4], st
     }
 }
 
-/// The line of a sheet's frame or a view's outline, a point wide at least.
+/// The line of a sheet's border or a view's, a point wide at least.
 fn border_stroke(pv: &Paperview, b: skraft_model::Border, ink: egui::Color32) -> egui::Stroke {
     egui::Stroke::new((b.width * pv.zoom).max(1.0) as f32, ink)
 }
@@ -495,8 +495,8 @@ fn draw_view(
         let sight = skraft_model::drawing::dims::Sight::of(&r, centre);
         draw_lines(painter, pv, &sight, (lo, hi), l, v.style.hidden_lines(), v.tangent_edges);
     }
-    // Its outline, around what it shows.
-    if let Some(b) = v.outline.filter(|_| data.bx3.is_some()) {
+    // Its border, around what it shows.
+    if let Some(b) = v.border.filter(|_| data.bx3.is_some()) {
         let m = DVec2::splat(b.margin);
         stroke_box(painter, pv, pv.quad(lo - m, hi + m), border_stroke(pv, b, k.paper_ink));
     }
@@ -512,8 +512,8 @@ fn draw_view(
         }
         if picked || hovered {
             let angle = pv.angle();
-            // Clear of its outline.
-            let m = DVec2::splat(v.outline.map_or(0.0, |b| b.margin));
+            // Clear of its border.
+            let m = DVec2::splat(v.border.map_or(0.0, |b| b.margin));
             let label = pv.quad(lo - m, hi + m)[0] + egui::emath::Rot2::from_angle(angle) * egui::vec2(0.0, -2.0);
             let name = if picked {
                 let shown_scale = if r.perspective.is_some() { t!("drawing.no_scale") } else { scale_label(r.scale) };

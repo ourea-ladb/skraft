@@ -93,7 +93,6 @@ const INFO_LABELS: &[&str] = &[
     "panel.entity_info.view_transparent",
     "panel.entity_info.view_tangent_edges",
     "panel.entity_info.view_explode",
-    "panel.entity_info.view_outline",
     "drawing.marks.numbers",
     "drawing.marks.one_per_part",
     "drawing.marks.coloured",

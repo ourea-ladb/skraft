@@ -637,15 +637,6 @@ fn view_rows(
         }
     });
     ui.end_row();
-    // Its picture on a clear ground, what lies under it showing through.
-    field_label(ui, t!("panel.entity_info.view_transparent"));
-    let mut on = view.transparent;
-    let check = ui.checkbox(&mut on, "");
-    crate::kit::handles::publish(|| "drawing_view_transparent".into(), check.rect);
-    if check.changed() {
-        actions.push(set(View { transparent: on, ..view.clone() }));
-    }
-    ui.end_row();
     // Its tangent joins: as the other edges, thin, or left out.
     field_label(ui, t!("panel.entity_info.view_tangent_edges"));
     crate::kit::widgets::ChoiceList::new(("drawing_tangent_edges", id.0), view.tangent_edges.name()).width(field).show(ui, |list| {
@@ -656,9 +647,18 @@ fn view_rows(
         }
     });
     ui.end_row();
-    let label = (t!("panel.entity_info.view_outline"), "drawing_view_outline");
-    if let Some(outline) = border_rows(ui, cx, id, label, view.outline, Border { margin: 2.0, width: 0.25 }) {
-        actions.push(set(View { outline, ..view.clone() }));
+    // Its picture on a clear ground, what lies under it showing through.
+    field_label(ui, t!("panel.entity_info.view_transparent"));
+    let mut on = view.transparent;
+    let check = ui.checkbox(&mut on, "");
+    crate::kit::handles::publish(|| "drawing_view_transparent".into(), check.rect);
+    if check.changed() {
+        actions.push(set(View { transparent: on, ..view.clone() }));
+    }
+    ui.end_row();
+    let label = (t!("panel.entity_info.border"), "drawing_view_border");
+    if let Some(border) = border_rows(ui, cx, id, label, view.border, Border { margin: 2.0, width: 0.25 }) {
+        actions.push(set(View { border, ..view.clone() }));
     }
 }
 

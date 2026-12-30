@@ -215,13 +215,13 @@ fn print_view(
             polylines(surface, lines, on_sheet, stroke(mm, look.grey(), dash));
         }
     }
-    if let Some(b) = v.outline {
+    if let Some(b) = v.border {
         let m = DVec2::splat(b.margin);
         print_border(surface, (p.frame.0 - m, p.frame.1 + m), b, h);
     }
 }
 
-/// The rectangle `lo`–`hi` of a sheet's frame or a view's outline, on a page `h` millimetres high.
+/// The rectangle `lo`–`hi` of a sheet's border or a view's, on a page `h` millimetres high.
 fn print_border(surface: &mut krilla::surface::Surface<'_>, (lo, hi): (DVec2, DVec2), b: skraft_model::Border, h: f64) {
     let ring = vec![lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y), lo];
     polylines(surface, &[ring], |q| page_point(*q, h), stroke(b.width, 30, None));
@@ -386,7 +386,7 @@ mod tests {
                 transparent: false,
                 tangent_edges: Default::default(),
                 explode: glam::DVec3::ZERO,
-                outline: None,
+                border: None,
             })
         };
         let base =
@@ -545,7 +545,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: glam::DVec3::ZERO,
-            outline: Some(skraft_model::Border { margin: 5.0, width: 0.5 }),
+            border: Some(skraft_model::Border { margin: 5.0, width: 0.5 }),
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());

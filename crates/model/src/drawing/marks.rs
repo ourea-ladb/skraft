@@ -107,13 +107,13 @@ impl PartMark {
     }
 }
 
-/// The frame of a view marked, on the sheet, and how far out of it its outline is: the bubbles
+/// The frame of a view marked, on the sheet, and how far out of it its border is: the bubbles
 /// stand outside both.
 #[derive(Clone, Copy, Debug)]
 pub struct MarkedFrame {
     pub lo: DVec2,
     pub hi: DVec2,
-    pub outline: f64,
+    pub border: f64,
 }
 
 /// What a mark is of on the sheet: its anchor, the half axes of its part's box, its bubble.
@@ -195,7 +195,7 @@ pub fn marks(
             kept.contains(&(i - 1))
         });
     }
-    let around = DVec2::splat(frame.outline);
+    let around = DVec2::splat(frame.border);
     let laid = lay_out((lo - around, hi + around), &seen.iter().map(|s| s.item).collect::<Vec<_>>(), h);
     seen.into_iter().zip(laid).map(|(s, (anchor, at))| PartMark { anchor, at, ..s.mark }).collect()
 }
