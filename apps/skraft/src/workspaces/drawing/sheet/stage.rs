@@ -907,7 +907,12 @@ fn text_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>
         && let Some(p) = response.interact_pointer_pos()
         && let Ok(Some(o)) = e.apply(Operation::AddElement {
             to,
-            element: ElementKind::Text { at: aim.map_or_else(|| lv.to_sheet(p), |a| a.at), text: t!("drawing.text_default"), size: 3.5 },
+            element: ElementKind::Text {
+                at: aim.map_or_else(|| lv.to_sheet(p), |a| a.at),
+                text: t!("drawing.text_default"),
+                size: 3.5,
+                centred: false,
+            },
         })
     {
         st.selected = o.element.into_iter().collect();

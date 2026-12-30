@@ -6,11 +6,22 @@ use skraft_model::{Id, Paper, Subject};
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayOut {
     pub subject: Subject,
+    pub views: ViewsAsked,
     pub marks: MarksAsked,
     pub table: TableAsked,
     /// The presentation its sheet goes to; none: a new one.
     pub presentation: Option<Id>,
     pub paper: Paper,
+    /// Its sheet's name, written at its top.
+    pub title: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ViewsAsked {
+    Iso,
+    /// A view and two projected from it.
+    Three,
+    ThreeAndIso,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

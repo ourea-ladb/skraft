@@ -208,6 +208,9 @@ pub enum ElementKind {
         at: DVec2,
         text: String,
         size: f64,
+        /// `at` is its middle: it stays there whatever its fields hold.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        centred: bool,
     },
     Line {
         from: DVec2,
@@ -795,7 +798,9 @@ impl ElementKind {
     pub fn dragged(&self, offset: DVec2) -> ElementKind {
         match self {
             ElementKind::View(v) => ElementKind::View(View { kind: v.kind.dragged(offset), ..v.clone() }),
-            ElementKind::Text { at, text, size } => ElementKind::Text { at: *at + offset, text: text.clone(), size: *size },
+            ElementKind::Text { at, text, size, centred } => {
+                ElementKind::Text { at: *at + offset, text: text.clone(), size: *size, centred: *centred }
+            }
             ElementKind::Line { from, to } => ElementKind::Line { from: *from + offset, to: *to + offset },
             ElementKind::Rect { min, max } => ElementKind::Rect { min: *min + offset, max: *max + offset },
             ElementKind::Circle { center, radius } => ElementKind::Circle { center: *center + offset, radius: *radius },

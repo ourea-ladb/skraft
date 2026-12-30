@@ -148,8 +148,8 @@ fn element_rows(
     if let ElementKind::Marks(m) = &el.kind {
         marks_rows(ui, cx, id, m, st, actions);
     }
-    if let ElementKind::Text { at, text, size } = &el.kind {
-        text_rows(ui, cx, id, (at, text, size), actions);
+    if let ElementKind::Text { .. } = &el.kind {
+        text_rows(ui, cx, el, st.box_of(id), actions);
     }
     // An occurrence: its definition, its place, its values.
     if let ElementKind::Occurrence(i) = &el.kind {
@@ -430,11 +430,16 @@ fn dim_layout_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_mo
     ui.end_row();
 }
 
-/// A text's words, with the fields to put in them, and its size.
-fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, (at, text, size): (&glam::DVec2, &String, &f64), actions: &mut Vec<Action>) {
+/// A text's words, with the fields to put in them, its size, whether it is centred where it is
+/// (`shown`, its box).
+fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, shown: Option<(DVec2, DVec2)>, actions: &mut Vec<Action>) {
     let DrawingCx { d, field, .. } = cx;
-    let set =
-        |text: String, size: f64| Action::apply(Operation::SetElement { element: id, kind: ElementKind::Text { at: *at, text, size } });
+    let ElementKind::Text { at, text, size, centred } = &el.kind else { return };
+    let id = el.id;
+    let put = |at: DVec2, text: String, size: f64, centred: bool| {
+        Action::apply(Operation::SetElement { element: id, kind: ElementKind::Text { at, text, size, centred } })
+    };
+    let set = |text: String, size: f64| put(*at, text, size, *centred);
     field_label(ui, t!("panel.entity_info.text"));
     ui.vertical(|ui| {
         // The words as typed, applied when the field is left.
@@ -458,6 +463,18 @@ fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, (at, text, size): (&g
     let mut v = *size;
     if ui.add(egui::DragValue::new(&mut v).speed(0.1).range(0.5..=200.0).suffix(" mm")).changed() {
         actions.push(set(text.clone(), v));
+    }
+    ui.end_row();
+    // It stays where it is shown, whichever point of it is kept.
+    field_label(ui, t!("panel.entity_info.text_centred"));
+    let mut on = *centred;
+    let check = ui.checkbox(&mut on, "").tip(t!("panel.entity_info.text_centred_tip"));
+    crate::kit::handles::publish(|| "drawing_text_centred".into(), check.rect);
+    if check.changed()
+        && let Some((lo, hi)) = shown
+    {
+        let x = if on { (lo.x + hi.x) / 2.0 } else { lo.x };
+        actions.push(put(DVec2::new(x, at.y), text.clone(), *size, on));
     }
     ui.end_row();
 }

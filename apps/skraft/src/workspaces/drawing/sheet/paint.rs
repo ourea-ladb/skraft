@@ -709,11 +709,16 @@ fn draw_figure(
 ) -> (egui::Rect, (DVec2, DVec2)) {
     let Ink { painter, fields, paper_ink, thin, accent, .. } = *k;
     let (r, b) = match kind {
-        ElementKind::Text { at, text, size } => {
+        ElementKind::Text { at, text, size, centred } => {
             let words = fields.map_or_else(|| text.clone(), |f| f.fill(text, &shown.path));
             let font = egui::FontId::proportional((size * pv.zoom).max(1.0) as f32);
-            let (r, on_screen) = overlay::turned_text(painter, pv.to_screen(*at), pv.angle(), words, font, paper_ink);
-            (r, (*at, *at + DVec2::new(on_screen.x as f64, on_screen.y as f64) / pv.zoom))
+            let half = match centred {
+                true => painter.layout_no_wrap(words.clone(), font.clone(), paper_ink).size().x as f64 / pv.zoom / 2.0,
+                false => 0.0,
+            };
+            let at = *at - DVec2::X * half;
+            let (r, on_screen) = overlay::turned_text(painter, pv.to_screen(at), pv.angle(), words, font, paper_ink);
+            (r, (at, at + DVec2::new(on_screen.x as f64, on_screen.y as f64) / pv.zoom))
         }
         ElementKind::Line { from, to } => {
             let (a, b) = (pv.to_screen(*from), pv.to_screen(*to));

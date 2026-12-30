@@ -278,7 +278,7 @@ impl SkraftApp {
 
     /// Opens « Mettre en plan… » on the parts list shown, or on its group `of`.
     pub(super) fn open_lay_out(&mut self, of: Option<skraft_model::PartsGroup>) {
-        use crate::workspaces::parts::dialogs::lay_out::{Dialog, OnSheet};
+        use crate::workspaces::parts::dialogs::lay_out::{Dialog, OnSheet, Scope};
         let Some(d) = self.docs.active_mut() else { return };
         let drawing = d.editor.document().drawing();
         let shown = d.sheet.presentation(drawing).map(|p| p.id);
@@ -287,10 +287,15 @@ impl SkraftApp {
             Some(of) => {
                 let (subject, checked) = d.parts_list.group_scope(&d.editor, of);
                 let name = crate::workspaces::common::parts_table::group_name(d.editor.document(), &of);
-                Dialog::of_group(d.id, name, subject, checked, on_sheet)
+                let scope = Scope::new(d.editor.document(), name.clone(), subject, name);
+                Dialog::of_group(d.id, scope, checked, on_sheet)
             }
             None => {
                 let (scopes, scope) = d.parts_list.scopes(&d.editor);
+                let name = d.name();
+                let title = name.strip_suffix(".skraft").unwrap_or(&name);
+                let doc = d.editor.document();
+                let scopes = scopes.into_iter().map(|(label, subject)| Scope::new(doc, label, subject, title.to_owned())).collect();
                 Dialog::new(d.id, scopes, scope, on_sheet)
             }
         });

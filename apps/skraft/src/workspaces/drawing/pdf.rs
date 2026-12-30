@@ -83,15 +83,16 @@ pub fn drawing_pdf(
             'element: {
                 match &el.kind {
                     ElementKind::View(v) => print_view(&mut surface, e, shown, v, h, &mut picture),
-                    ElementKind::Text { at: base, text, size } => {
+                    ElementKind::Text { at: base, text, size, centred } => {
                         let words = fields.fill(text, &shown.path);
                         let lines: Vec<&str> = words.lines().collect();
                         let n = lines.len().max(1);
+                        let left = if *centred { base.x - text_mm(ctx, &words, *size) / 2.0 } else { base.x };
                         // Bottom anchored, as on the sheet: the last line's baseline a descent up.
                         for (i, line) in lines.iter().enumerate() {
                             let baseline = base.y + 0.25 * size + (n - 1 - i) as f64 * LINE_STEP_EM * size;
                             surface.draw_text(
-                                at(DVec2::new(base.x, baseline)),
+                                at(DVec2::new(left, baseline)),
                                 font.clone(),
                                 (size * PT) as f32,
                                 line,
@@ -146,6 +147,14 @@ pub fn drawing_pdf(
         page.finish();
     }
     document.finish().map_err(|e| format!("{e:?}"))
+}
+
+/// The width of `text`, `size` millimetres high, in the app's fonts, as the sheet draws it.
+fn text_mm(ctx: &egui::Context, text: &str, size: f64) -> f64 {
+    const LARGE: f32 = 100.0;
+    let font = egui::FontId::proportional(LARGE);
+    let width = ctx.fonts_mut(|f| f.layout_no_wrap(text.to_owned(), font, egui::Color32::BLACK).size().x);
+    (width / LARGE) as f64 * size
 }
 
 /// Sheet millimetres (y up) to page points (y down), on a page `h` millimetres high.
@@ -464,7 +473,7 @@ mod tests {
         let mut e = Editor::new(Document::new(), Box::new(skraft_kernel::Held::default()));
         let made = e.apply(Operation::AddPresentation { name: None, paper: Some(skraft_model::Paper::A3) }).unwrap().unwrap();
         let (p, s) = (made.presentation.unwrap(), made.sheet.unwrap());
-        let text = |t: &str| ElementKind::Text { at: DVec2::ZERO, text: t.into(), size: 3.0 };
+        let text = |t: &str| ElementKind::Text { at: DVec2::ZERO, text: t.into(), size: 3.0, centred: false };
         for t in ["{client} {indice} {date}", "{sheet.number}"] {
             e.apply(Operation::AddElement { to: Container::Sheet(s), element: text(t) }).unwrap();
         }

@@ -233,11 +233,12 @@ fn element_box(ctx: &egui::Context, e: &Editor, el: &skraft_model::Element, proj
         ElementKind::Rect { min, max } | ElementKind::Image { min, max, .. } => (*min, *max),
         ElementKind::Line { from, to } => (from.min(*to), from.max(*to)),
         ElementKind::Circle { center, radius } => (*center - DVec2::splat(*radius), *center + DVec2::splat(*radius)),
-        ElementKind::Text { at, text, size } => {
+        ElementKind::Text { at, text, size, centred } => {
             let longest = text.lines().max_by_key(|l| l.chars().count()).unwrap_or("x");
             let width = text_width(longest, *size);
             let rows = text.lines().count().max(1) as f64;
-            (*at, *at + DVec2::new(width, rows * size * LINE_STEP_EM))
+            let at = if *centred { *at - DVec2::X * width / 2.0 } else { *at };
+            (at, at + DVec2::new(width, rows * size * LINE_STEP_EM))
         }
         ElementKind::View(_) => view_frame(e, &e.document().drawing().resolve_as(el.id, projection)?),
         ElementKind::Dimension(dim) => dim_shape(e, dim, projection)?.bounds(),
@@ -280,11 +281,11 @@ pub fn sketch_of(ctx: &egui::Context, e: &Editor, id: Id, projection: Projection
         }
         match &el.kind {
             ElementKind::Line { from, to: end } => s.segments.push((to.transform_point2(*from), to.transform_point2(*end))),
-            ElementKind::Text { at, text, size } => {
+            ElementKind::Text { text, size, .. } => {
                 for (k, line) in text.lines().enumerate() {
-                    let y = at.y + size * (0.5 + LINE_STEP_EM * (text.lines().count() - 1 - k) as f64);
+                    let y = lo.y + size * (0.5 + LINE_STEP_EM * (text.lines().count() - 1 - k) as f64);
                     let width = text_width(line, *size);
-                    s.segments.push((to.transform_point2(DVec2::new(at.x, y)), to.transform_point2(DVec2::new(at.x + width, y))));
+                    s.segments.push((to.transform_point2(DVec2::new(lo.x, y)), to.transform_point2(DVec2::new(lo.x + width, y))));
                 }
             }
             ElementKind::Circle { center, radius } => {
@@ -2276,7 +2277,7 @@ mod tests {
 
     #[test]
     fn a_text_handle_sets_its_height() {
-        let kind = ElementKind::Text { at: DVec2::new(10.0, 10.0), text: "T".into(), size: 3.5 };
+        let kind = ElementKind::Text { at: DVec2::new(10.0, 10.0), text: "T".into(), size: 3.5, centred: false };
         let g = Grip {
             element: Id(1),
             handle: Handle::Size,
@@ -2291,7 +2292,7 @@ mod tests {
         // The box 5 mm high for 3.5: its top at 20, twice as high.
         assert_eq!(
             regrip(&g, DVec2::new(30.0, 20.0), false),
-            ElementKind::Text { at: DVec2::new(10.0, 10.0), text: "T".into(), size: 7.0 }
+            ElementKind::Text { at: DVec2::new(10.0, 10.0), text: "T".into(), size: 7.0, centred: false }
         );
     }
 

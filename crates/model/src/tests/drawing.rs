@@ -63,7 +63,7 @@ fn line() -> ElementKind {
 }
 
 fn text(at: DVec2) -> ElementKind {
-    ElementKind::Text { at, text: "{client}".into(), size: 3.5 }
+    ElementKind::Text { at, text: "{client}".into(), size: 3.5, centred: false }
 }
 
 pub(super) fn occurrence(composition: Id, place: Place) -> ElementKind {
@@ -694,7 +694,8 @@ fn field_names_are_read_from_the_texts_through_the_occurrences() {
     let mut h = History::new(Document::new());
     let s = sheet(&mut h);
     let (b, _) = composition_with(&mut h, s, text(DVec2::ZERO), "Cartouche");
-    let (_, outer) = composition_with(&mut h, s, ElementKind::Text { at: DVec2::ONE, text: "{indice}".into(), size: 3.0 }, "Autre");
+    let (_, outer) =
+        composition_with(&mut h, s, ElementKind::Text { at: DVec2::ONE, text: "{indice}".into(), size: 3.0, centred: false }, "Autre");
     let inner = add(&mut h, s, occurrence(b, Place::free(DVec2::ZERO))).unwrap();
     let g = compose(&mut h, vec![outer, inner], None);
     let d = h.document().drawing();
@@ -1387,11 +1388,12 @@ fn a_drawn_sheet_shows_a_materials_group_as_it_is_now() {
     let view = ElementKind::View(View { kind: ViewKind::Base { subject: subject.clone(), look, scale, at }, ..base });
     let elements = vec![view, ElementKind::Marks(Marks::new(Id(0))), ElementKind::PartsTable(PartsTable::new(Id(0), DVec2::ZERO))];
     let before = h.document().drawing().clone();
-    let add = |elements| Operation::AddDrawnSheet { presentation: None, paper: Paper::DEFAULT, elements };
+    let add = |elements| Operation::AddDrawnSheet { presentation: None, name: Some("Caisson".into()), paper: Paper::DEFAULT, elements };
     let sheet = h.apply(add(elements)).unwrap().sheet.unwrap();
     let made = h.document().drawing().elements_in(Container::Sheet(sheet)).unwrap().to_vec();
     assert_eq!(made.iter().filter(|e| e.kind.hung_on() == Some(made[0].id)).count(), 2, "what hangs on the view follows it");
     let own = h.document().drawing().presentation_of(sheet).unwrap();
+    assert_eq!(own.sheets[0].name, "Caisson");
     assert!(before.presentation(own.id).is_none() && own.sheets.len() == 1, "in a presentation made for it");
     assert!(h.apply(add(vec![ElementKind::Marks(Marks::new(Id(3)))])).is_err(), "no such view");
     let shown = |h: &History| {

@@ -2,11 +2,11 @@
 //! view of them, their marks and their parts list. An action box (decision 0067).
 
 use skraft_i18n::t;
-use skraft_model::{Drawing, Id, Paper, Subject, Units};
+use skraft_model::{Document, Drawing, Id, Paper, Subject, Units};
 
 use crate::docs::DocId;
-use crate::kit::widgets::{ActionBox, BoxAnswer, Form, FormValue, form};
-use crate::workspaces::common::lay_out::{LayOut, MarksAsked, TableAsked};
+use crate::kit::widgets::{ActionBox, BoxAnswer, FieldLook, Form, FormValue, Reset, form, live_field};
+use crate::workspaces::common::lay_out::{LayOut, MarksAsked, TableAsked, ViewsAsked};
 use crate::workspaces::common::paper;
 
 /// The box open on a document's parts list.
@@ -16,12 +16,34 @@ pub struct Dialog {
     on: String,
     /// How many of the group's parts are checked, laid out alone (decision 0083).
     checked: usize,
-    /// What may be laid out: its label, what the view shows.
-    scopes: Vec<(String, Subject)>,
+    scopes: Vec<Scope>,
     scope: usize,
-    marks: MarksAsked,
-    table: TableAsked,
+    /// What was chosen by hand; else what suits the scope.
+    views: Option<ViewsAsked>,
+    marks: Option<MarksAsked>,
+    table: Option<TableAsked>,
+    title: Option<String>,
     on_sheet: OnSheet,
+}
+
+/// What may be laid out.
+pub struct Scope {
+    label: String,
+    subject: Subject,
+    title: String,
+    /// The one part it holds, drawn in its own axes by several views.
+    part: Option<Id>,
+}
+
+impl Scope {
+    /// `subject` under `label`, `title` its sheet's unless it is one part's.
+    pub fn new(doc: &Document, label: String, subject: Subject, title: String) -> Scope {
+        let listed = doc.listed_in(&subject);
+        let first = listed.first().map(|l| l.component);
+        let part = first.filter(|c| listed.iter().all(|l| l.component == *c) && doc.part(*c).is_ok());
+        let title = part.and_then(|p| doc.component(p).ok()).map_or(title, |c| c.name.clone());
+        Scope { label, subject, title, part }
+    }
 }
 
 /// The sheet it is laid out on: where it goes, its paper.
@@ -53,7 +75,6 @@ impl OnSheet {
 
     fn rows(&mut self, f: &mut Form) {
         let v = |label: String| FormValue { label, help: String::new(), enabled: true };
-        f.section(&t!("lay_out.sheet"));
         if !self.presentations.is_empty() {
             let mut names: Vec<FormValue> = self.presentations.iter().map(|p| v(p.1.clone())).collect();
             names.push(v(t!("lay_out.new_presentation")));
@@ -84,22 +105,69 @@ pub enum Answer {
 
 impl Dialog {
     /// On `scopes`, the one numbered `scope` chosen.
-    pub fn new(doc: DocId, scopes: Vec<(String, Subject)>, scope: usize, on_sheet: OnSheet) -> Dialog {
-        Dialog {
-            doc,
-            on: t!("parts_list.title"),
-            checked: 0,
-            scopes,
-            scope,
-            marks: MarksAsked::Occurrences,
-            table: TableAsked::One,
-            on_sheet,
+    pub fn new(doc: DocId, scopes: Vec<Scope>, scope: usize, on_sheet: OnSheet) -> Dialog {
+        Dialog { doc, on: t!("parts_list.title"), checked: 0, scopes, scope, views: None, marks: None, table: None, title: None, on_sheet }
+    }
+
+    /// On a group: `scope`, it or its `checked` parts checked.
+    pub fn of_group(doc: DocId, scope: Scope, checked: usize, on_sheet: OnSheet) -> Dialog {
+        Dialog { on: scope.label.clone(), checked, ..Dialog::new(doc, vec![scope], 0, on_sheet) }
+    }
+
+    fn one_part(&self) -> bool {
+        self.scopes[self.scope].part.is_some()
+    }
+
+    fn views(&self) -> ViewsAsked {
+        self.views.unwrap_or(if self.one_part() { ViewsAsked::ThreeAndIso } else { ViewsAsked::Iso })
+    }
+
+    /// One part has one number, and one row: neither says much.
+    fn marks(&self) -> MarksAsked {
+        self.marks.unwrap_or(if self.one_part() { MarksAsked::None } else { MarksAsked::Occurrences })
+    }
+
+    fn table(&self) -> TableAsked {
+        self.table.unwrap_or(if self.one_part() { TableAsked::None } else { TableAsked::One })
+    }
+
+    /// What it asks now: one part in its own axes, when several views show it.
+    fn asked(&self) -> LayOut {
+        let scope = &self.scopes[self.scope];
+        let title = self.title.as_ref().unwrap_or(&scope.title).trim().to_owned();
+        let own = scope.part.filter(|_| self.views() != ViewsAsked::Iso).map(Subject::Component);
+        LayOut {
+            subject: own.unwrap_or_else(|| scope.subject.clone()),
+            views: self.views(),
+            marks: self.marks(),
+            table: self.table(),
+            presentation: self.on_sheet.presentation(),
+            paper: self.on_sheet.paper(),
+            title: (!title.is_empty()).then_some(title),
         }
     }
 
-    /// On the group `name`: `subject`, it or its `checked` parts checked.
-    pub fn of_group(doc: DocId, name: String, subject: Subject, checked: usize, on_sheet: OnSheet) -> Dialog {
-        Dialog { on: name.clone(), checked, ..Dialog::new(doc, vec![(name, subject)], 0, on_sheet) }
+    /// The sheet's title: the scope's until one is typed.
+    fn title_row(&mut self, f: &mut Form) {
+        let mut text = self.title.clone().unwrap_or_else(|| self.scopes[self.scope].title.clone());
+        f.row(&t!("lay_out.sheet_title"), false, |ui| {
+            let look = FieldLook {
+                hint: None,
+                tip: Some(&t!("lay_out.sheet_title_tip")),
+                width: ui.available_width(),
+                align: egui::Align2::LEFT_CENTER,
+                lit: false,
+                bad: false,
+                addon: None,
+                unit: "",
+                handle: Some("lay_out:title".into()),
+                reset: Reset::Empty,
+            };
+            live_field(ui, egui::Id::unique("lay_out.title"), &mut text, look);
+        });
+        if self.title.is_some() || text != self.scopes[self.scope].title {
+            self.title = Some(text);
+        }
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> Answer {
@@ -110,49 +178,49 @@ impl Dialog {
         let (answer, _) = box_.show(ctx, None, |ui, _| {
             form(ui, |f| {
                 let v = |label: String, help: String| FormValue { label, help, enabled: true };
-                let scopes: Vec<FormValue> = self.scopes.iter().map(|(label, _)| v(label.clone(), String::new())).collect();
+                let scopes: Vec<FormValue> = self.scopes.iter().map(|s| v(s.label.clone(), String::new())).collect();
                 // One only: nothing to choose.
                 if scopes.len() > 1
                     && let Some(i) = f.list(&t!("lay_out.parts"), &scopes, self.scope, "lay_out:parts")
                 {
                     self.scope = i;
                 }
+                let views = [
+                    (ViewsAsked::Iso, v(t!("lay_out.views_iso"), String::new())),
+                    (ViewsAsked::Three, v(t!("lay_out.views_three"), t!("lay_out.views_three_tip"))),
+                    (ViewsAsked::ThreeAndIso, v(t!("lay_out.views_three_iso"), t!("lay_out.views_three_iso_tip"))),
+                ];
+                self.views = pick(f, &t!("lay_out.views"), views, self.views(), "lay_out:views").or(self.views);
                 let marks = [
                     (MarksAsked::Occurrences, v(t!("lay_out.marks_occurrences"), t!("lay_out.marks_occurrences_tip"))),
                     (MarksAsked::Parts, v(t!("lay_out.marks_parts"), t!("lay_out.marks_parts_tip"))),
                     (MarksAsked::None, v(t!("lay_out.marks_none"), String::new())),
                 ];
-                pick(f, &t!("lay_out.marks"), marks, &mut self.marks, "lay_out:marks");
+                self.marks = pick(f, &t!("lay_out.marks"), marks, self.marks(), "lay_out:marks").or(self.marks);
                 let tables = [
                     (TableAsked::One, v(t!("lay_out.table_one"), String::new())),
                     (TableAsked::ByGroup, v(t!("lay_out.table_by_group"), String::new())),
                     (TableAsked::None, v(t!("lay_out.table_none"), String::new())),
                 ];
-                pick(f, &t!("lay_out.table"), tables, &mut self.table, "lay_out:table");
+                self.table = pick(f, &t!("lay_out.table"), tables, self.table(), "lay_out:table").or(self.table);
+                f.section(&t!("lay_out.sheet"));
+                self.title_row(f);
                 self.on_sheet.rows(f);
             })
         });
         match answer {
             BoxAnswer::Open | BoxAnswer::Side => Answer::Open,
             BoxAnswer::Cancel => Answer::Cancel,
-            BoxAnswer::Run => Answer::Run(LayOut {
-                subject: self.scopes[self.scope].1.clone(),
-                marks: self.marks,
-                table: self.table,
-                presentation: self.on_sheet.presentation(),
-                paper: self.on_sheet.paper(),
-            }),
+            BoxAnswer::Run => Answer::Run(self.asked()),
         }
     }
 }
 
-/// A list setting `value` to one of `values`.
-fn pick<T: Copy + PartialEq>(f: &mut Form, label: &str, values: [(T, FormValue); 3], value: &mut T, handle: &str) {
-    let now = values.iter().position(|(x, _)| x == value).unwrap_or(0);
+/// A list of `values`, `now` chosen: another one picked.
+fn pick<T: Copy + PartialEq>(f: &mut Form, label: &str, values: [(T, FormValue); 3], now: T, handle: &str) -> Option<T> {
+    let chosen = values.iter().position(|(x, _)| *x == now).unwrap_or(0);
     let (of, shown): (Vec<T>, Vec<FormValue>) = values.into_iter().unzip();
-    if let Some(i) = f.list(label, &shown, now, handle) {
-        *value = of[i];
-    }
+    f.list(label, &shown, chosen, handle).map(|i| of[i])
 }
 
 #[cfg(test)]
@@ -193,5 +261,40 @@ mod tests {
         on.chosen = 1;
         assert_eq!(on.paper(), Paper::A2, "chosen by hand, it stays");
         assert_eq!(OnSheet::new(&Drawing::default(), None, Units::default()).presentation(), None);
+    }
+
+    /// One part is asked in three views, in its own axes, without marks nor table; what is chosen
+    /// by hand stays when the scope changes.
+    #[test]
+    fn what_is_asked_suits_the_scope() {
+        use glam::{DAffine3, DVec3};
+        let mut h = skraft_model::History::new(Document::new());
+        let context = h.document().root();
+        let mut place = |x: f64| {
+            let primitive = skraft_model::Primitive::Box { origin: DVec3::X * x, size: DVec3::new(300.0, 200.0, 18.0) };
+            let add = skraft_model::Operation::AddPrimitive { context, primitive, placement: DAffine3::IDENTITY, material: None };
+            h.apply(add).unwrap().created[0]
+        };
+        let one = place(0.0);
+        place(500.0);
+        let doc = h.document();
+        let alone = Subject::Occurrences(vec![skraft_model::EntityPath::root(one)]);
+        let scopes = vec![
+            Scope::new(doc, "Tout".into(), Subject::Model, "Caisson".into()),
+            Scope::new(doc, "Cochées".into(), alone.clone(), "Caisson".into()),
+        ];
+        let part = scopes[1].part.expect("one part");
+        assert!(scopes[0].part.is_none());
+        let mut b = Dialog::new(DocId::default(), scopes, 0, OnSheet::new(&Drawing::default(), None, Units::default()));
+        let all = b.asked();
+        assert_eq!((all.subject, all.views, all.marks), (Subject::Model, ViewsAsked::Iso, MarksAsked::Occurrences));
+        assert_eq!((all.table, all.title.as_deref()), (TableAsked::One, Some("Caisson")));
+        b.scope = 1;
+        let own = b.asked();
+        assert_eq!((own.subject, own.views, own.marks), (Subject::Component(part), ViewsAsked::ThreeAndIso, MarksAsked::None));
+        assert_eq!((own.table, own.title), (TableAsked::None, Some(doc.component(part).unwrap().name.clone())));
+        (b.views, b.table, b.title) = (Some(ViewsAsked::Iso), Some(TableAsked::One), Some("  ".into()));
+        let own = b.asked();
+        assert_eq!((own.subject, own.table, own.title), (alone, TableAsked::One, None), "where it stands, without a title");
     }
 }
