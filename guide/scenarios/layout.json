@@ -58,6 +58,8 @@
     {"call": "ui.click", "params": {"where": {"handle": "drawing_view_explode"}}, "window": true},
     {"call": "app.wait", "params": {"idle": true}, "window": true},
     {"call": "app.wait", "params": {"idle": true}, "window": true},
+    {"note": "Moved up a little: exploded, its marks reached the sheet's bottom edge.", "call": "ui.drag", "params": {"from": {"paper": [100, 105]}, "to": {"paper": [100, 111]}, "steps": 12}, "window": true},
+    {"call": "app.wait", "params": {"idle": true}, "window": true},
     {"call": "ui.click", "params": {"where": {"paper": [285, 12]}}, "window": true},
     {"call": "app.wait", "params": {"idle": true}, "window": true},
     {"call": "app.wait", "params": {"idle": true}, "window": true},

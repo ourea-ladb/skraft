@@ -80,7 +80,7 @@ A view (`View`) has a name, a style and a kind:
 
 What a view shows: `Document::subject_parts` (the parts placed under it, in its axes, the
 hidden ones left out). Every view has its **frame**: its subject's exact box seen in its
-frame, at its scale. On the active sheet it shows only as needed, for the drawing to stay
+direction, at its scale, with a margin around it ([Adjusting a view](#adjusting-a-view)). On the active sheet it shows only as needed, for the drawing to stay
 readable up to its edge: the view picked, solid, named with its scale (« Vue 1 · 1:10 »); the
 pointer over it with the select tool, nothing being dragged, dashed and named; an empty view
 (nothing to show), dashed and pale, to be found by; otherwise none. A view inside a composition
@@ -114,9 +114,13 @@ part the view shows, 5 to 15 times longer on an exploded view or a group's.
 ### View borders
 
 A view may have a **border** (`View::border`, « Bordure » in its entity info, off at first): a line
-around its frame, with its margin (outside the frame, 2 mm at first) and its width. It follows the
-frame, free or automatic, and an empty view has none. The bubbles of the view's marks stay outside it. A
-sheet's border is the same `Border`, its margin measured inside the paper.
+drawn on its frame, 0.25 mm wide at first. It follows the frame, free or automatic, and an empty view has
+none. To leave more room inside the border, change the frame's margin or crop the frame: checking
+« Bordure » does not change the size of the view. A sheet's border is a `Border`, a width and a margin
+measured inside the paper.
+
+**Why** no margin of its own: with one, the border stood outside the frame, and there were two ways to set
+the distance between the drawing and its line.
 
 ### Choosing what a view shows
 
@@ -153,10 +157,35 @@ dimension whose anchor is no longer shown becomes an orphan.
 
 ### Adjusting a view
 
-A double click on a view, or « Cadrer la vue » (`drawing.frame_view`), makes it **active where it is
-on the sheet** (`sheet::framer::ViewFramer`, [decision 0098](../decisions/0098-drawing-a-view-adjusted-on-the-sheet.md));
-a projected view activates its base. The rest of the sheet stays in sight, and the view keeps its
-style: its lines, its marks and its dimensions follow the gesture ([Lines](#lines)). Over its frame:
+**A base view selected alone has a bar** (`sheet::framer::ViewFramer`, [decision
+0098](../decisions/0098-drawing-a-view-adjusted-on-the-sheet.md)). Its buttons act at once:
+
+- « Orienter » gives the mouse to the view (below);
+- the directions, with the 3D view's icons, and the 3D view's perspective toggle. A view that others are
+  projected from keeps only its straight directions, in parallel;
+- « Tout montrer » and « Ajuster le cadre », for a free frame.
+
+The bar is under the view and its marks. It goes above them when it would cover another element below and
+there is room above (`framer::bar_place`), and it does not change sides while the view is oriented. It is
+hidden while something is dragged on the sheet. It looks like the option bar: translucent, and nearly opaque
+under the pointer or while the view is oriented (`style::hover_card_over`). A projected view has no bar,
+because its base decides how it is seen.
+
+**« Orienter », a double click on the view or « Orienter la vue »** (`drawing.frame_view`) gives the mouse
+to the view where it is on the sheet; on a projected view, a double click orients its base. The view keeps
+its style: its lines, its marks and its dimensions follow the gesture ([Lines](#lines)). Three things show
+the mode:
+
+- everything that the gestures do not change is under the veil of an open composition
+  ([Compositions](#compositions)), including the view's parts list. The view, its projected views, its
+  dimensions and its marks stay clear (`paint::Level::clear`);
+- « Orienter » is lit;
+- the pointer has an orbit badge (`Cursor::Orbit`), or is a hand over a view that cannot be turned.
+
+**Why:** the double click was hard to guess, and once in the mode only the bar told it apart from a plain
+selection.
+
+Over the view's frame:
 
 - a **drag turns it**, short of going over the top;
 - the **wheel** zooms, without steps;
@@ -171,18 +200,19 @@ A view that others are projected from is not turned: a drag slides what it shows
 Elsewhere, the wheel and the pan are the board's. The frame's edges and handles stay the sheet's.
 
 **Each gesture is one step to undo**, applied when the button is released, or once the wheel has
-stopped. There is nothing to validate: a click elsewhere, Enter or Esc ends the adjustment and keeps
-what was done. The step is a `Batch` of one operation, because two `SetElement` in a row on
+stopped. There is nothing to validate: « Orienter » again, Enter or Esc gives the mouse back to the sheet, the
+view still selected; so does a click elsewhere, which selects what it lands on. What was done is kept. The
+step is a `Batch` of one operation, because two `SetElement` in a row on
 one element would merge.
 
-A bar under the view and its marks holds the directions, with the 3D view's icons, the 3D view's
-perspective toggle (off for a view that others are projected from, as are the directions that are not straight), « Tout montrer » and « Ajuster le
-cadre ». The 3D view's camera and selection do not move. A direction is in the subject's axes:
+The 3D view's camera and selection do not move. A direction is in the subject's axes:
 « Caméra » takes the 3D camera into a component's axes through its first occurrence.
 
 **A frame is automatic or free**, as the entity info says.
 
-- *Automatic*, as in a new view: it is its subject's box and follows it, whether the view is turned,
+- *Automatic*, as in a new view: it is its subject's box, with a **margin** around it (`View::margin`,
+  « Marge », shown only for an automatic frame; 2 mm for a new view, its base's for a projected view). It
+  follows its subject, whether the view is turned,
   zoomed, exploded or shows other parts. The view turns and grows about its middle, which stays where
   it is on the sheet. **Why** not at the pointer: the view would drift on the sheet at each turn of
   the wheel.
@@ -191,7 +221,7 @@ cadre ». The 3D view's camera and selection do not move. A direction is in the 
   the pointer, and a part of the subject always stays in the frame.
 
 « Tout montrer » keeps a free frame and changes the scale, or the eye, to hold the whole subject.
-« Ajuster le cadre » keeps the scale and makes the frame automatic again.
+« Ajuster le cadre » keeps the scale and makes the frame automatic again, with its margin.
 
 **The scale is free**, in parallel too: the wheel and a handle dragged with Shift change it without
 steps. It is rounded to three significant digits (`sheet::round_scale`), so that the scale written is
@@ -214,7 +244,7 @@ projected from stays parallel.
 
 A perspective view (`Perspective`: eye, opening, and the size on the paper that opening spans) keeps
 **its own frame** in `View::crop`, cropped as above. It is automatic while it is its subject's box on
-the paper (`framer::is_automatic`). `framer::following` then keeps it so when the view is exploded or
+the paper and its margin (`framer::is_automatic`); `framer::with_margin` gives it another margin. `framer::following` then keeps it so when the view is exploded or
 shows other parts: its middle and the size of the drawing stay, and the eye stands further from a
 larger subject, or a part could pass behind it. It does not follow a change of the model by itself.
 
@@ -718,7 +748,8 @@ circle's or a line's handle dragged (`Aim`, `aim_for`), as the 3D view's inferen
 
 - **on a point** within 8 points: the rectangles' and images' corners and sides' middles, the
   circles' centres and their right, top, left and bottom points, the lines' ends and middles,
-  the views' frame corners and their parts' vertices (`ViewData::snaps`), those in occurrences
+  the corners of what the views show, without their margin, or of their frame when it has a border or is
+  held, set by hand or in perspective (`View::aligned`), and their parts' vertices (`ViewData::snaps`), those in occurrences
   where they show them; the element dragged left out; the paper's corners, sides' middles and
   centre, and its border's corners and sides' middles (`paper_points`), so that a title block
   is drawn in the frame and a title centred on an empty sheet; marked as the 3D view's
@@ -737,7 +768,7 @@ circle's or a line's handle dragged (`Aim`, `aim_for`), as the 3D view's inferen
 - **Shift** keeps a line horizontal or vertical from where it started (the nearer); on a box's
   corner it keeps its proportions ([Handles](#handles)).
 
-**Moving the selection** snaps the same way, with its box (`Moving`, `aim_box`, its targets taken
+**Moving the selection** snaps the same way, with its box (a view's as others align with it; `Moving`, `aim_box`, its targets taken
 once when the drag starts, what moves with it left out): one of its 4 corners or its centre on a
 point, its centre on the paper's; else, each axis apart, one of its sides or its middle aligned,
 its middle alone with the paper's centre; else its low side on the grid. Of the paper, it takes
@@ -1016,7 +1047,7 @@ In « Mise en plan », the entity info panel shows (`drawing::cards::info`):
 - **the view picked**: its type (view, projected view), name (edited), what it shows (the
   model, a component's name, n occurrences); a base view its direction — the standard ones, or
   « Caméra »: the 3D view's camera now, perspective or parallel — and its scale (typed,
-  or a standard one; « Sans échelle » in perspective), how far it is exploded, whether its frame is automatic; a projected view its base and side, and its scale (its base's); then its style, its tangent edges, its ground and its border;
+  or a standard one; « Sans échelle » in perspective), how far it is exploded, a projected view its base and side, and its scale (its base's); then whether its frame is automatic and, if so, its margin, its style, its tangent edges, its ground and its border (its line's width);
 - **a free element picked**: its type; a text its words (a field of several lines, applied when
   left; « Insérer un champ »), size (millimetres) and whether it is centered;
 - **a composition picked** (an occurrence): its name (edited), its **anchor** (« Libre » or a corner of
@@ -1067,6 +1098,6 @@ pointer), in an open menu `:menu:<command>`, `:menu:copy`, `:menu:save_template`
 `drawing_border`, `drawing_value:<id>:<n>`, `drawing_field_value:<name>`, `drawing_new_field`;
 `drawing_scale` (`:list`, then `:<k>`), `drawing_view_explode` (`:y`, `:z`, `:link`), `view_subject`, `marks_text`,
 `marks_one_per_part`, `marks_lay_out`, `drawing_groups` (its marks' and parts list's), `drawing_view_border`, `drawing_text_centred`, `parts_table_by_group`, `parts_table_column:<column>`,
-`number_through`; over the active view `view_framer`, and its bar's `view_framer.dir:<direction>`,
+`number_through`; over the view oriented `view_framer`; in the bar of the view selected `view_framer.orient`, `view_framer.dir:<direction>`,
 `view_framer.perspective`, `view_framer.show_all`, `view_framer.fit_frame`; `drawing_insert_field`
 and its menu's `drawing_field:<field>`. `model.document` shows the drawing.

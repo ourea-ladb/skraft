@@ -66,6 +66,7 @@ crosshair said nothing of the tool; one form, the system's pointer with a mark, 
 | Paint | `paint-part` (occurrences), `paint-face-1` (faces), `picker` (« Prélever ») |
 | Erase, Measure, Section, Profile, Round, Chamfer, Taper, Reorient, Imprint, Capture, Export Flat | the tool's badge (Imprint « ± » while gathering; Round and Chamfer refused over a linked body, Taper over a face it refuses) |
 | Sheet: Rectangle, Circle, Line | `pencil-sheet-rect`, `pencil-sheet-circle`, `pencil-sheet-line` |
+| Sheet: a view being oriented | `orbit` (badge); the system's hand for a view that cannot be turned |
 | Sheet: dimensions, new view, projected view, parts list, text | the tool's badge (`dim-linear`, `dim-radius`, `dim-diameter`, `dim-angle`, `dim-chamfer`, `place-view`, `project-view`, `parts-table`, `text`) |
 
 **What is written by the pointer keeps off the cursor's drawing**: each cursor's footprint

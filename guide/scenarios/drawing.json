@@ -60,7 +60,7 @@
     { "call": "ui.click", "params": { "where": { "paper": [280, 20] } }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "shot": "drawing-07-visible-edges", "around": "sheet_paper:9" },
-    { "note": "« Cadrer la vue »: a view of its own, none projected from it, turned in place on the sheet, its bar under it.",
+    { "note": "« Orienter la vue »: a view of its own, none projected from it, turned in place on the sheet, its bar beside it.",
       "call": "app.run", "params": { "id": "drawing.add_view" }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "ui.click", "params": { "where": { "handle": "view_picker.ok" } }, "window": true },
