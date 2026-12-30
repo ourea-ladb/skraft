@@ -275,6 +275,7 @@ impl Tool for CaptureTool {
             saved: true,
             icon: None,
             swatch: None,
+            enabled: true,
         };
         let toggle = |key, label, tip, icon| ToolOption {
             key,
@@ -285,6 +286,7 @@ impl Tool for CaptureTool {
             saved: true,
             icon: Some(icon),
             swatch: None,
+            enabled: true,
         };
         let ratio = cx.choice(RATIO).filter(|v| *v == FREE || RATIOS.iter().any(|(r, _)| r == v)).unwrap_or("16_9");
         let mut ratios = vec![choice(FREE, t!("tool.capture.ratio.free"))];

@@ -157,6 +157,11 @@ impl BlendTool {
         tangent_chain(cx.scene, e)
     }
 
+    /// The part a round would change: the picks', else the one under the cursor.
+    fn aimed(&self) -> Option<&EntityPath> {
+        self.picks.first().or(self.hover.first()).map(|p| &p.path)
+    }
+
     /// The edges a click on `e` takes or lets go, `e` first: its chain, or with Shift
     /// held it alone.
     fn taken(cx: &Cx<'_>, e: EdgeHit) -> Vec<EdgeHit> {
@@ -231,7 +236,7 @@ impl Tool for BlendTool {
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.sync(cx);
-        if let Some(out) = switch_part_scope(input, cx) {
+        if let Some(out) = switch_part_scope(input, cx, || self.aimed().cloned()) {
             return out;
         }
         match input {
@@ -353,8 +358,9 @@ impl Tool for BlendTool {
             saved: node.is_none(),
             icon: None,
             swatch: None,
+            enabled: true,
         }];
-        options.extend(node_tool::scope_option(cx, self.picks.first().or(self.hover.first()).map(|p| &p.path)));
+        options.extend(node_tool::scope_option(cx, self.aimed()));
         options
     }
 

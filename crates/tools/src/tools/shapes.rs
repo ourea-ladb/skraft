@@ -710,6 +710,7 @@ fn fillet_option(cx: &Cx<'_>) -> ToolOption {
         saved: true,
         icon: None,
         swatch: None,
+        enabled: true,
     }
 }
 
@@ -736,6 +737,7 @@ fn offset_option(cx: &Cx<'_>) -> ToolOption {
         saved: true,
         icon: None,
         swatch: None,
+        enabled: true,
     }
 }
 
@@ -803,7 +805,17 @@ fn gauge_made(drawn: Vec<Corner>, off: f64, fillet: f64) -> Vec<Corner> {
 
 /// A toggle drawn as its icon (after OCL's Smart Draw, `get_action_option_btn_child`).
 fn toggle(key: &'static str, label: String, tip: String, on: bool, saved: bool, icon: &'static str) -> ToolOption {
-    ToolOption { key, label, tip, value: OptionValue::Toggle(on), choices: Vec::new(), saved, icon: Some(icon), swatch: None }
+    ToolOption {
+        key,
+        label,
+        tip,
+        value: OptionValue::Toggle(on),
+        choices: Vec::new(),
+        saved,
+        icon: Some(icon),
+        swatch: None,
+        enabled: true,
+    }
 }
 
 /// The tools making a part, the « Dessiner » group's (docs/tools/draw-options.md): their part
@@ -867,6 +879,7 @@ fn sign_option(cx: &Cx<'_>) -> Option<ToolOption> {
         saved: true,
         icon: None,
         swatch: None,
+        enabled: true,
     })
 }
 

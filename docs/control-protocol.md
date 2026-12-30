@@ -105,7 +105,7 @@ system's file dialog, which a pilot cannot drive (2026-12-02).
 the `tools` tests (`click(e, p)`). Inputs: `hover`, `click`, `double_click`, `drag` (`from`,
 `to`, `steps`), `key` (`name`), `vcb` (typed, then Enter), `tool` (by its id,
 `ToolKind::from_id`), `option` (`key`, `value` as `tool.state` shows it: `{"choice": …}`,
-`{"toggle": …}`, `{"length": …}`, `{"angle": …}`, `{"count": …}`; refused when the tool has no such option, or the value is
+`{"toggle": …}`, `{"length": …}`, `{"angle": …}`, `{"count": …}`; `enabled` false there: greyed in the bar, without effect now; refused when the tool has no such option, or the value is
 not of its kind or among its choices), `shift` (`true`: Shift held for the inputs after, until
 `false`, whatever the window's keyboard says — a gesture's variant: a profile's corner keeping
 its sides, a side offsetting the whole outline) — each pointer at a world point (`at`) or a pixel (`px`, the viewport's

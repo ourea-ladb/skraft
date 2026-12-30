@@ -436,6 +436,7 @@ impl Tool for RotateTool {
             saved: false,
             icon: None,
             swatch: None,
+            enabled: true,
         }]
     }
 

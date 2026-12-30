@@ -1437,7 +1437,7 @@ impl StretchTool {
         // The other modifier tapped: a separate part or not (OCL's "make unique"); not in an
         // open part, whose scope is the part's.
         if !matches!(self.state, State::Cutter { .. })
-            && let Some(out) = super::kit::scope::switch_part_scope(input, cx)
+            && let Some(out) = super::kit::scope::switch_part_scope(input, cx, || self.target(cx).and_then(|t| t.single()))
         {
             return out;
         }
@@ -1702,6 +1702,7 @@ impl Tool for StretchTool {
                 saved: true,
                 icon: None,
                 swatch: None,
+                enabled: true,
             },
             super::kit::handle::axes_option(
                 axes(cx),
@@ -1721,6 +1722,7 @@ impl Tool for StretchTool {
                 saved: true,
                 icon: Some("centered"),
                 swatch: None,
+                enabled: true,
             },
         ];
         options.extend(super::kit::scope::part_scope_option(

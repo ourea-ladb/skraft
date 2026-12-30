@@ -574,6 +574,7 @@ impl CutPlane {
                 saved: true,
                 icon: None,
                 swatch: None,
+                enabled: true,
             },
             // Along the axes the plane is placed by, as « Retourner » turns along them.
             crate::tools::kit::handle::axes_option(

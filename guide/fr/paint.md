@@ -51,8 +51,8 @@ l'autre.
    pièce à part.
 
 Avec une « Finition », une option de plus s'affiche, « Peindre » : « La pièce » ou « La face ».
-La « Portée » disparaît quand on peint des faces : une face se peint sur tous les exemplaires
-de sa pièce.
+La « Portée » est grisée sur une pièce qui n'a qu'un exemplaire, et quand on peint des faces :
+une face se peint sur tous les exemplaires de sa pièce.
 
 ## Les touches
 

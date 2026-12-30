@@ -557,8 +557,17 @@ impl Tool for ExportFlatTool {
 
     /// Those of the box « Options d'export » that change from a part to the next: the layout's.
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
-        let option =
-            |key, label, tip, value| ToolOption { key, label, tip, value, choices: vec![], saved: false, icon: None, swatch: None };
+        let option = |key, label, tip, value| ToolOption {
+            key,
+            label,
+            tip,
+            value,
+            choices: vec![],
+            saved: false,
+            icon: None,
+            swatch: None,
+            enabled: true,
+        };
         let origin_tip = match self.format {
             FlatFormat::Dxf => t!("tool.export_flat.option.from_part_tip"),
             FlatFormat::Svg => t!("tool.export_flat.option.from_part_svg_tip"),

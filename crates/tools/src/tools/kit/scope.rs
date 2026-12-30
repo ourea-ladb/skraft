@@ -10,7 +10,7 @@ use crate::tools::{Command, Cx, Key, OptionChoice, OptionValue, ToolInput, ToolO
 
 /// The option's key, and its values.
 pub const SCOPE: &str = "scope";
-const ALL: &str = "all";
+pub(in crate::tools) const ALL: &str = "all";
 const THIS: &str = "this";
 
 /// The scope chosen, `default` when none is.
@@ -48,6 +48,7 @@ pub(in crate::tools) fn scope_option(cx: &Cx<'_>, default: Scope, texts: ScopeTe
         saved: true,
         icon: None,
         swatch: None,
+        enabled: true,
     }
 }
 
@@ -64,33 +65,66 @@ pub(in crate::tools) fn part_scope(cx: &Cx<'_>) -> Scope {
     if cx.open_part.is_some() { cx.part_scope } else { scope(cx, Scope::All) }
 }
 
-/// The scope option of such a tool, `aimed` the part it would change, `tip` and `this_tip` its
-/// words. None in an open part, whose scope is in the context card; nor for a part placed once:
-/// both choices are the same (docs/model/data-model.md).
+/// Is `aimed` placed once? Its scope says nothing then: both choices are the same
+/// (docs/model/data-model.md).
+fn placed_once(cx: &Cx<'_>, aimed: &EntityPath) -> bool {
+    cx.copies_shown(aimed) <= 1
+}
+
+/// The option of a tool changing every occurrence by default, `aimed` the part it would change:
+/// `counted` names its occurrences; placed once, the option is greyed, in its place — hidden, the
+/// card changed its width at each part the cursor went over.
+pub(in crate::tools) fn copies_scope_option(
+    cx: &Cx<'_>,
+    aimed: Option<&EntityPath>,
+    mut texts: ScopeTexts,
+    counted: impl FnOnce(usize) -> String,
+) -> ToolOption {
+    let Some(aimed) = aimed else { return scope_option(cx, Scope::All, texts) };
+    if placed_once(cx, aimed) {
+        return greyed(scope_option(cx, Scope::All, texts), &t!("tool.boolean.option.scope_once"));
+    }
+    texts.all = counted(cx.copies_shown(aimed));
+    scope_option(cx, Scope::All, texts)
+}
+
+/// `option` greyed, its tips saying `why`.
+pub(in crate::tools) fn greyed(mut option: ToolOption, why: &str) -> ToolOption {
+    option.enabled = false;
+    option.tip = why.to_owned();
+    for c in &mut option.choices {
+        c.tip = why.to_owned();
+    }
+    option
+}
+
+/// The scope option of a tool that changes parts from outside as in one open, `tip` and
+/// `this_tip` its words. None in an open part, whose scope is in the context card.
 pub(in crate::tools) fn part_scope_option(cx: &Cx<'_>, aimed: Option<&EntityPath>, tip: String, this_tip: String) -> Option<ToolOption> {
     if cx.open_part.is_some() {
         return None;
     }
-    let all = match aimed.map(|p| cx.copies_shown(p)) {
-        Some(n) if n > 1 => t!("tool.boolean.option.all_count", count = n),
-        Some(_) => return None,
-        None => t!("tool.boolean.option.all"),
-    };
     let texts = ScopeTexts {
         label: t!("tool.boolean.option.scope"),
         tip,
-        all,
+        all: t!("tool.boolean.option.all"),
         all_tip: t!("tool.boolean.option.all_tip"),
         this: t!("tool.boolean.option.this"),
         this_tip,
     };
-    Some(scope_option(cx, Scope::All, texts))
+    Some(copies_scope_option(cx, aimed, texts, |n| t!("tool.boolean.option.all_count", count = n)))
 }
 
-/// The other modifier tapped, out of an open part: such a tool's scope switched.
-pub(in crate::tools) fn switch_part_scope(input: &ToolInput, cx: &Cx<'_>) -> Option<Vec<Command>> {
+/// The other modifier tapped, out of an open part: such a tool's scope switched, unless the part
+/// `aimed` is placed once (its option greyed).
+pub(in crate::tools) fn switch_part_scope(
+    input: &ToolInput,
+    cx: &Cx<'_>,
+    aimed: impl FnOnce() -> Option<EntityPath>,
+) -> Option<Vec<Command>> {
     if cx.open_part.is_some() {
         return None;
     }
-    switch_scope(input, cx, Scope::All)
+    let switched = switch_scope(input, cx, Scope::All)?;
+    aimed().is_none_or(|p| !placed_once(cx, &p)).then_some(switched)
 }

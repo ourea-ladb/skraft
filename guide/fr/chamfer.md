@@ -52,7 +52,7 @@ l'autre.
 3. **« Portée » : « Celui-ci »** : seul l'exemplaire cliqué change ; il devient une pièce à
    part.
 
-La « Portée » ne s'affiche pas pour une pièce qui n'a qu'un exemplaire. Dans une pièce ouverte,
+La « Portée » est grisée sur une pièce qui n'a qu'un exemplaire. Dans une pièce ouverte,
 c'est celle de la pièce, dans la carte de gauche.
 
 ## Les touches
