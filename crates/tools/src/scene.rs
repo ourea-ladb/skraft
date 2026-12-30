@@ -28,8 +28,9 @@ use skraft_model::{
     ComponentKind, ComponentOccurrence, Document, EntityPath, FastMap, FastSet, GuideShape, Id, MAX_DEPTH, Module, Section, Seen, Sign,
 };
 
-use crate::bvh::{Aabb, Bvh, ray_box_entry};
+use crate::bvh::{Aabb, Bvh};
 use crate::camera::Ray;
+use skraft_kernel::ray_box_entry;
 
 /// One part's display mesh with its bounds (in the part's axes).
 #[derive(Clone, Debug)]
@@ -1711,32 +1712,14 @@ fn ray_mesh(o: DVec3, d: DVec3, m: &Mesh, t_min: f64, clip: Option<(DVec3, DVec3
     let mut best: Option<(f64, usize, DVec3)> = None;
     for (k, tri) in m.indices.chunks_exact(3).enumerate() {
         let (Some(a), Some(b), Some(c)) = (v(tri[0]), v(tri[1]), v(tri[2])) else { continue };
-        // Möller–Trumbore.
-        let (e1, e2) = (b - a, c - a);
-        let p = d.cross(e2);
-        let det = e1.dot(p);
-        if det.abs() < 1e-18 {
-            continue;
-        }
-        let inv = 1.0 / det;
-        let s = o - a;
-        let u = s.dot(p) * inv;
-        if !(0.0..=1.0).contains(&u) {
-            continue;
-        }
-        let q = s.cross(e1);
-        let w = d.dot(q) * inv;
-        if w < 0.0 || u + w > 1.0 {
-            continue;
-        }
-        let t = e2.dot(q) * inv;
+        let Some((t, ..)) = skraft_kernel::ray_triangle(o, d, [a, b, c]) else { continue };
         if t < t_min || best.is_some_and(|(bt, _, _)| bt <= t) {
             continue;
         }
         if clip.is_some_and(|(p, n)| (o + d * t - p).dot(n) > 0.0) {
             continue;
         }
-        let mut n = e1.cross(e2);
+        let mut n = (b - a).cross(c - a);
         let vn = |i: u32| m.normals.get(i as usize).map_or(DVec3::ZERO, |n| DVec3::new(n[0] as f64, n[1] as f64, n[2] as f64));
         if n.dot(vn(tri[0]) + vn(tri[1]) + vn(tri[2])) < 0.0 {
             n = -n;
