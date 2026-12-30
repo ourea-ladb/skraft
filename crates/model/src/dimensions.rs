@@ -111,6 +111,16 @@ pub enum DimKind {
     Angle { a: Anchor, b: Anchor, at: DVec2 },
 }
 
+impl DimKind {
+    /// The anchors it measures between, or the one it is on.
+    pub(crate) fn anchors_mut(&mut self) -> Vec<&mut Anchor> {
+        match self {
+            DimKind::Linear { a, b, .. } | DimKind::Angle { a, b, .. } => vec![a, b],
+            DimKind::Radius { edge, .. } | DimKind::Chamfer { edge, .. } => vec![edge],
+        }
+    }
+}
+
 /// Along what a linear dimension measures: the sheet's axes in a view looking along an axis
 /// of its subject, the subject's axes in an oblique one (an iso view: docs/ui/drawing.md#dimensions).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
