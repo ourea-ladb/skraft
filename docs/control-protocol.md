@@ -108,7 +108,8 @@ the `tools` tests (`click(e, p)`). Inputs: `hover`, `click`, `double_click`, `dr
 `{"toggle": …}`, `{"length": …}`, `{"angle": …}`, `{"count": …}`; `enabled` false there: greyed in the bar, without effect now; refused when the tool has no such option, or the value is
 not of its kind or among its choices), `shift` (`true`: Shift held for the inputs after, until
 `false`, whatever the window's keyboard says — a gesture's variant: a profile's corner keeping
-its sides, a side offsetting the whole outline) — each pointer at a world point (`at`) or a pixel (`px`, the viewport's
+its sides, a side offsetting the whole outline. It does not turn a click into a Shift+click: to give a tool
+several parts, as Subtract its tool parts, run it once for each part) — each pointer at a world point (`at`) or a pixel (`px`, the viewport's
 points, origin top left), moved by `offset_px` if given (a grip drawn a set distance on screen
 from a point: a sharp corner's fillet grip); a `hover` counts as the cursor resting there (`Editor::rest`: Stretch takes the axis of a grip rested on), since a pilot has no clock; a click is a hover then the click, as the viewport gives them; the
 first input refused stops the rest. `view.camera` in the window adds `pixels_per_point`, a
