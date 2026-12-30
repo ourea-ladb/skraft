@@ -223,6 +223,7 @@ ribbon:
     export: "Export"
     list: "List"
     sheet: "Sheet"
+    annotate: "Annotate"
   group:
     selection: "Selection"
     draw: "Draw"

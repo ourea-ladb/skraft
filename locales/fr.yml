@@ -260,6 +260,7 @@ ribbon:
     export: "Exporter"
     list: "Liste"
     sheet: "Feuille"
+    annotate: "Annoter"
   group:
     selection: "Sélection"
     draw: "Dessiner"

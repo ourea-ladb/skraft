@@ -228,70 +228,85 @@ pub const WORKSPACES: &[Workspace] = &[
             &["tool.select", "edit.erase"],
         )
         .breaks(&["edit.select_all"]),
-        tabs: &[Tab {
-            id: "sheet",
-            label: || t!("ribbon.tab.sheet"),
-            groups: &[
-                group(
-                    "presentation",
-                    || t!("ribbon.group.presentation"),
-                    &["drawing.new_presentation", "drawing.new_sheet", "drawing.export_pdf", "drawing.print"],
-                    &["drawing.new_presentation", "drawing.new_sheet", "drawing.export_pdf", "drawing.print"],
-                ),
-                group(
-                    "views",
-                    || t!("ribbon.group.view"),
-                    &["drawing.add_view", "drawing.project_view", "drawing.frame_view"],
-                    &["drawing.add_view", "drawing.project_view", "drawing.frame_view"],
-                ),
-                group(
-                    "parts",
-                    || t!("ribbon.group.parts"),
-                    &["drawing.add_marks", "drawing.add_parts_table"],
-                    &["drawing.add_marks", "drawing.add_parts_table"],
-                ),
-                group(
-                    "draw",
-                    || t!("ribbon.group.draw"),
-                    &["drawing.tool_text", "drawing.tool_rect", "drawing.tool_circle", "drawing.tool_line"],
-                    &["drawing.tool_text", "drawing.tool_rect", "drawing.tool_circle", "drawing.tool_line"],
-                ),
-                group(
+        tabs: &[
+            // What is laid out of the model, and how it shows.
+            Tab {
+                id: "sheet",
+                label: || t!("ribbon.tab.sheet"),
+                groups: &[
+                    group(
+                        "presentation",
+                        || t!("ribbon.group.presentation"),
+                        &["drawing.new_presentation", "drawing.new_sheet", "drawing.export_pdf", "drawing.print"],
+                        &["drawing.new_presentation", "drawing.new_sheet", "drawing.export_pdf", "drawing.print"],
+                    ),
+                    group(
+                        "views",
+                        || t!("ribbon.group.view"),
+                        &["drawing.add_view", "drawing.project_view", "drawing.frame_view"],
+                        &["drawing.add_view", "drawing.project_view", "drawing.frame_view"],
+                    ),
+                    group(
+                        "style",
+                        || t!("ribbon.group.style"),
+                        &["drawing.style_lines", "drawing.style_visible_lines", "drawing.style_rendered", "drawing.style_hybrid"],
+                        &["drawing.style_lines", "drawing.style_visible_lines", "drawing.style_rendered", "drawing.style_hybrid"],
+                    ),
+                    group(
+                        "parts",
+                        || t!("ribbon.group.parts"),
+                        &["drawing.add_marks", "drawing.add_parts_table"],
+                        &["drawing.add_marks", "drawing.add_parts_table"],
+                    ),
+                ],
+            },
+            // What is added on the views.
+            Tab {
+                id: "annotate",
+                label: || t!("ribbon.tab.annotate"),
+                groups: &[
+                    group(
+                        "dimension",
+                        || t!("ribbon.group.dimension"),
+                        &[
+                            "drawing.dim_linear",
+                            "drawing.dim_run",
+                            "drawing.dim_radius",
+                            "drawing.dim_diameter",
+                            "drawing.dim_angle",
+                            "drawing.dim_chamfer",
+                            "drawing.dim_note",
+                        ],
+                        &[
+                            "drawing.dim_linear",
+                            "drawing.dim_run",
+                            "drawing.dim_radius",
+                            "drawing.dim_diameter",
+                            "drawing.dim_angle",
+                            "drawing.dim_chamfer",
+                            "drawing.dim_note",
+                        ],
+                    ),
+                    group(
+                        "draw",
+                        || t!("ribbon.group.draw"),
+                        &["drawing.tool_text", "drawing.tool_rect", "drawing.tool_circle", "drawing.tool_line"],
+                        &["drawing.tool_text", "drawing.tool_rect", "drawing.tool_circle", "drawing.tool_line"],
+                    ),
+                ],
+            },
+            // The compositions made of its elements, as the parts' modules in Modelling.
+            Tab {
+                id: "compose",
+                label: || t!("ribbon.tab.compose"),
+                groups: &[group(
                     "arrange",
                     || t!("ribbon.group.arrange"),
                     &["drawing.group", "drawing.ungroup", "drawing.make_unique"],
                     &["drawing.group", "drawing.ungroup", "drawing.make_unique"],
-                ),
-                group(
-                    "dimension",
-                    || t!("ribbon.group.dimension"),
-                    &[
-                        "drawing.dim_linear",
-                        "drawing.dim_run",
-                        "drawing.dim_radius",
-                        "drawing.dim_diameter",
-                        "drawing.dim_angle",
-                        "drawing.dim_chamfer",
-                        "drawing.dim_note",
-                    ],
-                    &[
-                        "drawing.dim_linear",
-                        "drawing.dim_run",
-                        "drawing.dim_radius",
-                        "drawing.dim_diameter",
-                        "drawing.dim_angle",
-                        "drawing.dim_chamfer",
-                        "drawing.dim_note",
-                    ],
-                ),
-                group(
-                    "style",
-                    || t!("ribbon.group.style"),
-                    &["drawing.style_lines", "drawing.style_visible_lines", "drawing.style_rendered", "drawing.style_hybrid"],
-                    &["drawing.style_lines", "drawing.style_visible_lines", "drawing.style_rendered", "drawing.style_hybrid"],
-                ),
-            ],
-        }],
+                )],
+            },
+        ],
     },
 ];
 
