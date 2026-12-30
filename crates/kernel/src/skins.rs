@@ -146,7 +146,7 @@ impl Mesh {
                 let Some((d, u, v)) = ray_triangle(p, dir, c.map(|c| c.0)) else { continue };
                 // Where it leaves the solid only: `p`, on the surface, is a little over its facet.
                 let leaves = c.iter().map(|c| c.1).sum::<DVec3>().dot(dir) > 0.0;
-                if leaves && d < best {
+                if leaves && d > 0.0 && d < best {
                     best = d;
                     met = Some((g, on_surface(&c, [1.0 - u - v, u, v])));
                 }
@@ -223,9 +223,14 @@ mod tests {
 
     #[test]
     fn a_bent_sheet_s_skins_are_its_two_large_faces() {
-        // A little, a lot; with flat ends; thin at a small radius.
-        for (r, t, sweep, flat) in [(2000.0, 19.0, 0.3, 0.0), (400.0, 19.0, 1.7, 0.0), (300.0, 19.0, 1.57, 200.0), (30.0, 6.0, 1.57, 150.0)]
-        {
+        // A little, a lot; more than half a turn; with flat ends; thin at a small radius.
+        for (r, t, sweep, flat) in [
+            (2000.0, 19.0, 0.3, 0.0),
+            (400.0, 19.0, 1.7, 0.0),
+            (300.0, 19.0, 1.57, 200.0),
+            (400.0, 19.0, 4.0, 0.0),
+            (30.0, 6.0, 1.57, 150.0),
+        ] {
             let s = bent(r, t, sweep, flat);
             let (outside, inside) = (r * sweep + 2.0 * flat, (r - t) * sweep + 2.0 * flat);
             let skins = (outside + inside) * 500.0;
