@@ -225,7 +225,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
                 field_label(ui, t!("panel.entity_info.occurrence"));
                 // Emptied, cleared: the occurrence shown by its component's name alone.
                 if let Some(name) = name_field(ui, (o.id, 0), &o.name, field, true) {
-                    actions.push(Action::Apply(Operation::RenameComponentOccurrence { context, occurrence: o.id, name }));
+                    actions.push(Action::apply(Operation::RenameComponentOccurrence { context, occurrence: o.id, name }));
                 }
                 ui.end_row();
                 // At the top of its three fields, level with the first.
@@ -254,7 +254,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
                     }
                 });
                 if t != before {
-                    actions.push(Action::Apply(Operation::Transform {
+                    actions.push(Action::apply(Operation::Transform {
                         context,
                         entities: vec![o.id],
                         transform: DAffine3::from_translation(t - before),
@@ -290,7 +290,7 @@ fn component_rows(
     ui.end_row();
     field_label(ui, t!("panel.entity_info.name"));
     if let Some(name) = text_field(ui, (c.id, 1), &c.name, field) {
-        actions.push(Action::Apply(Operation::RenameComponent { component: c.id, name }));
+        actions.push(Action::apply(Operation::RenameComponent { component: c.id, name }));
     }
     ui.end_row();
     source_row(ui, c, field, actions);
@@ -298,13 +298,13 @@ fn component_rows(
     field_label(ui, t!("panel.entity_info.material"));
     let on_part = |m: &skraft_model::Material| m.family() == Family::Material;
     if let Some(m) = material_choice(ui, doc, ("part_material", c.id), p.material, field, on_part, t!("panel.materials.none_material")) {
-        actions.push(Action::Apply(paint(Family::Material, m)));
+        actions.push(Action::apply(paint(Family::Material, m)));
     }
     ui.end_row();
     field_label(ui, t!("panel.entity_info.finish"));
     let seen = |m: &skraft_model::Material| m.family() == Family::Finish;
     if let Some(m) = material_choice(ui, doc, ("part_finish", c.id), p.finish, field, seen, t!("panel.materials.none")) {
-        actions.push(Action::Apply(paint(Family::Finish, m)));
+        actions.push(Action::apply(paint(Family::Finish, m)));
     }
     ui.end_row();
     // In the part's own axes: length, width, thickness as the part lies; the final shape's exact
@@ -341,7 +341,7 @@ fn source_row(ui: &mut egui::Ui, c: &skraft_model::Component, width: f32, action
     if let Some(k) = picked.and_then(|p| labels.iter().position(|l| *l == p))
         && Source::ALL[k] != c.source
     {
-        actions.push(Action::Apply(Operation::SetSource { component: c.id, source: Source::ALL[k] }));
+        actions.push(Action::apply(Operation::SetSource { component: c.id, source: Source::ALL[k] }));
     }
     ui.end_row();
 }
@@ -512,14 +512,14 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
         } else {
             field_label(ui, t!("panel.entity_info.name"));
             if let Some(name) = name_field(ui, (def.id, 2), &body_label(p, b), field, true) {
-                actions.push(Action::Apply(Operation::RenameBody { part, body: def.id, name }));
+                actions.push(Action::apply(Operation::RenameBody { part, body: def.id, name }));
             }
         }
         ui.end_row();
         // Its own, as an occurrence's: emptied, cleared.
         field_label(ui, t!("panel.entity_info.occurrence"));
         if let Some(name) = name_field(ui, (b.id, 3), &b.name, field, true) {
-            actions.push(Action::Apply(Operation::RenameBodyOccurrence { part, occurrence: b.id, name }));
+            actions.push(Action::apply(Operation::RenameBodyOccurrence { part, occurrence: b.id, name }));
         }
         ui.end_row();
         ui.label(t!("panel.entity_info.role"));
@@ -545,7 +545,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
                     && let Ok(v) = measure::length(&text, units, value)
                 {
                     let (around, deep) = if key == "around" { (v, c.deep) } else { (c.around, v) };
-                    actions.push(Action::Apply(Operation::SetClearance { part, occurrence: b.id, around, deep }));
+                    actions.push(Action::apply(Operation::SetClearance { part, occurrence: b.id, around, deep }));
                 }
                 ui.end_row();
             }
@@ -619,7 +619,7 @@ fn node_settings(
             && let Some(target) = editor.open_part_path()
         {
             let scope = editor.part_scope();
-            actions.push(Action::Apply(Operation::SetBlend { target, occurrence: b.id, blend: op.kind, size, picks: Vec::new(), scope }));
+            actions.push(Action::apply(Operation::SetBlend { target, occurrence: b.id, blend: op.kind, size, picks: Vec::new(), scope }));
         }
         ui.end_row();
         // Its edges, picked again on its children (the node opened).
@@ -649,7 +649,7 @@ fn taper_settings(
     let (target, scope) = (editor.open_part_path(), editor.part_scope());
     let set = |angle: f64, inset: Option<f64>| {
         let target = target.clone()?;
-        Some(Action::Apply(Operation::SetTaper { target, occurrence: b.id, angle, inset, pull: None, picks: Vec::new(), scope }))
+        Some(Action::apply(Operation::SetTaper { target, occurrence: b.id, angle, inset, pull: None, picks: Vec::new(), scope }))
     };
     match op.inset {
         Some(inset) => {

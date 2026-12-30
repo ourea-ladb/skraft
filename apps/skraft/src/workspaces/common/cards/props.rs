@@ -211,7 +211,7 @@ pub fn section(ui: &mut egui::Ui, doc: &Document, target: &PropTarget, title: St
     heading(ui, title);
     let rows = Rows::new(ui, true);
     let set = |key: &str, value: Option<Value>| {
-        Action::Apply(Operation::SetProps { target: target.clone(), props: [(key.to_owned(), value)].into() })
+        Action::apply(Operation::SetProps { target: target.clone(), props: [(key.to_owned(), value)].into() })
     };
     for (key, def) in defined {
         let label = if def.label.is_empty() { key_name(key).to_owned() } else { def.label.clone() };
@@ -254,7 +254,7 @@ pub fn definitions(ui: &mut egui::Ui, doc: &Document, actions: &mut Vec<Action>)
     heading(ui, t!("panel.properties.definitions"));
     let units = &doc.settings().units;
     let defs = doc.prop_defs();
-    let define = |key: &str, def: Option<PropDef>| Action::Apply(Operation::SetPropDef { key: key.to_owned(), def });
+    let define = |key: &str, def: Option<PropDef>| Action::apply(Operation::SetPropDef { key: key.to_owned(), def });
     if defs.is_empty() {
         ui.weak(t!("panel.properties.none"));
     }

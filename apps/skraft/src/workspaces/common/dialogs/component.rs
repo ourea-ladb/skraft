@@ -387,14 +387,14 @@ impl Dialog {
                     if let Some(m) =
                         material_choice(ui, doc, ("component_box_material", id), p.material, ui.available_width(), on_part, none)
                     {
-                        actions.push(Action::Apply(Operation::PaintPart { part: id, layer: Family::Material, material: m }));
+                        actions.push(Action::apply(Operation::PaintPart { part: id, layer: Family::Material, material: m }));
                     }
                 });
                 f.row(&t!("panel.entity_info.finish"), false, |ui| {
                     let seen = |m: &skraft_model::Material| m.family() == Family::Finish;
                     let none = t!("panel.materials.none");
                     if let Some(m) = material_choice(ui, doc, ("component_box_finish", id), p.finish, ui.available_width(), seen, none) {
-                        actions.push(Action::Apply(Operation::PaintPart { part: id, layer: Family::Finish, material: m }));
+                        actions.push(Action::apply(Operation::PaintPart { part: id, layer: Family::Finish, material: m }));
                     }
                 });
             }
@@ -441,7 +441,7 @@ impl Dialog {
                         let width = ui.available_width();
                         if let Some(m) = material_choice_mixed(ui, doc, (salt, id), current, width, keep, (none, mixed.clone())) {
                             for (part, _) in &parts {
-                                actions.push(Action::Apply(Operation::PaintPart { part: *part, layer, material: m }));
+                                actions.push(Action::apply(Operation::PaintPart { part: *part, layer, material: m }));
                             }
                         }
                     });
@@ -455,7 +455,7 @@ impl Dialog {
             let at = common_by(&all, |c| c.source).and_then(|s| Source::ALL.iter().position(|x| *x == s));
             if let Some(k) = f.list_mixed(&t!("panel.entity_info.source"), &values, at, &mixed, &format!("{ID}:source")) {
                 for c in all.iter().filter(|c| c.source != Source::ALL[k]) {
-                    actions.push(Action::Apply(Operation::SetSource { component: c.id, source: Source::ALL[k] }));
+                    actions.push(Action::apply(Operation::SetSource { component: c.id, source: Source::ALL[k] }));
                 }
             }
             // Symmetric: all, none, or some (egui's mixed mark); clicked, all once not all are.
@@ -472,7 +472,7 @@ impl Dialog {
             if clicked {
                 let on = !all.iter().all(|c| c.symmetric);
                 for c in all.iter().filter(|c| c.symmetric != on) {
-                    actions.push(Action::Apply(Operation::SetSymmetric { component: c.id, symmetric: on }));
+                    actions.push(Action::apply(Operation::SetSymmetric { component: c.id, symmetric: on }));
                 }
             }
             // Typed, set on each; left as it opened, each keeps its own: « Plusieurs valeurs » in
@@ -556,7 +556,7 @@ fn symmetric_row(f: &mut crate::kit::widgets::Form, c: &Component, actions: &mut
         r.clicked()
     });
     if clicked {
-        actions.push(Action::Apply(Operation::SetSymmetric { component: c.id, symmetric: !c.symmetric }));
+        actions.push(Action::apply(Operation::SetSymmetric { component: c.id, symmetric: !c.symmetric }));
     }
 }
 
@@ -582,7 +582,7 @@ fn source_row(f: &mut crate::kit::widgets::Form, c: &Component, actions: &mut Ve
     if let Some(k) = f.list(&t!("panel.entity_info.source"), &values, at, &format!("{ID}:source"))
         && Source::ALL[k] != c.source
     {
-        actions.push(Action::Apply(Operation::SetSource { component: c.id, source: Source::ALL[k] }));
+        actions.push(Action::apply(Operation::SetSource { component: c.id, source: Source::ALL[k] }));
     }
 }
 

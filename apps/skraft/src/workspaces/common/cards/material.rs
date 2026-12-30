@@ -157,7 +157,7 @@ fn item_choice(
 /// lie, the top one first, each moved up or down or taken out. The entity info's and the
 /// material box's.
 pub(crate) fn sequence_list(ui: &mut egui::Ui, doc: &Document, id: Id, m: &skraft_model::Material, width: f32, actions: &mut Vec<Action>) {
-    let set = |coats: Vec<Id>| Action::Apply(Operation::SetCoats { material: id, coats });
+    let set = |coats: Vec<Id>| Action::apply(Operation::SetCoats { material: id, coats });
     let is_coat = |x: &skraft_model::Material| x.kind() == MaterialKind::Coat;
     if let Some(Some(coat)) = material_choice_titled(ui, doc, ("sequence_add", id), t!("panel.materials.coat_add"), width, is_coat) {
         let mut coats = m.coats().to_vec();
@@ -227,7 +227,7 @@ pub(crate) fn color_field(ui: &mut egui::Ui, id: Id, m: &skraft_model::Material,
     if m.texture().is_some() {
         locked_color_box(ui, id, m.color, size);
     } else if let Some(c) = color_box(ui, id, m.color, size) {
-        actions.push(Action::Apply(Operation::EditMaterial { material: id, name: m.name.clone(), color: c }));
+        actions.push(Action::apply(Operation::EditMaterial { material: id, name: m.name.clone(), color: c }));
     }
 }
 
@@ -262,7 +262,7 @@ pub(crate) fn texture_field(
         return;
     }
     if m.texture().is_some() && remove_badge(ui, rect, id) {
-        actions.push(Action::Apply(Operation::SetTexture { material: id, texture: None, image: None, color: None }));
+        actions.push(Action::apply(Operation::SetTexture { material: id, texture: None, image: None, color: None }));
     }
     // A quarter turn more at each click: the grain the other way.
     if let Some(t) = m.texture()
@@ -270,7 +270,7 @@ pub(crate) fn texture_field(
     {
         let rotation = f64::from((materials::quarters(t.rotation) + 1) % 4) * std::f64::consts::FRAC_PI_2;
         let texture = Some(skraft_model::Texture { rotation, ..t.clone() });
-        actions.push(Action::Apply(Operation::SetTexture { material: id, texture, image: None, color: None }));
+        actions.push(Action::apply(Operation::SetTexture { material: id, texture, image: None, color: None }));
     }
 }
 
@@ -455,7 +455,7 @@ fn material_rows(ui: &mut egui::Ui, doc: &Document, id: Id, actions: &mut Vec<Ac
         ui.end_row();
         field_label(ui, t!("panel.entity_info.name"));
         if let Some(name) = text_field(ui, (id, 2), &m.name, width) {
-            actions.push(Action::Apply(Operation::EditMaterial { material: id, name, color: m.color }));
+            actions.push(Action::apply(Operation::EditMaterial { material: id, name, color: m.color }));
         }
         ui.end_row();
         {
@@ -492,7 +492,7 @@ fn material_rows(ui: &mut egui::Ui, doc: &Document, id: Id, actions: &mut Vec<Ac
             if m.kind() == MaterialKind::Coat {
                 field_label(ui, t!("panel.materials.color"));
                 if let Some(c) = ui.vertical(|ui| color_box(ui, id, m.color, egui::vec2(width, TEXTURE_HEIGHT))).inner {
-                    actions.push(Action::Apply(Operation::EditMaterial { material: id, name: m.name.clone(), color: c }));
+                    actions.push(Action::apply(Operation::EditMaterial { material: id, name: m.name.clone(), color: c }));
                 }
                 ui.end_row();
             }

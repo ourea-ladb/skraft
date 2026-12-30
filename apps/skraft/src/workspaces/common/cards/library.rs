@@ -314,7 +314,7 @@ fn item(
         actions.push(Action::EditComponent(id));
     }
     if let Some(name) = rename.gesture(ui, &response, false, cx.chosen == Some(id)) {
-        actions.push(Action::Apply(skraft_model::Operation::RenameComponent { component: id, name }));
+        actions.push(Action::apply(skraft_model::Operation::RenameComponent { component: id, name }));
     }
     // A click chooses it; a drag out of the card carries one more occurrence of it at the
     // cursor (chosen meanwhile), but of a module along the active path (it would hold

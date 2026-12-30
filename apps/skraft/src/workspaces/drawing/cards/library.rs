@@ -157,7 +157,7 @@ impl Shelf for Compositions<'_> {
         let title = if unused { t!("panel.compositions.unused") } else { t!("panel.compositions.on_sheets") };
         let purge = unused.then(|| (true, t!("panel.compositions.purge_tip"), "library:purge"));
         if catalog::header(ui, height, title, purge) {
-            actions.push(Action::Apply(Operation::PurgeCompositions));
+            actions.push(Action::apply(Operation::PurgeCompositions));
         }
     }
 }
@@ -186,7 +186,7 @@ fn item(
     let alone = !here.is_empty() && st.selected == here;
     let key = rename.key;
     if let Some(name) = rename.gesture(ui, &response, true, alone) {
-        actions.push(Action::Apply(Operation::RenameComposition { composition: id, name }));
+        actions.push(Action::apply(Operation::RenameComposition { composition: id, name }));
     }
     let can_place = placeable(d, st, id);
     // Dragged, it may land on any sheet of the board, whatever the level open or the sheet active.
@@ -209,7 +209,7 @@ fn item(
         }
         let delete = crate::kit::widgets::MenuEntry::new(t!("panel.components.delete")).handle("library:menu:delete");
         if delete.tip(t!("panel.compositions.delete_tip")).show(ui) {
-            actions.push(Action::Apply(Operation::DeleteComposition { composition: id }));
+            actions.push(Action::apply(Operation::DeleteComposition { composition: id }));
         }
     });
 }

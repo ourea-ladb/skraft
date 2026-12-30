@@ -657,7 +657,7 @@ impl SkraftApp {
             Action::SetHidden(paths, hidden) => e.set_hidden_all(&paths, hidden),
             Action::CloseObjectMenu => e.close_object_menu(),
             Action::Apply(op) => {
-                let _ = e.apply(op);
+                let _ = e.apply(*op);
             }
             Action::ToolKey(key) => e.input(skraft_tools::ToolInput::Key { key, mods: Default::default() }),
             Action::LatchShift => self.viewport.latched.toggle_shift(e),

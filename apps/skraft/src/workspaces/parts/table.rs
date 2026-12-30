@@ -1266,7 +1266,7 @@ fn block_title(
         if let (Some(add), Some(spec)) = (add, spec) {
             crate::kit::handles::publish(|| format!("parts_list_add:{k}"), add.rect);
             if add.clicked() {
-                actions.push(Action::Apply(Operation::SetMaterialSpec { material: *material, spec: TypeSpec::Material(spec) }));
+                actions.push(Action::apply(Operation::SetMaterialSpec { material: *material, spec: TypeSpec::Material(spec) }));
             }
         }
     }

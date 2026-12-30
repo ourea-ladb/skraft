@@ -111,7 +111,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
         let (label, tip) = skraft_tools::generator_remove_entry(doc, g);
         let (generator, at) = (g.id, Some(at.clone()));
         laid_out(ui, "remove_generator", MenuEntry::new(label).tip(tip))
-            .then_some(Action::Apply(Operation::RemoveGenerator { generator, at }))
+            .then_some(Action::apply(Operation::RemoveGenerator { generator, at }))
     };
     let navigator = place == Place::Navigator;
     let facts = Facts::of(editor, target);
@@ -178,7 +178,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 if let Some(m) = editor.modifier_removal(path, *body, &facts.bodies, scope_in(editor, path))
                     && laid_out(ui, "remove_modifier", MenuEntry::new(m.label).tip(m.tip).refused(m.refusal))
                 {
-                    actions.push(Action::Apply(m.op));
+                    actions.push(Action::apply(m.op));
                 }
                 if laid_out(ui, "open_node", crate::workspaces::common::viewport::node_menu::open_entry(ui, &menu)) {
                     actions.push(Action::EditNode(path.clone(), *body, false));
@@ -205,7 +205,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                     };
                     let mut parts = parts;
                     parts.dedup();
-                    actions.push(Action::Apply(Operation::Detach { parts }));
+                    actions.push(Action::apply(Operation::Detach { parts }));
                 }
             }
             // A part shaping others: its links all broken, with those of the sources selected with it.
@@ -216,7 +216,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                         true => occurrences.iter().filter_map(|q| shaping(editor, q)).collect(),
                         false => facts.shapes.into_iter().collect(),
                     };
-                    actions.push(Action::Apply(Operation::UnlinkSources { sources }));
+                    actions.push(Action::apply(Operation::UnlinkSources { sources }));
                 }
             }
             if let Some(source) = facts.off {
@@ -228,7 +228,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 ];
                 for (name, label, op) in ops {
                     if entry(ui, name, label) {
-                        actions.push(Action::Apply(op));
+                        actions.push(Action::apply(op));
                     }
                 }
             }
@@ -244,17 +244,17 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 };
                 if entry(ui, "move_out", label) {
                     let scope = scope_in(editor, path);
-                    actions.push(Action::Apply(Operation::MoveBodies { from: path.clone(), occurrences: with, to, copy: false, scope }));
+                    actions.push(Action::apply(Operation::MoveBodies { from: path.clone(), occurrences: with, to, copy: false, scope }));
                 }
             } else if facts.generated {
                 // Its part's « Détacher »: its generator told too. Deeper, in a source, no part to detach.
                 let made = editor.node_menu_at(path, *body).and_then(|m| m.generator);
                 if made.is_some() && made == doc.generator_of(facts.part).map(|(g, _)| g.id) && entry(ui, "detach", t!("operation.detach"))
                 {
-                    actions.push(Action::Apply(Operation::Detach { parts: vec![facts.part] }));
+                    actions.push(Action::apply(Operation::Detach { parts: vec![facts.part] }));
                 }
             } else if path.composition.is_empty() && entry(ui, "unlink", t!("operation.unlink")) {
-                actions.push(Action::Apply(Operation::Unlink { part: facts.part, occurrences: vec![*body] }));
+                actions.push(Action::apply(Operation::Unlink { part: facts.part, occurrences: vec![*body] }));
             }
         }
     }
@@ -277,7 +277,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 Operation::FlattenBodies { target: path.clone(), occurrences: facts.bodies.clone(), scope: scope_in(editor, path) }
             }
         };
-        actions.push(Action::Apply(op));
+        actions.push(Action::apply(op));
     }
     // Refused by the model, greyed with why (docs/model/bodies.md).
     if facts.ungroups && laid_out(ui, "ungroup", MenuEntry::new(t!("menu.edit.ungroup")).refused(facts.ungroup_refusal.clone())) {

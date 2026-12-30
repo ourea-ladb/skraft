@@ -399,7 +399,7 @@ impl SkraftApp {
         // Its rows first: a field typed then Enter is kept before the box closes.
         for action in actions {
             let op = match action {
-                Action::Apply(op) => Some(op),
+                Action::Apply(op) => Some(*op),
                 Action::SetMaterialKind(m, kind) => Some(super::command_run::material_kind_op(&self.prefs, dialog.draft(), m, kind)),
                 Action::MaterialPreset(m, event) => {
                     super::command_run::material_preset_op(&mut self.prefs, &mut self.toasts, dialog.draft(), m, event)
@@ -460,7 +460,7 @@ impl SkraftApp {
         // Its rows first: a field typed then Enter is kept before the box closes.
         for action in actions {
             if let Action::Apply(op) = action {
-                dialog.apply(op);
+                dialog.apply(*op);
             }
         }
         match answer {
