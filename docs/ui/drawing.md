@@ -109,7 +109,7 @@ part the view shows, 5 to 15 times longer on an exploded view or a group's.
 
 ### Choosing what a view shows
 
-« Nouvelle vue » and the « Montre » field of a base view's entity info open one dialog
+« Nouvelle vue » and the « Contenu » field of a base view's entity info open one dialog
 (`view_picker::ViewPicker`, decision 0051): « Le modèle », the parts list's groups, then the
 model's tree, its occurrences with their thumbnails, unfolded by their chevron, a search listing the matches flat. Rows are
 ticked, several at once; a row ticked holds what is under it, shown as ticked. Nothing ticked is
@@ -118,7 +118,7 @@ stand. For a new view the 3D selection (or the part open) comes ticked; it is th
 click, its frame following the pointer over the active sheet, at the largest standard scale
 fitting half the paper, Esc giving up. A group chosen stays one, following the model, until a row
 is ticked or unticked: the view then shows the rows ticked. A view's marks and parts lists have the
-« Montre » field too, their view's.
+« Contenu » field too, their view's.
 
 A view whose content changes keeps its scale and place, and its frame when it is free: what it
 shows before and after does not move in it (`sheet::showing`); a subject out of its sight comes at
@@ -258,7 +258,7 @@ corner. It is drawn with the kit's paper tables, as the printed parts list.
 While an element is picked, those tied to it — a view, the views projected from it, its
 dimensions, its marks, its parts lists (`SheetState::tied`, `Document::families`) — are outlined with
 dashes on the sheet and lit in the navigator. The entity info of marks and of a parts list names their view (« De la
-vue »), a click picking it, and has its « Montre » field.
+vue »), a click picking it, and has its « Contenu » field.
 
 ## Lines
 

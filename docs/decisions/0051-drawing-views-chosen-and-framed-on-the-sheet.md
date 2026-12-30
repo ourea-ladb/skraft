@@ -18,7 +18,7 @@ perspective view is drawn parallel.
 - **« Nouvelle vue » asks what to show**: a dialog lists « Le modèle » and the model's tree, with a
   search, thumbnails and several choices at once, the 3D selection only ticked in advance. The view
   is then placed by a click, its frame following the pointer.
-- **A view's content can change**: its « Montre » field in the entity info opens the same dialog.
+- **A view's content can change**: its « Contenu » field in the entity info opens the same dialog.
   Its scale and place stay; a dimension whose anchor is no longer shown becomes an orphan.
 - **« Cadrer la vue »**: a double click on a view opens the 3D over the central area, turned,
   panned and zoomed by the pointer, with a mask of the view's frame; a bar gives the standard views,

@@ -1515,7 +1515,7 @@ panel:
     type_parts_table: "$t(menu.drawing.add_parts_table)"
     of_view: "De la vue"
     type_sheet: "Feuille"
-    subject: "Montre"
+    subject: "Contenu"
     view_frame: "Cadre"
     direction: "Direction"
     scale: "Échelle"

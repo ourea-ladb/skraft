@@ -199,7 +199,7 @@ Dans ses infos sur l'entité, « Colonnes » choisit celles qu'on affiche, « Pa
 tableau par matériau, et « Matériau » n'en garde qu'un.
 
 La vue, ses cotes, ses repères et sa nomenclature vont ensemble : en sélectionner un entoure les autres
-de pointillés. « Montre », dans les infos de chacun, change les pièces de la vue, et tout suit.
+de pointillés. « Contenu », dans les infos de chacun, change les pièces de la vue, et tout suit.
 
 Pour obtenir d'un coup une feuille avec la vue, ses repères et sa nomenclature, partir de la
 [liste des pièces](parts.md#mettre-en-plan).
