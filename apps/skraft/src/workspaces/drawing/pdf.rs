@@ -243,6 +243,9 @@ fn print_dimension(
     };
     let grey = if s.orphan { 0 } else { 25 };
     let lines: Vec<Vec<DVec2>> = s.lines.iter().map(|[a, b]| vec![*a, *b]).collect();
+    for ground in s.grounds() {
+        print_white(surface, &ground, h);
+    }
     polylines(surface, &lines, |q| at(*q), stroke(DIM_MM, grey, None));
     // The arrows filled.
     let mut pb = PathBuilder::new();
@@ -258,13 +261,47 @@ fn print_dimension(
         surface.set_fill(Some(krilla::paint::Fill::default()));
         surface.draw_path(&path);
     }
-    // The text about its middle, turned (the page's y down).
-    let size = (s.text_mm * PT) as f32;
-    let width = (text_width(&s.text, s.text_mm) * PT) as f32;
-    let c = at(s.text_at);
+    // The circles empty, over the lines.
+    for (c, radius) in &s.circles {
+        let round: Vec<DVec2> = (0..=32).map(|i| *c + DVec2::from_angle(i as f64 * std::f64::consts::TAU / 32.0) * *radius).collect();
+        print_white(surface, &round, h);
+        polylines(surface, &[round], |q| at(*q), stroke(DIM_MM, grey, None));
+    }
+    surface.set_stroke(None);
+    surface.set_fill(Some(krilla::paint::Fill::default()));
+    for t in s.texts() {
+        print_text_about(surface, &t, s.text_mm, at(t.at), font);
+    }
+}
+
+/// The shape of corners `points` filled in white, on a page `h` millimetres high.
+fn print_white(surface: &mut krilla::surface::Surface<'_>, points: &[DVec2], h: f64) {
+    let mut pb = PathBuilder::new();
+    for (i, q) in points.iter().map(|q| page_point(*q, h)).enumerate() {
+        if i == 0 { pb.move_to(q.x, q.y) } else { pb.line_to(q.x, q.y) }
+    }
+    pb.close();
+    if let Some(path) = pb.finish() {
+        surface.set_stroke(None);
+        surface.set_fill(Some(krilla::paint::Fill { paint: rgb::Color::white().into(), ..Default::default() }));
+        surface.draw_path(&path);
+    }
+}
+
+/// A dimension's text `t`, `text_mm` high, about its middle `c` on the page, turned (the page's y
+/// down).
+fn print_text_about(
+    surface: &mut krilla::surface::Surface<'_>,
+    t: &skraft_model::drawing::dims::DimText,
+    text_mm: f64,
+    c: Point,
+    font: &Font,
+) {
+    let size = (text_mm * PT) as f32;
+    let width = (text_width(&t.text, text_mm) * PT) as f32;
     surface.push_transform(&Transform::from_row(1.0, 0.0, 0.0, 1.0, c.x, c.y));
-    surface.push_transform(&Transform::from_rotate(-(s.text_angle.to_degrees() as f32)));
-    surface.draw_text(Point::from_xy(-width / 2.0, size * 0.35), font.clone(), size, &s.text, false, TextDirection::Auto);
+    surface.push_transform(&Transform::from_rotate(-(t.angle.to_degrees() as f32)));
+    surface.draw_text(Point::from_xy(-width / 2.0, size * 0.35), font.clone(), size, &t.text, false, TextDirection::Auto);
     surface.pop();
     surface.pop();
 }

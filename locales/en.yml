@@ -1136,6 +1136,9 @@ drawing:
     diameter: "Diameter dimension"
     angle: "Angle dimension"
     chamfer: "Chamfer dimension"
+    run: "Running dimensions"
+    steps: "Dimension of a series"
+    machining: "Machining note"
     orphan: "Orphan"
     orphan_tip: "What it measured is no longer in the model. Delete it and add a new dimension"
     unseen: "out of view"
@@ -1151,6 +1154,24 @@ drawing:
     arrows_auto: "Automatic"
     arrows_inside: "Inside"
     arrows_outside: "Outside"
+  # What a machining is, on a sheet (docs/ui/drawing.md#machining-dimensions); `size` of a groove,
+  # a rabbet or a pocket comes with a space before it, or empty when it has no plain size.
+  machining:
+    hole: "Ø%{size}, %{depth} deep"
+    hole_through: "Ø%{size} through"
+    far_side: "(far side)"
+    groove: "Groove%{size}, %{depth} deep"
+    groove_plural: "%{count} grooves%{size}, %{depth} deep"
+    rabbet: "Rabbet%{size}, %{depth} deep"
+    rabbet_plural: "%{count} rabbets%{size}, %{depth} deep"
+    pocket: "Pocket%{size}, %{depth} deep"
+    pocket_plural: "%{count} pockets%{size}, %{depth} deep"
+    notch: "Notch %{size}"
+    notch_plural: "%{count} notches %{size}"
+    opening: "Opening %{size} through"
+    opening_plural: "%{count} openings %{size} through"
+    opening_shaped: "Opening through"
+    opening_shaped_plural: "%{count} openings through"
   # The marks of the parts of a view (docs/ui/drawing.md#part-marks).
   marks:
     there: "This view already has its marks, hidden or locked"
@@ -3154,6 +3175,8 @@ lay_out:
   dims: "Dimensions"
   dims_overall: "Overall"
   dims_overall_tip: "The length, width and thickness of a part; the width, height and depth of an assembly"
+  dims_machinings: "Overall and machinings"
+  dims_machinings_tip: "Also, on a sheet with a single part: where its holes, grooves, pockets and notches are from the bottom left corner, their diameter and their depth"
   dims_none: "None"
   sheet_title: "Title"
   sheet_title_tip: "The name of the sheet, written at its top; leave it empty for no title"

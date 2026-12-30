@@ -7,6 +7,7 @@
 
 use glam::{DVec2, DVec3};
 use serde::{Deserialize, Serialize};
+use skraft_kernel::hollows::{Form, Hollow, ViewAxes};
 use skraft_kernel::names::{FaceMap, FaceTag};
 use skraft_kernel::topo::{ChamferSize, EdgeShape, Turned};
 
@@ -109,6 +110,30 @@ pub enum DimKind {
     /// The angle between two straight edges as the view shows them, its arc through the point
     /// `at` millimetres of paper from where they meet (which sector, how far).
     Angle { a: Anchor, b: Anchor, at: DVec2 },
+    /// Where `points` are along the sheet's x (horizontal) or y (vertical), from `from`, on one
+    /// line `offset` millimetres of paper off it: each one's distance written at its arrow, an
+    /// origin at `from`. In `steps`, how many equal ones they make instead, « 7 × 32 = 224 »,
+    /// between the first and the last. A point gone leaves the others.
+    Run {
+        from: Anchor,
+        points: Vec<Anchor>,
+        orient: Orient,
+        offset: f64,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        steps: bool,
+    },
+    /// What the machining an edge is of is, how many alike its part has: « 16 × Ø5 prof. 12 »,
+    /// its text's middle at `at` millimetres of paper from the edge's point picked (a hole's
+    /// centre), at the end of a leader.
+    Machining { edge: Anchor, at: DVec2 },
+}
+
+/// Where a dimension is put, whatever it measures.
+pub enum DimAt<'a> {
+    /// A line along an axis, its offset.
+    Line(Orient, &'a mut f64),
+    /// A text or an arc, off its point.
+    Point(&'a mut DVec2),
 }
 
 impl DimKind {
@@ -116,8 +141,36 @@ impl DimKind {
     pub(crate) fn anchors_mut(&mut self) -> Vec<&mut Anchor> {
         match self {
             DimKind::Linear { a, b, .. } | DimKind::Angle { a, b, .. } => vec![a, b],
-            DimKind::Radius { edge, .. } | DimKind::Chamfer { edge, .. } => vec![edge],
+            DimKind::Radius { edge, .. } | DimKind::Chamfer { edge, .. } | DimKind::Machining { edge, .. } => vec![edge],
+            DimKind::Run { from, points, .. } => points.iter_mut().chain([from]).collect(),
         }
+    }
+
+    /// Where it is put, to move it.
+    pub fn place_mut(&mut self) -> DimAt<'_> {
+        match self {
+            DimKind::Linear { orient, offset, .. } | DimKind::Run { orient, offset, .. } => DimAt::Line(*orient, offset),
+            DimKind::Radius { at, .. } | DimKind::Chamfer { at, .. } | DimKind::Angle { at, .. } | DimKind::Machining { at, .. } => {
+                DimAt::Point(at)
+            }
+        }
+    }
+
+    /// Its line's axis and offset, when it is on one: what is aligned with the other lines.
+    pub fn line(&self) -> Option<(Orient, f64)> {
+        match self {
+            DimKind::Linear { orient, offset, .. } | DimKind::Run { orient, offset, .. } => Some((*orient, *offset)),
+            _ => None,
+        }
+    }
+
+    /// The same, its line `offset` off its points.
+    pub fn with_offset(&self, offset: f64) -> DimKind {
+        let mut kind = self.clone();
+        if let DimAt::Line(_, o) = kind.place_mut() {
+            *o = offset;
+        }
+        kind
     }
 }
 
@@ -302,6 +355,42 @@ impl Document {
         let shape = part.shape();
         let size = shape.edge_chamfer(index)?;
         Some((size, t.transform_point3(foot(&shape.edge_shape(index)?, a.at))))
+    }
+
+    /// Where anchor `a` was picked, its part as it is placed in what is shown (the subject's axes).
+    pub fn placed_at<'a>(&self, shown: impl Into<Shown<'a>>, a: &Anchor) -> Option<DVec3> {
+        self.locate(shown, a).map(|(t, ..)| t.transform_point3(a.at))
+    }
+
+    /// The machining edge anchor `a` is around, as seen along `axes` (the subject's), else along one
+    /// of the subject's own: how many its part has alike, the edge's point nearest the one picked
+    /// — a hole's centre (the subject's axes). `alike` tells what it is.
+    pub fn find_hollow<'a, T: PartialEq>(
+        &self,
+        shown: impl Into<Shown<'a>>,
+        a: &Anchor,
+        axes: ViewAxes,
+        alike: impl Fn(&Hollow) -> T,
+    ) -> Option<(Hollow, usize, DVec3)> {
+        let (t, part, index) = self.locate(shown, a).filter(|_| a.entity == Entity::Edge)?;
+        let shape = part.shape();
+        let eye = |v: DVec3| if v.dot(axes.toward) < 0.0 { -v } else { v };
+        let own = [(DVec3::Z, DVec3::X), (DVec3::Y, DVec3::X), (DVec3::X, DVec3::Y)].map(|(z, x)| ViewAxes {
+            x,
+            y: eye(z).cross(x),
+            toward: eye(z),
+        });
+        std::iter::once(axes).chain(own).find_map(|seen| {
+            let all = shape.hollows(seen.within(&t));
+            let h = all.iter().find(|h| h.edges.contains(&index))?;
+            let of = alike(h);
+            let count = all.iter().filter(|h| alike(h) == of).count();
+            let at = match h.form {
+                Form::Round { centre, .. } => centre,
+                Form::Slot(_) => foot(&shape.edge_shape(index)?, a.at),
+            };
+            Some((h.clone(), count, t.transform_point3(at)))
+        })
     }
 
     /// Are the parts anchors `a` and `b` are on moved apart by what is shown? What is between them

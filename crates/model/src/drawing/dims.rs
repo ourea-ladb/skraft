@@ -26,6 +26,14 @@ pub fn text_width(text: &str, text_mm: f64) -> f64 {
     text.chars().count() as f64 * text_mm * CHAR_EM
 }
 
+/// A text of a dimension: its middle, its baseline's direction (radians, counterclockwise).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DimText {
+    pub text: String,
+    pub at: DVec2,
+    pub angle: f64,
+}
+
 /// A dimension as drawn, in sheet millimetres.
 #[derive(Clone, Debug, Default)]
 pub struct DimShape {
@@ -38,6 +46,12 @@ pub struct DimShape {
     pub text_angle: f64,
     /// The text's height (paper millimetres).
     pub text_mm: f64,
+    /// The other texts it writes, as high: a run's other places.
+    pub others: Vec<DimText>,
+    /// Its texts are on a white ground, hiding the other dimensions' lines under them.
+    pub backed: bool,
+    /// Its empty circles, a run's origin: their centre, their radius; over its lines.
+    pub circles: Vec<(DVec2, f64)>,
     /// An anchor not found: drawn where it was, in the orphans' colour.
     pub orphan: bool,
     /// A point it measures is behind a perspective's eye: not drawn.
@@ -59,10 +73,27 @@ impl DimShape {
 
     /// Its extent on the sheet.
     pub fn bounds(&self) -> (DVec2, DVec2) {
-        let half = DVec2::from_angle(self.text_angle) * text_width(&self.text, self.text_mm) / 2.0;
-        let text = [self.text_at - half, self.text_at + half];
-        let pts = self.lines.iter().flatten().chain(self.arrows.iter().flatten()).chain(text.iter());
-        pts.fold((DVec2::MAX, DVec2::MIN), |(l, h), p| (l.min(*p), h.max(*p)))
+        let ends = |t: DimText| {
+            let half = DVec2::from_angle(t.angle) * text_width(&t.text, self.text_mm) / 2.0;
+            [t.at - half, t.at + half]
+        };
+        let drawn = self.lines.iter().flatten().chain(self.arrows.iter().flatten()).copied();
+        drawn.chain(self.texts().flat_map(ends)).fold((DVec2::MAX, DVec2::MIN), |(l, h), p| (l.min(p), h.max(p)))
+    }
+
+    /// The corners of the grounds its texts are on, when they have one.
+    pub fn grounds(&self) -> impl Iterator<Item = [DVec2; 4]> + '_ {
+        self.texts().filter(|_| self.backed).map(|t| {
+            let along = DVec2::from_angle(t.angle);
+            let (x, y) = (along * text_width(&t.text, self.text_mm) / 2.0, along.perp() * self.text_mm * 0.55);
+            [-x - y, x - y, x + y, y - x].map(|d| t.at + d)
+        })
+    }
+
+    /// All its texts.
+    pub fn texts(&self) -> impl Iterator<Item = DimText> + '_ {
+        let own = DimText { text: self.text.clone(), at: self.text_at, angle: self.text_angle };
+        std::iter::once(own).chain(self.others.iter().cloned())
     }
 }
 
@@ -493,8 +524,6 @@ pub fn linear_feet(s: &Sight, orient: Orient, a: DVec3, b: DVec3, offset: f64, a
     (foot(sa), foot(sb))
 }
 
-/// A leader from text `at` millimetres of paper off point `q` (on the sheet) to it, its arrow on
-/// the point, the text along it, above (`s`'s text height); its handle the text's point.
 /// Where a linear dimension's arrows and text go: the arrows inside when they fit, the text
 /// between them when it fits there, else after them (docs/ui/drawing.md#dimensions); unless
 /// the dimension says where.
@@ -556,6 +585,8 @@ fn linear_drawn(s: &mut DimShape, fa: DVec2, fb: DVec2, along: DVec2, dim: &Dime
     s.lines.push([start, end]);
 }
 
+/// A leader from text `at` millimetres of paper off point `q` (on the sheet) to it, its arrow on
+/// the point, the text along it, above (`s`'s text height); its handle the text's point.
 fn leader(s: &mut DimShape, q: DVec2, at: DVec2, k: f64) {
     let dir = at.normalize_or(DVec2::X);
     let text_at = q + at;
@@ -564,6 +595,80 @@ fn leader(s: &mut DimShape, q: DVec2, at: DVec2, k: f64) {
     s.grip = text_at;
     s.text_at = text_at + dir.perp() * (s.text_mm * 0.8);
     s.text_angle = readable(dir.y.atan2(dir.x));
+}
+
+/// A run's origin's circle's radius, and past the end of its extension lines: how far its texts are
+/// moved aside there when they are too near, what is left before them; on a text of the default
+/// height.
+const ORIGIN_MM: f64 = 0.9;
+const ASIDE_MM: f64 = 2.0;
+const BEFORE_MM: f64 = 0.8;
+/// From a value of a run to the next, in the text's height.
+const RUN_STEP_EM: f64 = 1.1;
+
+/// What a run takes past its line, its widest value `width`, `k` times the default's size.
+pub(super) fn run_room(width: f64, k: f64) -> f64 {
+    PAST_MM + (ASIDE_MM + BEFORE_MM) * k + width
+}
+
+/// A run's line from `origin` along `t`, `out` the way its texts go: an arrow and a value at each
+/// of `places` (how far along the sheet, its text), a circle at its origin; the texts along `out`,
+/// aside from each other.
+fn run_drawn(s: &mut DimShape, origin: DVec2, t: DVec2, out: DVec2, places: &[(f64, String)], k: f64) {
+    let last = |f: fn(f64, f64) -> f64| places.iter().map(|p| p.0).fold(0.0, f);
+    let (lo, hi) = (last(f64::min), last(f64::max));
+    // An arrow with no room behind it comes from the other side, when there is room there; the line
+    // goes on under it.
+    let long = ARROW_MM * k;
+    let turned = |i: usize| {
+        let at = places[i].0;
+        let beside = |j: Option<usize>| j.and_then(|j| places.get(j)).map(|p| p.0);
+        let (down, up) = (beside(i.checked_sub(1)), beside(Some(i + 1)));
+        let (before, after) = if at >= 0.0 { (down, up) } else { (up, down) };
+        let before = before.filter(|b| b * at > 0.0).map_or(at.abs() - ORIGIN_MM * k, |b| (at - b).abs());
+        before < long && after.is_none_or(|a| (a - at).abs() > 2.0 * long)
+    };
+    let past = |i: usize| if places.is_empty() || !turned(i) { 0.0 } else { 2.0 * long };
+    let (first, end) = (if lo < 0.0 { past(0) } else { 0.0 }, if hi > 0.0 { past(places.len() - 1) } else { 0.0 });
+    s.lines.push([origin + t * (lo - first), origin + t * (hi + end)]);
+    s.circles.push((origin, ORIGIN_MM * k));
+    s.grip = origin + t * (lo + hi) / 2.0;
+    let angle = readable(out.y.atan2(out.x));
+    let high = s.text_mm * RUN_STEP_EM;
+    let wanted: Vec<(f64, f64)> = places.iter().map(|p| (p.0, high)).collect();
+    let across = super::machinings::spread(&wanted, 0.0, (f64::NEG_INFINITY, f64::INFINITY));
+    let moved = across.iter().zip(places).any(|(x, p)| (x - p.0).abs() > 0.05);
+    let aside = if moved { ASIDE_MM * k } else { 0.0 };
+    for (i, (x, (at, text))) in across.into_iter().zip(places).enumerate() {
+        let foot = origin + t * *at;
+        s.arrows.push(arrow(foot, t * if turned(i) { -at.signum() } else { at.signum() }, k));
+        let end = foot + out * PAST_MM;
+        let start = origin + t * x + out * (PAST_MM + aside);
+        if moved {
+            s.lines.push([end, start]);
+        }
+        let middle = start + out * (BEFORE_MM * k + text_width(text, s.text_mm) / 2.0);
+        s.others.push(DimText { text: text.clone(), at: middle, angle });
+    }
+    // The farthest is the one it is told by.
+    if let Some(DimText { text, at, angle }) = s.others.pop() {
+        (s.text, s.text_at, s.text_angle) = (text, at, angle);
+    }
+}
+
+/// A machining's note, its text's middle at `text_at`: a line under or over it, on the side of what
+/// it tells, and a leader from there to `to` — given where the leader leaves.
+fn note_drawn(s: &mut DimShape, text_at: DVec2, on: DVec2, to: impl Fn(DVec2) -> DVec2, k: f64) {
+    let half = text_width(&s.text, s.text_mm) / 2.0;
+    let side = if on.y >= text_at.y { 1.0 } else { -1.0 };
+    let y = text_at.y + side * s.text_mm * 0.8;
+    s.lines.push([DVec2::new(text_at.x - half, y), DVec2::new(text_at.x + half, y)]);
+    let from = DVec2::new(on.x.clamp(text_at.x - half, text_at.x + half), y);
+    let tip = to(from);
+    s.lines.push([from, tip]);
+    s.arrows.push(arrow(tip, tip - from, k));
+    s.grip = text_at;
+    s.text_at = text_at;
 }
 
 /// A chamfer's size as written (`len` a length's text): « 5 × 45° » — its longer leg and its
@@ -583,6 +688,13 @@ pub fn chamfer_text(c: &crate::ChamferSize, len: impl Fn(f64) -> String) -> Stri
 fn radius_text(units: &crate::Units, radius: f64, diameter: bool) -> (f64, String) {
     let (value, mark) = if diameter { (2.0 * radius, "Ø") } else { (radius, "R") };
     (value, format!("{mark} {}", units.format(value)))
+}
+
+/// The point of a run anchor `a`, found as `x`, is on along `u`: a circle's side it was picked on.
+fn run_point(x: Found, a: &Anchor, u: DVec3, placed: impl Fn(&Anchor) -> Option<DVec3>) -> DVec3 {
+    let Found::Edge(edge @ EdgeShape::Circle { centre, .. }) = x else { return x.point() };
+    let way = placed(a).map_or(0.0, |p| (p - centre).dot(u));
+    edge.farthest(if way < 0.0 { -u } else { u })
 }
 
 /// Dimension `dim` through view `r` (its subject's box centred at `centre`, in its frame), as
@@ -714,6 +826,63 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             s.text_at = text_at + dir.perp() * (text_mm * 0.8);
             s.text_angle = readable(dir.y.atan2(dir.x));
         }
+        DimKind::Run { from, points, orient, offset, steps } => {
+            let f = &sight.frame;
+            let (u, t, n) = if *orient == Orient::Vertical { (f.up, DVec2::Y, DVec2::X) } else { (f.right, DVec2::X, DVec2::Y) };
+            let origin = find(from).map_or(from.at, |x| x.point());
+            // Those still there, in order, each place once.
+            let found = points.iter().filter_map(|a| Some(run_point(doc.find(r, a)?, a, u, |a| doc.placed_at(r, a))));
+            let mut places: Vec<(f64, DVec3)> = found.map(|p| ((p - origin).dot(u), p)).collect();
+            places.sort_by(|a, b| a.0.total_cmp(&b.0));
+            places.dedup_by(|b, a| (b.0 - a.0).abs() < 1e-6);
+            orphan |= places.is_empty();
+            let o = see(origin);
+            let line = o + n * *offset;
+            let out = n * if *offset < 0.0 { -1.0 } else { 1.0 };
+            let feet: Vec<f64> = places.iter().map(|(_, p)| (see(*p) - o).dot(t)).collect();
+            let extend = |s: &mut DimShape, at: f64| {
+                if offset.abs() > GAP_MM {
+                    s.lines.push([o + t * at + out * GAP_MM, line + t * at + out * PAST_MM]);
+                }
+            };
+            s.backed = true;
+            let ends = places.first().zip(places.last()).zip(feet.first().zip(feet.last()));
+            match ends {
+                Some(((a, b), (fa, fb))) if *steps => {
+                    extend(&mut s, *fa);
+                    extend(&mut s, *fb);
+                    let (whole, count) = (b.0 - a.0, places.len() - 1);
+                    let step = whole / count.max(1) as f64;
+                    let even = count > 1 && places.windows(2).all(|w| (w[1].0 - w[0].0 - step).abs() < 1e-2);
+                    s.value = Some(whole);
+                    s.text =
+                        if even { format!("{count} × {} = {}", units.number(step), units.format(whole)) } else { units.format(whole) };
+                    s.grip = line + t * (fa + fb) / 2.0;
+                    linear_drawn(&mut s, line + t * *fa, line + t * *fb, t, dim, k);
+                }
+                _ => {
+                    extend(&mut s, 0.0);
+                    feet.iter().for_each(|x| extend(&mut s, *x));
+                    s.value = places.last().map(|p| p.0);
+                    let written: Vec<(f64, String)> = feet.iter().zip(&places).map(|(x, p)| (*x, units.number(p.0))).collect();
+                    run_drawn(&mut s, line, t, out, &written, k);
+                }
+            }
+        }
+        DimKind::Machining { edge, at } => {
+            let found = doc.find_hollow(r, edge, super::machinings::axes(&sight.frame), |h| super::machinings::note_text(h, 1, units));
+            let on3 = found.as_ref().map_or(edge.at, |(.., q)| *q);
+            let on = see(on3);
+            s.text = found.as_ref().map_or_else(|| "?".into(), |(h, count, _)| super::machinings::note_text(h, *count, units));
+            s.value = found.as_ref().and_then(|(h, ..)| h.depth);
+            // A hole's: to its rim, on the leader's side.
+            let radius = match found.as_ref().map(|(h, ..)| &h.form) {
+                Some(crate::kernel::hollows::Form::Round { radius, .. }) => radius * sight.per_mm(on3),
+                _ => 0.0,
+            };
+            note_drawn(&mut s, on + *at, on, |from| on + (from - on).normalize_or_zero() * radius, k);
+            orphan |= found.is_none();
+        }
         DimKind::Angle { a, b, at } => {
             let mut line = |found: Option<Found>| match found {
                 Some(Found::Edge(EdgeShape::Line { a: p, b: q })) => Some((see(p), see(q), (q - p).normalize_or_zero())),
@@ -774,7 +943,8 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
     s.unseen = unseen;
     s.apart = match &dim.kind {
         DimKind::Linear { a, b, .. } | DimKind::Angle { a, b, .. } => doc.moved_apart(r, a, b),
-        DimKind::Radius { .. } | DimKind::Chamfer { .. } => false,
+        DimKind::Run { from, points, .. } => points.iter().any(|p| doc.moved_apart(r, from, p)),
+        DimKind::Radius { .. } | DimKind::Chamfer { .. } | DimKind::Machining { .. } => false,
     };
     if orphan && !s.text.ends_with('?') {
         s.text.push_str(" ?");

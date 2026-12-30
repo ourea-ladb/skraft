@@ -321,7 +321,15 @@ impl Document {
                         crate::DimKind::Linear { a, b, offset, across, .. } => {
                             anchor_ok(a) && anchor_ok(b) && offset.is_finite() && across.is_none_or(|v| v.is_finite() && v.length() > 1e-9)
                         }
-                        crate::DimKind::Radius { edge, at, .. } | crate::DimKind::Chamfer { edge, at } => anchor_ok(edge) && finite(*at),
+                        crate::DimKind::Run { from, points, orient, offset, .. } => {
+                            matches!(orient, crate::Orient::Horizontal | crate::Orient::Vertical)
+                                && offset.is_finite()
+                                && !points.is_empty()
+                                && points.iter().chain([from]).all(anchor_ok)
+                        }
+                        crate::DimKind::Radius { edge, at, .. }
+                        | crate::DimKind::Chamfer { edge, at }
+                        | crate::DimKind::Machining { edge, at } => anchor_ok(edge) && finite(*at),
                         crate::DimKind::Angle { a, b, at } => anchor_ok(a) && anchor_ok(b) && finite(*at),
                     }
             }

@@ -17,12 +17,12 @@ const LEVEL: f64 = 1e-6;
 
 /// The farthest point along a direction: the part it is on, its vertex or circular edge, itself
 /// in the part's axes.
-struct Extreme {
-    reach: f64,
+pub(super) struct Extreme {
+    pub reach: f64,
     part: usize,
-    entity: Entity,
-    index: u32,
-    at: DVec3,
+    pub entity: Entity,
+    pub index: u32,
+    pub at: DVec3,
 }
 
 impl Document {
@@ -60,7 +60,7 @@ impl Document {
 /// The farthest point of `placed` along `dir` (unit, their subject's axes); of several, a vertex
 /// first, then the farthest `toward`, then the nearest the eye. None when a part may reach
 /// farther than its vertices and circles tell.
-fn farthest(
+pub(super) fn farthest(
     placed: &[PlacedPart],
     dir: DVec3,
     toward: DVec3,

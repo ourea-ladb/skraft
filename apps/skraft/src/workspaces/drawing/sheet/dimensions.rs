@@ -354,25 +354,34 @@ pub(super) fn picks_needed(tool: SheetTool) -> usize {
     }
 }
 
-/// A dimension's shape drawn on the sheet: its lines, arrows and text (red when an orphan);
+/// A dimension's shape drawn on the sheet: its lines, arrows, circles and texts (red when an orphan);
 /// its box on screen.
 pub(super) fn draw_dim(painter: &egui::Painter, pv: &Paperview, s: &skraft_model::drawing::dims::DimShape) -> egui::Rect {
     let color = if s.orphan { PAPER_ERROR } else { egui::Color32::from_gray(25) };
     let stroke = egui::Stroke::new((super::DIM_MM * pv.zoom).max(1.0) as f32, color);
+    for ground in s.grounds() {
+        let corners = ground.iter().map(|q| pv.to_screen(*q)).collect();
+        painter.add(egui::Shape::convex_polygon(corners, egui::Color32::WHITE, egui::Stroke::NONE));
+    }
     for [a, b] in &s.lines {
         painter.line_segment([pv.to_screen(*a), pv.to_screen(*b)], stroke);
     }
     for tri in &s.arrows {
         painter.add(egui::Shape::convex_polygon(tri.iter().map(|q| pv.to_screen(*q)).collect(), color, egui::Stroke::NONE));
     }
+    for (c, radius) in &s.circles {
+        painter.circle(pv.to_screen(*c), (radius * pv.zoom) as f32, egui::Color32::WHITE, stroke);
+    }
     let font = egui::FontId::proportional((s.text_mm * pv.zoom).max(1.0) as f32);
-    let galley = painter.layout_no_wrap(s.text.clone(), font, color);
-    // Turned about its middle, with what places it; the screen's y down.
-    let angle = -s.text_angle as f32 + pv.angle();
-    let rot = egui::emath::Rot2::from_angle(angle);
-    let centre = pv.to_screen(s.text_at);
-    let pos = centre - rot * (galley.size() / 2.0);
-    painter.add(egui::epaint::TextShape::new(pos, galley, color).with_angle(angle));
+    for t in s.texts() {
+        let galley = painter.layout_no_wrap(t.text, font.clone(), color);
+        // Turned about its middle, with what places it; the screen's y down.
+        let angle = -t.angle as f32 + pv.angle();
+        let rot = egui::emath::Rot2::from_angle(angle);
+        let centre = pv.to_screen(t.at);
+        let pos = centre - rot * (galley.size() / 2.0);
+        painter.add(egui::epaint::TextShape::new(pos, galley, color).with_angle(angle));
+    }
     let (lo, hi) = s.bounds();
     pv.rect(lo, hi).expand(4.0)
 }

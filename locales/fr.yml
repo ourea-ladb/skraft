@@ -1253,6 +1253,9 @@ drawing:
     diameter: "Cote de diamètre"
     angle: "Cote d'angle"
     chamfer: "Cote de chanfrein"
+    run: "Cotes cumulées"
+    steps: "Cote de série"
+    machining: "Note d'usinage"
     orphan: "Orpheline"
     orphan_tip: "Ce qu'elle mesurait n'existe plus dans le modèle : supprimez-la et cotez à nouveau"
     unseen: "hors champ"
@@ -1268,6 +1271,24 @@ drawing:
     arrows_auto: "Automatiques"
     arrows_inside: "Intérieures"
     arrows_outside: "Extérieures"
+  # What a machining is, on a sheet (docs/ui/drawing.md#machining-dimensions); `size` of a groove,
+  # a rabbet or a pocket comes with a space before it, or empty when it has no plain size.
+  machining:
+    hole: "Ø%{size} prof. %{depth}"
+    hole_through: "Ø%{size} traversant"
+    far_side: "(côté opposé)"
+    groove: "Rainure%{size} prof. %{depth}"
+    groove_plural: "%{count} rainures%{size} prof. %{depth}"
+    rabbet: "Feuillure%{size} prof. %{depth}"
+    rabbet_plural: "%{count} feuillures%{size} prof. %{depth}"
+    pocket: "Poche%{size} prof. %{depth}"
+    pocket_plural: "%{count} poches%{size} prof. %{depth}"
+    notch: "Encoche %{size}"
+    notch_plural: "%{count} encoches %{size}"
+    opening: "Ouverture %{size} traversante"
+    opening_plural: "%{count} ouvertures %{size} traversantes"
+    opening_shaped: "Ouverture traversante"
+    opening_shaped_plural: "%{count} ouvertures traversantes"
   # The marks of the parts of a view (docs/ui/drawing.md#part-marks).
   marks:
     there: "Cette vue a déjà ses repères, masqués ou verrouillés"
@@ -3431,6 +3452,8 @@ lay_out:
   dims: "Cotes"
   dims_overall: "Encombrement"
   dims_overall_tip: "Longueur, largeur et épaisseur d'une pièce ; largeur, hauteur et profondeur d'un ensemble"
+  dims_machinings: "Encombrement et usinages"
+  dims_machinings_tip: "En plus, sur une feuille d'une seule pièce : où sont ses trous, ses rainures, ses poches et ses encoches depuis le coin en bas à gauche, leur diamètre et leur profondeur"
   dims_none: "Aucune"
   sheet_title: "Titre"
   sheet_title_tip: "Le nom de la feuille, écrit en haut ; vide : pas de titre"

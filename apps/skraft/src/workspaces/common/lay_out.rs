@@ -10,8 +10,8 @@ pub struct LayOut {
     /// Each sheet's name written at its top.
     pub titled: bool,
     pub views: ViewsAsked,
-    /// The overall dimensions, on three views only.
-    pub dims: bool,
+    /// On three views only.
+    pub dims: DimsAsked,
     pub marks: MarksAsked,
     pub table: TableAsked,
     /// The presentation its sheets go to; none: a new one.
@@ -32,6 +32,14 @@ pub enum ViewsAsked {
     /// A view and two projected from it.
     Three,
     ThreeAndIso,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DimsAsked {
+    None,
+    Overall,
+    /// The overall ones, and where and what a part's machinings are.
+    Machinings,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

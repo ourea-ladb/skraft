@@ -183,12 +183,9 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
             ElementKind::PartsTable(skraft_model::PartsTable { text: Some(size), ..t.clone() })
         }
         // A linear dimension's line across itself, as far as the pointer went that way.
-        (ElementKind::Dimension(dim @ Dimension { kind: DimKind::Linear { a, b, orient, across, diameter, .. }, .. }), Handle::Dim)
-            if let Some(l) = &g.line =>
-        {
+        (ElementKind::Dimension(dim), Handle::Dim) if let Some(l) = &g.line => {
             let offset = l.offset + (p - g.start).dot(l.normal);
-            let kind = DimKind::Linear { a: a.clone(), b: b.clone(), orient: *orient, offset, across: *across, diameter: *diameter };
-            ElementKind::Dimension(Dimension { kind, ..dim.clone() })
+            ElementKind::Dimension(Dimension { kind: dim.kind.with_offset(offset), ..dim.clone() })
         }
         (kind @ ElementKind::Dimension(_), Handle::Dim) => kind.dragged(p - g.start),
         (ElementKind::Marks(m), Handle::Mark) if let Some((mark, origin)) = &g.mark => ElementKind::Marks(m.with_moved(mark, p - *origin)),
@@ -310,8 +307,10 @@ pub(super) fn measure_of(g: &Grip) -> Option<Measure> {
         (ElementKind::Text { size, .. }, Handle::Size) => lengths(t!("drawing.vcb.height"), vec![*size]),
         (ElementKind::PartsTable(t), Handle::Size) => lengths(t!("drawing.vcb.text_height"), vec![t.text_mm()]),
         (ElementKind::Dimension(dim), Handle::Dim) => match &dim.kind {
-            DimKind::Linear { offset, .. } => lengths(t!("drawing.vcb.distance"), vec![*offset]),
-            DimKind::Radius { at, .. } | DimKind::Chamfer { at, .. } => lengths(t!("drawing.vcb.distance"), vec![at.length()]),
+            DimKind::Linear { offset, .. } | DimKind::Run { offset, .. } => lengths(t!("drawing.vcb.distance"), vec![*offset]),
+            DimKind::Radius { at, .. } | DimKind::Chamfer { at, .. } | DimKind::Machining { at, .. } => {
+                lengths(t!("drawing.vcb.distance"), vec![at.length()])
+            }
             DimKind::Angle { at, .. } => lengths(t!("drawing.vcb.radius"), vec![at.length()]),
         },
         _ => None,
@@ -406,16 +405,11 @@ pub(super) fn typed_kind(g: &Grip, text: &str, units: &skraft_model::Units) -> R
         }
         (ElementKind::Dimension(dim), Handle::Dim, Some(vcb)) => {
             let d = lengths(vcb)?[0];
-            let kind = match &dim.kind {
-                DimKind::Linear { a, b, orient, across, diameter, .. } => {
-                    DimKind::Linear { a: a.clone(), b: b.clone(), orient: *orient, offset: d, across: *across, diameter: *diameter }
-                }
-                DimKind::Radius { edge, diameter, at } => {
-                    DimKind::Radius { edge: edge.clone(), diameter: *diameter, at: at.normalize_or(DVec2::X) * d.abs() }
-                }
-                DimKind::Angle { a, b, at } => DimKind::Angle { a: a.clone(), b: b.clone(), at: at.normalize_or(DVec2::X) * d.abs() },
-                DimKind::Chamfer { edge, at } => DimKind::Chamfer { edge: edge.clone(), at: at.normalize_or(DVec2::X) * d.abs() },
-            };
+            let mut kind = dim.kind.clone();
+            match kind.place_mut() {
+                skraft_model::DimAt::Line(_, offset) => *offset = d,
+                skraft_model::DimAt::Point(at) => *at = at.normalize_or(DVec2::X) * d.abs(),
+            }
             Ok(ElementKind::Dimension(skraft_model::Dimension { kind, ..dim.clone() }))
         }
         _ => Err(refused()),
