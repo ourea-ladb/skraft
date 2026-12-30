@@ -335,6 +335,11 @@ fn samples() -> Vec<Sample> {
             let texture = Texture { image: image.id(), size: [600.0, 300.0], rotation: 0.0 };
             Operation::SetTexture { material: oak(h), texture: Some(texture), image: Some(image), color: Some([10, 20, 30]) }
         },
+        |h| Operation::SetCore {
+            material: oak(h),
+            core: Some(Core { color: [120, 90, 60], texture: None, tinted: false, uniform: false }),
+            image: None,
+        },
         |_| {
             let mut other = History::new(Document::new());
             oak(&mut other);

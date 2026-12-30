@@ -495,7 +495,7 @@ impl Document {
             if id.0 >= self.next_id {
                 return Err(Error::File(FileError::BadMaterialId(*id)));
             }
-            if m.texture().is_some_and(|t| !t.is_valid() || !self.assets.contains_key(&t.image)) {
+            if m.textures().any(|t| !t.is_valid() || !self.assets.contains_key(&t.image)) || m.core().is_some() && !m.kind().has_core() {
                 return Err(Error::File(FileError::BadTexture(*id)));
             }
             // A sequence lays coats of the catalog, never sequences (docs/decisions/0057).

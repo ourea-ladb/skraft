@@ -688,7 +688,7 @@ impl SkraftApp {
                     self.ctx.request_repaint();
                 }
             }
-            Action::PickTexture(m) => file::pick_texture(doc.id, m, &self.inbox, &self.ctx),
+            Action::PickTexture(m, slot) => file::pick_texture(doc.id, m, slot, &self.inbox, &self.ctx),
             Action::SetMaterialKind(m, kind) => {
                 let _ = e.apply(material_kind_op(&self.prefs, e.document(), m, kind));
             }

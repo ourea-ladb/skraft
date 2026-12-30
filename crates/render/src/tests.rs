@@ -1851,7 +1851,10 @@ fn placements_off_the_view_are_left_out_and_only_those() {
 /// (docs/render/look.md#still-image): a placement's texture axes, a box grown.
 #[test]
 fn the_fingerprint_follows_textures_and_grown_boxes() {
-    let batch = |texture: Option<DMat4>| [Batch::new(1, vec![Placement { texture, ..Placement::new(DMat4::IDENTITY) }])];
+    let batch = |to_part: Option<DMat4>| {
+        let texture = to_part.map(|to_part| TextureFrame { to_part, part: 1 });
+        [Batch::new(1, vec![Placement { texture, ..Placement::new(DMat4::IDENTITY) }])]
+    };
     let plain = batch(None);
     let turned = batch(Some(DMat4::from_rotation_z(1.0)));
     let print = |b: &[Batch], boxes: &[BoxOutline]| fingerprint(&flat_frame(b, &[], boxes, &[]), [64, 64], 0);
@@ -1925,4 +1928,89 @@ fn a_block_casts_its_shadow() {
     assert!(a.abs_diff(b) < 10, "no shadow without the option: {a}, {b}");
     let [a, b] = seen(true, Some(Section { origin: DVec3::new(0.0, 0.0, 10.0), normal: DVec3::Z }));
     assert!(a.abs_diff(b) < 10, "no shadow from what is cut away: {a}, {b}");
+}
+
+/// Where a material shows its core (docs/render/look.md#cores), in colours: a sheet's face is
+/// its own, its edges and the bottom of its groove the core's; solid wood's end is, its long
+/// edge not.
+#[test]
+fn a_core_shows_where_the_material_is_cut() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    // Is the middle of the view, looking at `target` along `dir`, green (the core's)?
+    let mut core_at = |place: f32, size: DVec3, target: DVec3, dir: DVec3| {
+        let mut r = Renderer::new(&device);
+        let slab = Solid::new_box(-size / 2.0, size).unwrap().mesh().unwrap();
+        r.set_mesh(&device, 1, 1, &[Part { id: 1, mesh: &slab, face_paint: &[] }]);
+        let up = if dir.z.abs() > 0.5 { DVec3::Y } else { DVec3::Z };
+        let view = glam::dcamera::rh::view::look_at_mat4(target - dir * 30.0, target, up);
+        let palette = [[0.8, 0.05, 0.05, 1.0]];
+        let cores = [[NO_TEXTURE, [0.05, 0.8, 0.05, place], [1.0, 1.0, 1.0, 0.0]]];
+        let p = Placement { material: 0, ..Placement::new(DMat4::IDENTITY) };
+        let (px, _) = shot(&mut r, &device, &queue, view, p, Style { palette: &palette, cores: &cores, ..Style::default() });
+        let c = pixel(&px, SIZE[0], SIZE[0] / 2, SIZE[1] / 2);
+        assert!(c[0].abs_diff(c[1]) > 60, "neither: {c:?}");
+        c[1] > c[0]
+    };
+    let slab = DVec3::new(40.0, 30.0, 10.0);
+    let (top, side, end) = (DVec3::Z * 5.0, DVec3::Y * -15.0, DVec3::X * 20.0);
+    let at = |place, core_at: &mut dyn FnMut(f32, DVec3, DVec3, DVec3) -> bool| {
+        [core_at(place, slab, top, DVec3::NEG_Z), core_at(place, slab, side, DVec3::Y), core_at(place, slab, end, DVec3::NEG_X)]
+    };
+    assert_eq!(at(CORE_SHEET, &mut core_at), [false, true, true], "a sheet");
+    assert_eq!(at(CORE_END_GRAIN, &mut core_at), [false, false, true], "solid wood");
+    assert_eq!(at(0.0, &mut core_at), [false; 3], "no core");
+}
+
+/// A flat sheet's outer planes, none for a bent one: a core shows but on them.
+#[test]
+fn only_a_flat_sheet_has_outer_planes_for_its_core() {
+    let v =
+        |x: f32, z: f32| [Vertex { pos: [x, 0.0, z], normal: [0.0; 3], paint: 0 }, Vertex { pos: [x, 9.0, z], normal: [0.0; 3], paint: 0 }];
+    let strip = |points: &[(f32, f32)]| {
+        let vertices: Vec<Vertex> = points.iter().flat_map(|(x, z)| v(*x, *z)).collect();
+        let quads = (0..points.len() as u32 - 1).flat_map(|k| [2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 1, 2 * k + 3, 2 * k + 2]);
+        outer_planes(&vertices, &quads.collect::<Vec<u32>>(), (Vec3::new(-9.0, 0.0, -2.0), Vec3::new(9.0, 9.0, 2.0)))
+    };
+    assert_eq!(strip(&[(-9.0, -2.0), (9.0, -2.0), (9.0, 2.0), (-9.0, 2.0)]), [-2.0, 2.0]);
+    let arc: Vec<(f32, f32)> =
+        (0..=20).map(|k| (k as f32 / 20.0 * std::f32::consts::PI).sin_cos()).map(|(s, c)| (9.0 * c, 4.0 * s - 2.0)).collect();
+    assert_eq!(strip(&arc), [0.0; 2]);
+}
+
+/// A groove's bottom shows its core's colour, or its image when it is alike in every direction
+/// (docs/render/look.md#cores); an edge its image either way.
+#[test]
+fn a_uniform_core_shows_its_image_on_a_groove_s_bottom() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let mut r = Renderer::new(&device);
+    // A sheet 10 thick, half of its top 4 lower: a rebate, its bottom at 1.
+    let low = Solid::new_box(DVec3::new(-20.0, -15.0, -5.0), DVec3::new(20.0, 30.0, 6.0)).unwrap().mesh().unwrap();
+    let high = Solid::new_box(DVec3::new(0.0, -15.0, -5.0), DVec3::new(20.0, 30.0, 10.0)).unwrap().mesh().unwrap();
+    r.set_mesh(&device, 1, 1, &[Part { id: 1, mesh: &low, face_paint: &[] }, Part { id: 2, mesh: &high, face_paint: &[] }]);
+    // The image blue, the core's colour green.
+    let blue: Vec<u8> = [10, 10, 230, 255].repeat((TEXTURE_SIZE * TEXTURE_SIZE) as usize);
+    let levels = texture_levels(blue);
+    r.set_textures(&device, &queue, &[(7, levels.as_slice())]);
+    let palette = [[0.8, 0.05, 0.05, 1.0]];
+    let mut seen = |uniform: f32, target: DVec3, dir: DVec3| {
+        let up = if dir.z.abs() > 0.5 { DVec3::Y } else { DVec3::Z };
+        let view = glam::dcamera::rh::view::look_at_mat4(target - dir * 30.0, target, up);
+        let cores = [[texture_entry(0, [10.0, 10.0], 0.0), [0.05, 0.8, 0.05, CORE_SHEET], [1.0, 1.0, 1.0, uniform]]];
+        let p = Placement { material: 0, ..Placement::new(DMat4::IDENTITY) };
+        let (px, _) = shot(&mut r, &device, &queue, view, p, Style { palette: &palette, cores: &cores, ..Style::default() });
+        let c = pixel(&px, SIZE[0], SIZE[0] / 2, SIZE[1] / 2);
+        ["red", "green", "blue"][(0..3).max_by_key(|k| c[*k]).unwrap()]
+    };
+    let (bottom, top, edge) = (DVec3::new(-10.0, 0.0, 1.0), DVec3::new(10.0, 0.0, 5.0), DVec3::new(10.0, -15.0, 0.0));
+    for (uniform, at_bottom) in [(0.0, "green"), (1.0, "blue")] {
+        assert_eq!(seen(uniform, bottom, DVec3::NEG_Z), at_bottom, "bottom, {uniform}");
+        assert_eq!(seen(uniform, top, DVec3::NEG_Z), "red", "top, {uniform}");
+        assert_eq!(seen(uniform, edge, DVec3::Y), "blue", "edge, {uniform}");
+    }
 }

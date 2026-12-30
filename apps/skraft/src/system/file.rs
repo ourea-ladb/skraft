@@ -10,6 +10,8 @@ use std::sync::{Arc, Mutex};
 use skraft_i18n::t;
 use skraft_model::Document;
 
+use skraft_tools::texture::LookSlot;
+
 use crate::docs::DocId;
 
 pub use skraft_model::EXTENSION;
@@ -39,7 +41,7 @@ pub enum Outcome {
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     Unsupported { name: String },
     /// An image picked for the texture of `material`, in document `doc`.
-    TextureImage { doc: DocId, material: skraft_model::Id, bytes: Vec<u8> },
+    TextureImage { doc: DocId, material: skraft_model::Id, slot: LookSlot, bytes: Vec<u8> },
     /// A file written that is not a document's (materials exported): where.
     Written { path: String },
     /// A file exported (a drawing's PDF) written: where — to be opened from its toast.
@@ -248,7 +250,7 @@ pub fn drop_texture(file: egui::DroppedFileHandle, doc: DocId, material: skraft_
         #[cfg(target_arch = "wasm32")]
         let bytes = file.bytes_async().await;
         inbox.put(match bytes {
-            Ok(bytes) => Outcome::TextureImage { doc, material, bytes },
+            Ok(bytes) => Outcome::TextureImage { doc, material, slot: LookSlot::Faces, bytes },
             Err(error) => {
                 Outcome::ReadFailed { name: file.path().file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()), error }
             }
@@ -257,15 +259,15 @@ pub fn drop_texture(file: egui::DroppedFileHandle, doc: DocId, material: skraft_
     });
 }
 
-/// Asks for an image for the texture of `material` (document `doc`); its bytes arrive in `inbox`.
-pub fn pick_texture(doc: DocId, material: skraft_model::Id, inbox: &Inbox, ctx: &egui::Context) {
+/// Asks for an image for the texture of `material` (document `doc`) in `slot`; its bytes arrive in `inbox`.
+pub fn pick_texture(doc: DocId, material: skraft_model::Id, slot: LookSlot, inbox: &Inbox, ctx: &egui::Context) {
     let inbox = inbox.clone();
     let ctx = ctx.clone();
     spawn(async move {
         let picked = rfd::AsyncFileDialog::new().add_filter("Image", IMAGE_EXTENSIONS).pick_file().await;
         if let Some(f) = picked {
             let bytes = f.read().await;
-            inbox.put(Outcome::TextureImage { doc, material, bytes });
+            inbox.put(Outcome::TextureImage { doc, material, slot, bytes });
             ctx.request_repaint();
         }
     });

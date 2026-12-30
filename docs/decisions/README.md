@@ -107,5 +107,6 @@ state and link the records behind it.
 | 0098 | [Drawing: a view adjusted where it is on the sheet](0098-drawing-a-view-adjusted-on-the-sheet.md) | accepted (2026-12-29; built; amended 2026-12-30 by 0101) |
 | 0099 | [Drawing: the parts of a view on its sheet](0099-drawing-the-parts-of-a-view-on-its-sheet.md) | accepted (2026-12-29; built; amended 2026-12-30 by 0100 and 0101) |
 | 0100 | [Drawing: what a view shows, two filters](0100-drawing-what-a-view-shows-two-filters.md) | accepted (2026-12-30; built) |
-| 0101 | [Drawing: sheets laid out ready to use](0101-drawing-sheets-laid-out-ready-to-use.md) | accepted (2026-12-30; built; amended 2026-12-30 by 0102) |
-| 0102 | [Drawing: a part's machinings dimensioned](0102-drawing-a-part-s-machinings-dimensioned.md) | accepted (2026-12-30; built) |
+| 0101 | [Drawing: sheets laid out ready to use](0101-drawing-sheets-laid-out-ready-to-use.md) | accepted (2026-12-30; built; amended 2026-12-30 by 0103) |
+| 0102 | [Materials have a core, shown where they are cut](0102-materials-have-a-core.md) | accepted (2026-12-30; built) |
+| 0103 | [Drawing: a part's machinings dimensioned](0103-drawing-a-part-s-machinings-dimensioned.md) | accepted (2026-12-30; built) |

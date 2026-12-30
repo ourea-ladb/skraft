@@ -62,6 +62,7 @@ const APART: &[&str] = &[
     "DeleteMaterial",
     "PurgeMaterials",
     "SetTexture",
+    "SetCore",
     "ImportMaterials",
     "PaintParts",
     "PaintPart",

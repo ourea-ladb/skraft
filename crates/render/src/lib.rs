@@ -101,6 +101,18 @@ pub const NO_OVERLAY: [[f32; 4]; 2] = [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.0
 /// A palette entry without texture ([`Style::textures`]).
 pub const NO_TEXTURE: [f32; 4] = [-1.0, 0.0, 0.0, 0.0];
 
+/// What a palette entry shows where its material is cut ([`Style::cores`],
+/// docs/render/look.md#cores): its texture ([`texture_entry`], [`NO_TEXTURE`]); its colour
+/// (linear RGB: without a texture, and on a groove's bottom) and where it shows ([`CORE_SHEET`],
+/// [`CORE_END_GRAIN`]); what its texture is multiplied by (linear RGB), `w` 1 when a sheet
+/// shows it on its grooves' bottoms too, instead of the colour.
+pub type Core = [[f32; 4]; 3];
+pub const NO_CORE: Core = [NO_TEXTURE, [0.0; 4], [1.0, 1.0, 1.0, 0.0]];
+/// Everywhere but on the two outer planes of the thickness.
+pub const CORE_SHEET: f32 = 1.0;
+/// On the faces that cut the length.
+pub const CORE_END_GRAIN: f32 = 2.0;
+
 /// A palette entry's texture ([`Style::textures`]): the layer of its image
 /// ([`Renderer::set_textures`]), its real size (mm), its rotation (radians).
 pub fn texture_entry(layer: u32, size: [f64; 2], rotation: f64) -> [f32; 4] {
@@ -170,13 +182,22 @@ pub struct Placement {
     pub opacity: f32,
     /// From the definition's coordinates to those its texture is projected in, when they are
     /// not its own: an open part's body takes the part's (docs/render/look.md#textures).
-    pub texture: Option<DMat4>,
+    pub texture: Option<TextureFrame>,
 }
 
 impl Placement {
     pub fn new(transform: DMat4) -> Self {
         Placement { transform, tint: NO_TINT, material: NO_MATERIAL, opacity: 0.0, texture: None }
     }
+}
+
+/// The part whose texture an open part's body shows.
+#[derive(Clone, Copy, Debug)]
+pub struct TextureFrame {
+    /// From the body's mesh to the part's axes, about the centre of its mesh.
+    pub to_part: DMat4,
+    /// The part's mesh: its thickness says where a sheet's core shows.
+    pub part: u64,
 }
 
 /// One part of one placement drawn again over the scene, tinted (selection, hover).
@@ -198,7 +219,7 @@ pub struct Highlight {
     /// paint, without its edges: the face the paint tool would paint (docs/render/look.md).
     pub face: Option<u32>,
     /// As [`Placement::texture`].
-    pub texture: Option<DMat4>,
+    pub texture: Option<TextureFrame>,
 }
 
 /// A world-space segment, coloured (`rgb` linear; `a` mixed over the background, or, in the
@@ -496,6 +517,8 @@ pub struct Style<'a> {
     /// Each palette entry's texture ([`texture_entry`], [`NO_TEXTURE`]); entries past its end
     /// have none.
     pub textures: &'a [[f32; 4]],
+    /// Each palette entry's [`Core`]; entries past its end have none.
+    pub cores: &'a [Core],
     /// Each palette entry's finish (docs/render/look.md#palette-and-materials): two per
     /// entry, `A` then `B` (rgb), what is under (its colour or texture) shown as `A·x + B`;
     /// entries past its end have none ([`NO_OVERLAY`]).
@@ -530,6 +553,7 @@ impl Default for Style<'_> {
             grid: [0.3, 0.3, 0.3],
             palette: &[],
             textures: &[],
+            cores: &[],
             overlays: &[],
             edges: true,
             silhouettes: true,
@@ -775,7 +799,8 @@ struct InstanceRaw {
     model: [[f32; 4]; 4],
     normal: [[f32; 4]; 3],
     tint: [f32; 4],
-    material: u32,
+    /// The palette entry, then the bits of the part's outer planes ([`GpuMesh::outer`]).
+    material: [u32; 3],
     /// From the mesh's (recentred) coordinates to those of its texture's projection
     /// ([`texture_axes`]).
     texture: [[f32; 4]; 3],
@@ -793,11 +818,28 @@ fn texture_axes(texture: Option<&DMat4>, origin: DVec3) -> [[f32; 4]; 3] {
     [c(m.x_axis, m.w_axis.x), c(m.y_axis, m.w_axis.y), c(m.z_axis, m.w_axis.z)]
 }
 
+/// [`GpuMesh::outer`] of these triangles, `(lo, hi)` their bounds.
+fn outer_planes(vertices: &[Vertex], indices: &[u32], (lo, hi): (Vec3, Vec3)) -> [f32; 2] {
+    /// The least share of a flat sheet's faces its outer planes are; a bent one's touch them
+    /// along lines.
+    const OUTER_SHARE: f32 = 0.1;
+    let (mut outer, mut all) = (0.0, 0.0);
+    for t in indices.chunks_exact(3) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from_array(vertices[i as usize].pos));
+        let area = (b - a).cross(c - a).length();
+        all += area;
+        if [a, b, c].iter().all(|p| p.z > hi.z - 0.02) || [a, b, c].iter().all(|p| p.z < lo.z + 0.02) {
+            outer += area;
+        }
+    }
+    if outer > OUTER_SHARE * all { [lo.z, hi.z] } else { [0.0; 2] }
+}
+
 impl InstanceRaw {
     /// `model_view`: from the mesh's (recentred) coordinates to the camera's, in `f64`;
     /// `opacity`: a ghost's, over the ghosts' (carried in the normal matrix's spare `w`);
     /// `key`: its mesh's, which chooses its section caps' hatch ([`hatch_of`]).
-    fn new(model_view: &DMat4, tint: Tint, material: u32, opacity: f32, key: u64, texture: [[f32; 4]; 3]) -> Self {
+    fn new(model_view: &DMat4, tint: Tint, material: [u32; 3], opacity: f32, key: u64, texture: [[f32; 4]; 3]) -> Self {
         let linear = DMat3::from_mat4(*model_view);
         let n = linear.inverse().transpose();
         let c = |v: DVec3, w: f64| [v.x as f32, v.y as f32, v.z as f32, w as f32];
@@ -957,6 +999,10 @@ struct GpuMesh {
     /// The box holding its vertices and edges, relative to `origin`: an occurrence whose box
     /// lies off the view is not drawn ([`in_view`]). None: nothing to draw.
     bounds: Option<(Vec3, Vec3)>,
+    /// The heights along its blue axis of its two outer planes, relative to `origin`, when it is
+    /// a flat sheet's (they are a real share of its faces), else 0 both: where a sheet's core
+    /// shows ([`CORE_SHEET`]).
+    outer: [f32; 2],
 }
 
 struct Target {
@@ -1329,7 +1375,7 @@ fn create_pipeline(
 const INSTANCE_ATTRS: [wgpu::VertexAttribute; 12] = wgpu::vertex_attr_array![
     4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4,
     8 => Float32x4, 9 => Float32x4, 10 => Float32x4, 11 => Float32x4,
-    12 => Uint32, 13 => Float32x4, 14 => Float32x4, 15 => Float32x4
+    12 => Uint32x3, 13 => Float32x4, 14 => Float32x4, 15 => Float32x4
 ];
 
 /// A placement of a part's mesh ([`InstanceRaw`]), stepped per instance.
@@ -1897,6 +1943,7 @@ impl Renderer {
             .fold(None, |b: Option<(Vec3, Vec3)>, p| Some(b.map_or((p, p), |(lo, hi)| (lo.min(p), hi.max(p)))));
         let mesh = GpuMesh {
             bounds,
+            outer: bounds.map_or([0.0; 2], |b| outer_planes(&vertices, &indices, b)),
             revision,
             origin,
             vertices: buffer("vertices", bytemuck::cast_slice(&vertices), wgpu::BufferUsages::VERTEX),
@@ -1908,6 +1955,13 @@ impl Renderer {
         };
         self.meshes.insert(key, mesh);
         self.generation += 1;
+    }
+
+    /// `material` with [`GpuMesh::outer`] of the mesh `key` (none without one), as
+    /// [`InstanceRaw::material`] holds them.
+    fn cut_material(&self, material: u32, key: u64) -> [u32; 3] {
+        let [lo, hi] = self.meshes.get(&key).map_or([0.0; 2], |m| m.outer);
+        [material, lo.to_bits(), hi.to_bits()]
     }
 
     /// Drops the meshes whose key `keep` refuses.
@@ -2104,8 +2158,12 @@ impl Renderer {
         let palette: Vec<[f32; 4]> = if style.palette.is_empty() { vec![[0.0; 4]] } else { style.palette.to_vec() };
         // One per palette entry: the buffer is larger than what is written, and what lies past
         // it would read as the first layer.
-        let mut textures: Vec<[f32; 4]> = style.textures.to_vec();
-        textures.resize(palette.len(), NO_TEXTURE);
+        let textures: Vec<[f32; 4]> = (0..palette.len())
+            .flat_map(|i| {
+                let [core, colour, gain] = style.cores.get(i).copied().unwrap_or(NO_CORE);
+                [style.textures.get(i).copied().unwrap_or(NO_TEXTURE), core, colour, gain]
+            })
+            .collect();
         // Two per palette entry, none by default.
         let mut overlays: Vec<[f32; 4]> = style.overlays.to_vec();
         overlays.truncate(palette.len() * 2);
@@ -2173,13 +2231,21 @@ impl Renderer {
             let mesh = self.meshes.get(&b.key);
             let (bounds, at) = (mesh.and_then(|m| m.bounds), DMat4::from_translation(mesh.map_or(DVec3::ZERO, |m| m.origin)));
             let origin = mesh.map_or(DVec3::ZERO, |m| m.origin);
+            let thick = |t: Option<TextureFrame>| t.map_or(b.key, |t| t.part);
             for p in &b.placements {
                 let mv = frame.view * p.transform * at;
                 if self.cull && bounds.is_some_and(|bx| !in_view(&(proj * mv), bx, margin)) {
                     culled += 1;
                     continue;
                 }
-                raw.push(InstanceRaw::new(&mv, p.tint, p.material, p.opacity, b.key, texture_axes(p.texture.as_ref(), origin)));
+                raw.push(InstanceRaw::new(
+                    &mv,
+                    p.tint,
+                    self.cut_material(p.material, thick(p.texture)),
+                    p.opacity,
+                    b.key,
+                    texture_axes(p.texture.map(|t| t.to_part).as_ref(), origin),
+                ));
             }
             batches.push(start..raw.len() as u32);
         }
@@ -2190,7 +2256,9 @@ impl Renderer {
         let mut runs: Vec<HighlightRun> = Vec::new();
         let mut mvs: Vec<DMat4> = Vec::new();
         for chunk in frame.highlights.chunk_by(|a, b| a.key == b.key && a.part == b.part && a.ghost == b.ghost && a.face == b.face) {
-            let origin = self.meshes.get(&chunk[0].key).map_or(DVec3::ZERO, |m| m.origin);
+            let mesh = self.meshes.get(&chunk[0].key);
+            let origin = mesh.map_or(DVec3::ZERO, |m| m.origin);
+            let thick = |h: &Highlight| h.texture.map_or(h.key, |t| t.part);
             let at = DMat4::from_translation(origin);
             mvs.clear();
             mvs.extend(chunk.iter().map(|h| frame.view * h.transform * at));
@@ -2203,19 +2271,27 @@ impl Renderer {
                 Some(_) if h.material == NO_MATERIAL => FORCED | (NO_MATERIAL >> 2),
                 Some(_) => FORCED | h.material,
             };
-            raw.extend(
-                chunk.iter().zip(&mvs).map(|(h, mv)| {
-                    InstanceRaw::new(mv, h.face_tint, face_material(h), 0.0, h.key, texture_axes(h.texture.as_ref(), origin))
-                }),
-            );
+            raw.extend(chunk.iter().zip(&mvs).map(|(h, mv)| {
+                InstanceRaw::new(
+                    mv,
+                    h.face_tint,
+                    self.cut_material(face_material(h), thick(h)),
+                    0.0,
+                    h.key,
+                    texture_axes(h.texture.map(|t| t.to_part).as_ref(), origin),
+                )
+            }));
             let edges = raw.len() as u32;
-            raw.extend(
-                chunk
-                    .iter()
-                    .zip(&mvs)
-                    .filter(|(h, _)| h.edge_tint[3] > 0.0)
-                    .map(|(h, mv)| InstanceRaw::new(mv, h.edge_tint, h.material, 0.0, h.key, texture_axes(h.texture.as_ref(), origin))),
-            );
+            raw.extend(chunk.iter().zip(&mvs).filter(|(h, _)| h.edge_tint[3] > 0.0).map(|(h, mv)| {
+                InstanceRaw::new(
+                    mv,
+                    h.edge_tint,
+                    self.cut_material(h.material, thick(h)),
+                    0.0,
+                    h.key,
+                    texture_axes(h.texture.map(|t| t.to_part).as_ref(), origin),
+                )
+            }));
             runs.push(HighlightRun {
                 key: chunk[0].key,
                 part: chunk[0].part,
@@ -2852,10 +2928,11 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
             self.f(v.y);
             self.f(v.z);
         }
-        fn om(&mut self, m: &Option<DMat4>) {
+        fn om(&mut self, m: &Option<TextureFrame>) {
             m.is_some().hash(&mut self.0);
-            if let Some(m) = m {
-                self.m(m);
+            if let Some(TextureFrame { to_part, part }) = m {
+                self.m(to_part);
+                part.hash(&mut self.0);
             }
         }
     }
@@ -2894,6 +2971,7 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
         grid: grid_color,
         palette,
         textures,
+        cores,
         overlays,
         edges,
         silhouettes,
@@ -2916,6 +2994,10 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
         for c in colors.iter() {
             h.fs(c);
         }
+    }
+    cores.len().hash(&mut h.0);
+    for c in cores.iter().flatten() {
+        h.fs(c);
     }
     edges.hash(&mut h.0);
     silhouettes.hash(&mut h.0);

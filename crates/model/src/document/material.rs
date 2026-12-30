@@ -65,6 +65,12 @@ pub enum MaterialKind {
 }
 
 impl MaterialKind {
+    /// Does it show a core where it is cut (docs/render/look.md#cores): a sheet everywhere but
+    /// on its two outer planes, solid wood on its end grain?
+    pub fn has_core(self) -> bool {
+        matches!(self, MaterialKind::Sheet | MaterialKind::Solid)
+    }
+
     /// The family it is a type of.
     pub fn family(self) -> Family {
         match self {
@@ -123,6 +129,16 @@ impl Material {
 
     pub fn texture(&self) -> Option<&Texture> {
         self.spec.texture()
+    }
+
+    /// What it shows where it is cut (docs/render/look.md#cores).
+    pub fn core(&self) -> Option<&Core> {
+        self.spec.core()
+    }
+
+    /// Its textures: its faces', its core's.
+    pub fn textures(&self) -> impl Iterator<Item = &Texture> {
+        self.texture().into_iter().chain(self.core().and_then(|c| c.texture.as_ref()))
     }
 
     pub fn is_sequence(&self) -> bool {
@@ -187,6 +203,8 @@ struct Item<K> {
     url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     texture: Option<Texture>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    core: Option<Core>,
     #[serde(default, skip_serializing_if = "Props::is_empty")]
     props: Props,
     #[serde(default, skip_serializing_if = "Rates::is_empty")]
@@ -220,7 +238,7 @@ impl From<CatalogFile> for Catalog {
                     name: i.name,
                     color: i.color,
                     props: i.props,
-                    spec: Spec::Material { texture: i.texture, kind: i.kind, rates: i.rates },
+                    spec: Spec::Material { texture: i.texture, core: i.core, kind: i.kind, rates: i.rates },
                     description: i.description,
                     url: i.url,
                 },
@@ -253,11 +271,11 @@ impl From<Catalog> for CatalogFile {
         for (id, m) in c.materials.into_iter().chain(c.coverings).chain(c.finishes) {
             let Material { name, color, props, spec, description, url } = m;
             match spec {
-                Spec::Material { texture, kind, rates } => {
-                    f.materials.insert(id, Item { name, color, description, url, texture, props, rates, kind });
+                Spec::Material { texture, core, kind, rates } => {
+                    f.materials.insert(id, Item { name, color, description, url, texture, core, props, rates, kind });
                 }
                 Spec::Covering { texture, kind, rates } => {
-                    f.coverings.insert(id, Item { name, color, description, url, texture, props, rates, kind });
+                    f.coverings.insert(id, Item { name, color, description, url, texture, core: None, props, rates, kind });
                 }
                 Spec::Finish(kind) => {
                     f.finishes.insert(id, FinishItem { name, color, description, url, props, kind });
@@ -372,6 +390,24 @@ fn is_zero(x: &f64) -> bool {
     *x == 0.0
 }
 
+/// What a material shows where it is cut (docs/render/look.md#cores): a sheet's core (« Âme »),
+/// solid wood's end grain (« Bois de bout »).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Core {
+    /// sRGB; its image's mean under a texture, and what the bottom of a groove shows.
+    pub color: [u8; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub texture: Option<Texture>,
+    /// Its image recoloured after the faces' colour, or their texture's mean, following it: one
+    /// image of rings for every wood.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tinted: bool,
+    /// Its image is alike in every direction (chips, not plies): a sheet shows it on the
+    /// bottom of its grooves and pockets too, not only its colour.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub uniform: bool,
+}
+
 impl Texture {
     /// Well formed: a size positive and finite, a rotation finite.
     pub fn is_valid(&self) -> bool {
@@ -407,7 +443,7 @@ impl Document {
     /// Drops the images no material uses any more.
     pub(crate) fn prune_assets(&mut self) {
         let used: BTreeSet<&str> =
-            self.materials.values().filter_map(|m| m.texture()).map(|t| t.image.as_str()).chain(self.drawing.images()).collect();
+            self.materials.values().flat_map(|m| m.textures()).map(|t| t.image.as_str()).chain(self.drawing.images()).collect();
         if self.assets.keys().any(|id| !used.contains(id.as_str())) {
             let used: BTreeSet<String> = used.into_iter().map(str::to_owned).collect();
             self.assets.retain(|id, _| used.contains(id));

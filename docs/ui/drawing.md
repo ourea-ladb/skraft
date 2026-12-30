@@ -16,7 +16,7 @@ Decision records: [Drawing: free sheets in the document, for the workshop and fo
 [Drawing: the parts of a view on its sheet](../decisions/0099-drawing-the-parts-of-a-view-on-its-sheet.md),
 [Drawing: what a view shows, two filters](../decisions/0100-drawing-what-a-view-shows-two-filters.md),
 [Drawing: sheets laid out ready to use](../decisions/0101-drawing-sheets-laid-out-ready-to-use.md),
-[Drawing: a part's machinings dimensioned](../decisions/0102-drawing-a-part-s-machinings-dimensioned.md)
+[Drawing: a part's machinings dimensioned](../decisions/0103-drawing-a-part-s-machinings-dimensioned.md)
 
 ## The drawing in the document
 
