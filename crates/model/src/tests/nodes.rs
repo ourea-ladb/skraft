@@ -848,3 +848,32 @@ fn a_node_pasted_into_another_document_keeps_its_names() {
     other.apply(set).unwrap();
     assert_eq!(other.document().part(part).unwrap().refusal_of(node), None);
 }
+
+/// An edge rounded along the mitre two other rounds make (issue #81) is named by those rounds:
+/// them taken away, its node is in error, its children's result shown as it is.
+#[test]
+fn a_round_along_another_s_mitre_is_in_error_once_that_one_is_gone() {
+    let mut h = History::new(Document::new());
+    let (target, part, board, drill) = drilled_board(&mut h);
+    let blend = |occurrences: Vec<Id>, picks: Vec<DVec3>| Operation::Blend {
+        target: target.clone(),
+        occurrences,
+        blend: Blend::Round,
+        size: 3.0,
+        picks,
+        scope: Scope::All,
+    };
+    let tops = vec![DVec3::new(100.0, 0.0, 18.0), DVec3::new(0.0, 25.0, 18.0)];
+    let inner = h.apply(blend(vec![board, drill], tops)).unwrap().body_occurrences[0];
+    // The mitre's middle: on both rounds, halfway up them.
+    let d = 3.0 * (1.0 - 0.5f64.sqrt());
+    let up = vec![DVec3::new(0.0, 0.0, 9.0), DVec3::new(d, d, 18.0 - d)];
+    let outer = h.apply(blend(vec![inner], up)).unwrap().body_occurrences[0];
+    let refusal = |h: &History| h.document().part(part).unwrap().refusal_of(outer).cloned();
+    assert!(refusal(&h).is_none(), "{:?}", refusal(&h));
+    let p = h.document().part(part).unwrap();
+    let inside = p.body_of(p.children.iter().find(|b| b.id == outer).unwrap()).children()[0].id;
+    let level = target.clone().in_composition(vec![outer]);
+    h.apply(Operation::DissolveNode { target: level, occurrence: inside, scope: Scope::All }).unwrap();
+    assert!(matches!(refusal(&h), Some(NodeRefusal::Lost(_))), "{:?}", refusal(&h));
+}

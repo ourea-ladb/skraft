@@ -520,6 +520,7 @@ pub(in crate::tools) fn axes_option(now: Axes, tips: [String; 4]) -> ToolOption 
         saved: true,
         icon: None,
         swatch: None,
+        enabled: true,
     }
 }
 
@@ -551,6 +552,7 @@ pub(in crate::tools) fn options(cx: &Cx<'_>, measures: &[Measure], mirror: bool)
             saved: true,
             icon: None,
             swatch: None,
+            enabled: true,
         },
         axes_option(
             axes(cx),
@@ -572,6 +574,7 @@ pub(in crate::tools) fn options(cx: &Cx<'_>, measures: &[Measure], mirror: bool)
             saved: true,
             icon: Some("mirror"),
             swatch: None,
+            enabled: true,
         });
     }
     out

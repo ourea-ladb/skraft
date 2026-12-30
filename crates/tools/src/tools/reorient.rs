@@ -483,6 +483,7 @@ impl Tool for ReorientTool {
             saved: true,
             icon: None,
             swatch: None,
+            enabled: true,
         }]
     }
 

@@ -749,6 +749,7 @@ fn tool_state(e: &Editor, with_preview: bool) -> Answer {
                 "key": o.key,
                 "label": o.label,
                 "value": o.value,
+                "enabled": o.enabled,
                 "choices": o.choices.iter().map(|c| c.value).collect::<Vec<_>>(),
             })
         })

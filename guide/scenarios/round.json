@@ -20,6 +20,19 @@
     { "note": "The tabletop, its two edges rounded: a round node over its blank.",
       "call": "model.geometry", "expect": { "/parts/0/volume": 4790729.2007, "/parts/0/children/0/nature": "round" } },
     { "call": "model.context.select", "params": { "ids": [] } },
-    { "shot": "round-03-rounded" }
+    { "shot": "round-03-rounded" },
+    { "note": "Another tabletop, its corners rounded 60: its top's outline runs on smoothly.",
+      "call": "view.camera", "params": { "eye": [2900, -700, 650], "target": [2250, 200, 0] } },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [2000, 0, 0] } }, { "vcb": "600;400" }, { "vcb": "20" }, { "tool": "round" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [2000, 0, 10] } }, { "click": { "at": [2600, 0, 10] } }, { "click": { "at": [2600, 400, 10] } }] } },
+    { "note": "The fourth corner, behind: seen from there, then back.",
+      "call": "view.camera", "params": { "eye": [1600, 1100, 650], "target": [2250, 200, 0] } },
+    { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [2000, 400, 10] } }, { "vcb": "60" }, { "key": { "name": "enter" } }] } },
+    { "call": "view.camera", "params": { "eye": [2900, -700, 650], "target": [2250, 200, 0] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "One of its edges under the cursor: the whole outline lit.",
+      "call": "tool.input", "params": { "inputs": [{ "vcb": "6" }, { "hover": { "at": [2300, 0, 20] } }] } },
+    { "shot": "round-05-tangent", "around": "view" }
   ]
 }

@@ -86,7 +86,7 @@ pub fn context_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Act
             if !std::mem::take(&mut first) {
                 ui.separator();
             }
-            choice_option(ui, o, false, true, actions);
+            choice_option(ui, o, false, actions);
         }
         if shows_part_scope(editor) {
             option_group(ui, &mut first, &t!("tool.boolean.option.scope"), &t!("option_bar.part_scope_tip"));
@@ -296,7 +296,7 @@ fn group_bar(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<Ac
             group_label(ui, &o.label, &o.tip);
             field_option(ui, editor, o, actions);
         }
-        Group::Choice(o) => choice_option(ui, o, editor.tool_lists_choices(), editor.tool_option_enabled(o.key), actions),
+        Group::Choice(o) => choice_option(ui, o, editor.tool_lists_choices(), actions),
         Group::Toggles(toggles) => {
             toggle_row(ui, toggles, actions);
         }
@@ -342,11 +342,10 @@ fn group_menu(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<A
         Group::Choice(o) => {
             let OptionValue::Choice(current) = &o.value else { return };
             ui.label(crate::kit::style::caption(&o.label)).tip(&o.tip);
-            let enabled = editor.tool_option_enabled(o.key);
             for c in &o.choices {
                 let mut entry = MenuEntry::new(&c.label)
                     .selected(current == c.value)
-                    .enabled(enabled)
+                    .enabled(o.enabled)
                     .tip(&c.tip)
                     .handle(format!("option:{}:{}", o.key, c.value));
                 if let Some(image) = icon(c.icon) {
@@ -443,7 +442,7 @@ const COUNT_FIELD: f32 = 38.0;
 /// A choice option: its name, then its values as a segmented control — a drop-down list when
 /// the tool lists its choices (`listed`) — (nothing for another kind); greyed, its value kept,
 /// when it does not apply now (not `enabled`).
-fn choice_option(ui: &mut egui::Ui, o: &ToolOption, listed: bool, enabled: bool, actions: &mut Vec<Action>) {
+fn choice_option(ui: &mut egui::Ui, o: &ToolOption, listed: bool, actions: &mut Vec<Action>) {
     let OptionValue::Choice(current) = &o.value else { return };
     group_label(ui, &o.label, &o.tip);
     if listed {
@@ -463,7 +462,8 @@ fn choice_option(ui: &mut egui::Ui, o: &ToolOption, listed: bool, enabled: bool,
         }
         return;
     }
-    let segments: Vec<_> = o.choices.iter().map(|c| Segment::new(&c.label, &c.tip, c.icon, current == c.value).enabled(enabled)).collect();
+    let segments: Vec<_> =
+        o.choices.iter().map(|c| Segment::new(&c.label, &c.tip, c.icon, current == c.value).enabled(o.enabled)).collect();
     if let Some(c) =
         segmented(ui, egui::Id::unique(("option_bar", o.key)), &segments, |i| format!("option:{}:{}", o.key, o.choices[i].value))
     {

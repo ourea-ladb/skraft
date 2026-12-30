@@ -95,7 +95,7 @@ pub use shared::{KernelHandle, SharedKernel};
 pub use skp::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart, SkpTexture};
 pub use skp_export::{SkpExport, SkpImage, SkpRelease, SkpUnits};
 pub use slab::{Bound, SLAB_CUT, SLAB_SOURCE, SlabNames};
-pub use snaps::{Plane, SnapCurve, SnapEdge, Snaps};
+pub use snaps::{Join, Plane, SnapCurve, SnapEdge, Snaps};
 /// SolidCore's record (the B-rep as data), for what reads a solid's edges and faces.
 pub use solidcore_record as record;
 pub use step::{StepBody, StepExcluded, StepImport, StepInstance, StepProduct};

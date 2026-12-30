@@ -82,7 +82,7 @@ polygon, not the circle):
 The polygon from its side is the polygon's own (`Polygon::on_side`): the side's middle, the
 centre R cos(π/n) across it, a corner at the first end; it then goes through the same
 `primitive`. « Mesure » and « Point » mean nothing there — the length is the side's, its ends
-corners —: they stay in the bar greyed (`Round::option_enabled`, [Tool option
+corners —: they stay in the bar greyed (`ToolOption::enabled`, [Tool option
 bar](../ui/interface.md#tool-option-bar)). « Base » comes after them: Tab cycles the first
 choice that applies, « Mesure » in the centre's steps, « Base » in these.
 

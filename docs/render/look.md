@@ -206,7 +206,8 @@ symbols the code writes, and of Greek.
   encloses (left to right) or touches (right to left) is painted when it is released (one
   step); Esc drops it. `Operation::PaintParts { targets, layer, material, scope }`, the targets
   by their paths from the root.
-  - **Scope** (« Portée », painting parts; hidden for a part placed once, as the other tools'):
+  - **Scope** (« Portée », painting parts; greyed for a part placed once, as the other tools', and
+    painting faces, a face being painted on every copy):
     « Tous les exemplaires ×n » paints the parts' definitions, so every copy; « Celui-ci »
     paints only the placements aimed at: a part some of whose placements are not painted gets
     a copy for those that are (`Document::paint_parts`) — an occurrence all of whose placements
@@ -318,7 +319,7 @@ An edge joining two faces that run on without an angle — a round and the faces
 rounds in a row — is drawn softer than a sharp one: it tells where a face ends without
 drawing a crease the eye would read as one.
 
-- **Which edges** (the kernel, `smooth_edges` in `engine.rs`, with the display mesh):
+- **Which edges** (the kernel, `edge_joins` in `engine.rs`, with the display mesh):
   a drawn edge between two distinct faces whose normals, at each of its points, differ by
   0.1° at most (`TANGENT_ANGLE`: strict, a slight crease stays sharp). The mesher gives each
   face its own vertices with its surface's exact normal, so the edge's points are compared on

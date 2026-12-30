@@ -107,8 +107,9 @@ l'autre.
 
 Quand la pièce a plusieurs exemplaires, la **« Portée »** dit lesquels changent : « Tous les
 exemplaires » (par défaut) effile la pièce elle-même ; « Celui-ci » ne change que l'exemplaire
-cliqué, qui devient une pièce à part. Dans une pièce ouverte, la « Portée » est
-celle de la pièce, dans la carte de gauche.
+cliqué, qui devient une pièce à part. Elle est grisée sur une pièce qui n'a qu'un
+exemplaire. Dans une pièce ouverte, la « Portée » est celle de la pièce, dans la carte de
+gauche.
 
 ## Les touches
 

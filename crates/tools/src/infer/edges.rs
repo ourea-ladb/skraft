@@ -3,11 +3,11 @@
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_model::EntityPath;
-use skraft_model::kernel::{SnapCurve, Snaps};
+use skraft_model::kernel::{Join, SnapCurve, Snaps};
 
 use super::curves::{drawn, on_curve};
 use super::{APERTURE_PX, Curve, near_ray};
-use crate::camera::Camera;
+use crate::camera::{Camera, Projector, Ray};
 use crate::scene::{DisplayScene, Owner, Piece};
 
 /// An edge of a shape shown: its owner, its index in its solid's record, where it lies.
@@ -70,7 +70,7 @@ pub fn edge_at(
 ) -> Option<EdgeHit> {
     let ray = camera.ray(px, size);
     let screen = camera.projector(size);
-    let mut best: Option<(f64, EdgeHit)> = None;
+    let mut near = Vec::new();
     for (place, part, piece) in scene.inferable_where(|b| near_ray(camera, size, &ray, *b)) {
         let path = place.entity_path();
         if !keep(&Owner { path: &path, piece }) {
@@ -78,17 +78,53 @@ pub fn edge_at(
         }
         let t = &place.transform;
         for (i, e) in part.snaps.edges.iter().enumerate() {
-            let Some(p) = on_curve(&e.curve, t, &ray, &screen, px) else { continue };
-            let Some(d) = screen.project(p).map(|s| s.distance(px)) else { continue };
-            if d > APERTURE_PX || best.as_ref().is_some_and(|(b, _)| *b <= d) || !seen(scene, camera, size, p, hide) {
-                continue;
-            }
-            if let Some(h) = hit(&path, piece, t, &part.snaps, i) {
-                best = Some((d, h));
-            }
+            near.extend(Near::of(&e.curve, t, &ray, &screen, px, (place, part, piece, i)));
         }
     }
-    best.map(|(_, h)| h)
+    let (place, part, piece, i) = nearest_seen(near, &|p| seen(scene, camera, size, p, hide))?;
+    hit(&place.entity_path(), piece, &place.transform, &part.snaps, i)
+}
+
+/// An edge within the cursor's aperture.
+struct Near<T> {
+    /// How far from the cursor on screen (px), and its point there.
+    off: f64,
+    at: DVec3,
+    /// How deep that point lies along the cursor's ray.
+    depth: f64,
+    edge: T,
+}
+
+impl<T> Near<T> {
+    /// `edge`, drawn along `c` placed by `t`, when it passes within the aperture of `px`.
+    fn of(c: &SnapCurve, t: &DAffine3, ray: &Ray, screen: &Projector, px: DVec2, edge: T) -> Option<Self> {
+        let at = on_curve(c, t, ray, screen, px)?;
+        let off = screen.project(at)?.distance(px);
+        (off <= APERTURE_PX).then(|| Near { off, at, depth: (at - ray.origin).dot(ray.dir), edge })
+    }
+}
+
+/// Edges this close on screen (px) lie one under the other: the one before is taken.
+const ONE_UNDER_THE_OTHER: f64 = 0.5;
+
+/// The edge of `near` nearest the cursor that `seen` accepts; of those one under the other (a
+/// board's top and bottom edges, seen from straight above), the one nearest the eye: on an
+/// outline, nothing drawn hides the one below.
+fn nearest_seen<T>(mut near: Vec<Near<T>>, seen: &dyn Fn(DVec3) -> bool) -> Option<T> {
+    near.sort_by(|a, b| a.off.total_cmp(&b.off));
+    let mut best: Option<Near<T>> = None;
+    let mut limit = f64::INFINITY;
+    for n in near {
+        if n.off > limit {
+            break;
+        }
+        if best.as_ref().is_some_and(|b| b.depth <= n.depth) || !seen(n.at) {
+            continue;
+        }
+        limit = limit.min(n.off + ONE_UNDER_THE_OTHER);
+        best = Some(n);
+    }
+    best.map(|n| n.edge)
 }
 
 /// Is `p` seen: not cut away by the section, and nothing `keep` accepts before it on its ray?
@@ -116,25 +152,21 @@ fn outward(c: &SnapCurve, at: DVec3) -> Option<DVec3> {
             let tangent = |t: f64| -x * t.sin() + y * t.cos();
             if at.distance(SnapCurve::arc_point(center, x, y, radius, 0.0)) < 1e-6 { Some(-tangent(0.0)) } else { Some(tangent(sweep)) }
         }
-        SnapCurve::Polyline { ref points, .. } => {
-            let n = points.len();
-            if n < 2 {
-                return None;
-            }
-            if at.distance(points[0]) < 1e-6 {
-                (points[0] - points[1]).try_normalize()
-            } else {
-                (points[n - 1] - points[n - 2]).try_normalize()
-            }
-        }
+        // Its samples' chords lean off it: only the tangents its faces tell.
+        SnapCurve::Polyline { ref points, tangents, .. } => tangents[usize::from(at.distance(*points.first()?) >= 1e-6)],
     }
 }
 
+/// The most an edge may turn from running straight on into the next of its chain (2°, as
+/// SolidCraft's fillet picks: an imported arc meets its lines to its file's precision).
+const RUNS_ON: f64 = 2.0 * std::f64::consts::PI / 180.0;
+
 /// The edges of the solid `of` was hit on that run on from it tangentially, at either end,
-/// one after another (the round tools' double click): `of` first.
+/// one after another (what the round tools take in one click): `of` first. Only edges with
+/// something to round, convex or concave as the one they run on from.
 pub fn tangent_chain(scene: &DisplayScene, of: &EdgeHit) -> Vec<EdgeHit> {
     let Some(part) = scene
-        .inferable_where(|_| true)
+        .inferable_where(|(lo, hi)| of.middle.cmpge(*lo - 1.0).all() && of.middle.cmple(*hi + 1.0).all())
         .into_iter()
         .find(|(p, _, piece)| p.entity_path() == of.path && *piece == of.piece)
         .map(|(_, m, _)| m)
@@ -148,20 +180,27 @@ pub fn tangent_chain(scene: &DisplayScene, of: &EdgeHit) -> Vec<EdgeHit> {
 fn chain_in(snaps: &Snaps, of: &EdgeHit) -> Vec<EdgeHit> {
     let edges = &snaps.edges;
     let Some(start) = edges.iter().position(|e| e.id == of.edge) else { return vec![of.clone()] };
+    if edges[start].join == Join::Smooth {
+        return vec![of.clone()];
+    }
+    // The edges with something to round and their ends, read once: walked at each hover.
+    let open: Vec<(usize, Vec<DVec3>)> =
+        edges.iter().enumerate().filter(|(_, e)| e.join != Join::Smooth).map(|(i, e)| (i, e.curve.ends())).collect();
+    let alike = |a: Join, b: Join| a == b || a == Join::Unknown || b == Join::Unknown;
     let mut chain = vec![start];
-    let mut ends: Vec<DVec3> = edges[start].curve.ends();
-    while let Some(at) = ends.pop() {
-        let Some(&from) = chain.iter().find(|&&i| edges[i].curve.ends().iter().any(|e| e.distance(at) < 1e-6)) else { continue };
+    let mut ends: Vec<(usize, DVec3)> = edges[start].curve.ends().into_iter().map(|at| (start, at)).collect();
+    while let Some((from, at)) = ends.pop() {
         let Some(out) = outward(&edges[from].curve, at) else { continue };
-        // The edge leaving that end along the same tangent, not taken yet.
-        let next = (0..edges.len()).find(|&j| {
-            !chain.contains(&j)
-                && edges[j].curve.ends().iter().any(|e| e.distance(at) < 1e-6)
-                && outward(&edges[j].curve, at).is_some_and(|o| o.dot(out) < -1.0 + 1e-6)
-        });
-        if let Some(j) = next {
+        // The edge leaving that end the straightest, not taken yet.
+        let next = open
+            .iter()
+            .filter(|(j, e)| e.iter().any(|e| e.distance(at) < 1e-6) && alike(edges[from].join, edges[*j].join) && !chain.contains(j))
+            .filter_map(|(j, e)| Some((*j, e, -outward(&edges[*j].curve, at)?.dot(out))))
+            .filter(|(.., along)| *along > RUNS_ON.cos())
+            .max_by(|a, b| a.2.total_cmp(&b.2));
+        if let Some((j, e, _)) = next {
             chain.push(j);
-            ends.extend(edges[j].curve.ends().into_iter().filter(|e| e.distance(at) >= 1e-6));
+            ends.extend(e.iter().filter(|e| e.distance(at) >= 1e-6).map(|e| (j, *e)));
         }
     }
     chain.into_iter().filter_map(|i| hit(&of.path, of.piece, &of.transform, snaps, i)).collect()
@@ -182,16 +221,10 @@ impl EdgesOn<'_> {
     pub fn at(&self, scene: &DisplayScene, camera: &Camera, size: DVec2, px: DVec2, hide: &dyn Fn(&Owner<'_>) -> bool) -> Option<EdgeHit> {
         let ray = camera.ray(px, size);
         let screen = camera.projector(size);
-        let mut best: Option<(f64, usize)> = None;
-        for (i, e) in self.snaps.edges.iter().enumerate() {
-            let Some(p) = on_curve(&e.curve, &self.transform, &ray, &screen, px) else { continue };
-            let Some(d) = screen.project(p).map(|s| s.distance(px)) else { continue };
-            if d > APERTURE_PX || best.is_some_and(|(b, _)| b <= d) || !seen(scene, camera, size, p, hide) {
-                continue;
-            }
-            best = Some((d, i));
-        }
-        hit(self.path, Piece::Shape, &self.transform, self.snaps, best?.1)
+        let near = self.snaps.edges.iter().enumerate();
+        let near = near.filter_map(|(i, e)| Near::of(&e.curve, &self.transform, &ray, &screen, px, i)).collect();
+        let i = nearest_seen(near, &|p| seen(scene, camera, size, p, hide))?;
+        hit(self.path, Piece::Shape, &self.transform, self.snaps, i)
     }
 
     /// Its edges `ids` (record indices).

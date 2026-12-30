@@ -4,13 +4,14 @@
 use glam::{DAffine3, DVec2, DVec3};
 use solidcore::kernel::{Kernel, KernelOptions};
 use solidcore::primitive::api_primitives as prim;
-use solidcore_record::brep::Brep as Record;
+use solidcore_record::brep::{Brep as Record, Loop, Shell};
 
 use solidcore::kernel::CancelToken;
 use solidcore_ops::cancel;
 
 use crate::job::{Display, EARLIER, Job, JobId, JobResult, KernelService, Output, Progress, Quality, Task};
-use crate::{BooleanOp, Error, Mesh, Primitive, Result, Snaps, Solid, Stretch, is_identity};
+use crate::snaps::EdgeJoin;
+use crate::{BooleanOp, Error, Join, Mesh, Primitive, Result, Snaps, Solid, Stretch, is_identity};
 
 impl Primitive {
     pub fn build(&self) -> Result<Solid> {
@@ -301,7 +302,7 @@ impl Solid {
             let (mut m, _refused) = plan.evaluate();
             exact_ball_normals(&self.record, &mut m);
             let visible: Vec<bool> = (0..m.edges.len()).map(|i| edge_drawn(&self.record, &m, i)).collect();
-            let smooth = smooth_edges(&self.record, &m, &visible);
+            let (smooth, joins) = edge_joins(&self.record, &m, &visible);
             if let Quality::Tier(_) = quality {
                 return Ok(Display { mesh: Mesh::from_tess(&m, &visible, &smooth), snaps: Snaps::default(), bounds: None });
             }
@@ -310,7 +311,11 @@ impl Solid {
                 Quality::Preview => preview_bounds(m.positions.iter().map(|p| DVec3::new(p.x, p.y, p.z)), tol.chord, bounds),
                 Quality::Final | Quality::Tier(_) => bounds,
             };
-            Ok(Display { mesh: Mesh::from_tess(&m, &visible, &smooth), snaps: Snaps::build(&self.record, &polylines, &visible), bounds })
+            Ok(Display {
+                mesh: Mesh::from_tess(&m, &visible, &smooth),
+                snaps: Snaps::build(&self.record, &polylines, &visible, &joins),
+                bounds,
+            })
         })
     }
 }
@@ -1144,13 +1149,17 @@ fn exact_ball_normals(record: &Record, m: &mut solidcore_tess::Mesh) {
 /// the precision the mesher evaluates their normals at; a slight crease is a sharp edge.
 const TANGENT_ANGLE: f64 = 0.1 * std::f64::consts::PI / 180.0;
 
+/// A tangent join's normals, its faces', at its points; none for another edge.
+type SmoothNormals = Option<Vec<[f32; 3]>>;
+
 /// Per edge of `record`'s tessellation `m`: does it join its two faces tangentially all along —
 /// at each of its points, the normals of both faces there alike within [`TANGENT_ANGLE`]? The
 /// mesher gives each face its own vertices with its surface's exact normal, so an edge's points
 /// are vertices of both its faces. Edges not `drawn` are not looked at
 /// (docs/render/look.md#tangent-edges). Per tangent join, its faces' normal at its points
-/// (where a view sees it edge-on, it is the outline: docs/ui/drawing.md#tangent-edges).
-fn smooth_edges(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> Vec<Option<Vec<[f32; 3]>>> {
+/// (where a view sees it edge-on, it is the outline: docs/ui/drawing.md#tangent-edges). From the
+/// same normals, how each edge's faces meet and its tangents at its ends ([`EdgeJoin`]).
+fn edge_joins(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> (Vec<SmoothNormals>, Vec<EdgeJoin>) {
     // The edges' points and the faces' vertices are the same points, computed alike.
     let weld = crate::PositionKey::of_cloud(m.positions.iter().map(|p| [p.x, p.y, p.z]), 1e-9);
     let key = |p: &solidcore_record::Vec3| weld.key([p.x, p.y, p.z]);
@@ -1184,28 +1193,91 @@ fn smooth_edges(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> Ve
         }
     }
     let cos = TANGENT_ANGLE.cos();
+    let outwards = outward_faces(record);
     (0..m.edges.len())
         .map(|i| {
-            let [a, b] = pair(i).filter(|_| drawn.get(i).copied().unwrap_or(false))?;
+            let Some([a, b]) = pair(i).filter(|_| drawn.get(i).copied().unwrap_or(false)) else { return (None, EdgeJoin::default()) };
             let normal = |at: &[(u32, DVec3)], f: u32| at.iter().find(|(g, _)| *g == f).and_then(|(_, n)| n.try_normalize());
-            let mut normals = Vec::new();
-            for p in &m.edges[i] {
-                let at = faces.get(&key(p))?;
-                // A point one face has no vertex at (a pole, a degenerate side) is passed over.
-                let (Some(na), Some(nb)) = (normal(at, a), normal(at, b)) else { continue };
-                if na.dot(nb) < cos {
-                    return None;
-                }
-                normals.push(na.as_vec3().to_array());
+            // Both faces' normals at each point; none where one face has no vertex (a pole, a
+            // degenerate side): passed over.
+            let normals: Vec<Option<(DVec3, DVec3)>> =
+                m.edges[i].iter().map(|p| faces.get(&key(p)).and_then(|at| normal(at, a).zip(normal(at, b)))).collect();
+            let mut known = normals.iter().flatten().peekable();
+            if known.peek().is_some() && known.all(|(na, nb)| na.dot(*nb) >= cos) {
+                let smooth = normals.iter().flatten().map(|(na, _)| na.as_vec3().to_array()).collect();
+                return (Some(smooth), EdgeJoin { join: Join::Smooth, ..EdgeJoin::default() });
             }
-            (!normals.is_empty()).then_some(normals)
+            let points: Vec<DVec3> = m.edges[i].iter().map(|p| DVec3::new(p.x, p.y, p.z)).collect();
+            (None, sharp_join(record, i, &points, &normals, &outwards))
         })
-        .collect()
+        .unzip()
 }
+
+/// Per face of `record`, whether its surface's natural normal points out of the matter; none for
+/// a face of no shell.
+fn outward_faces(record: &Record) -> Vec<Option<bool>> {
+    let mut out = vec![None; record.faces.len()];
+    for shell in &record.shells {
+        if let Shell::Faces { faces, .. } = shell {
+            for f in faces {
+                if let Some(o) = out.get_mut(f.face as usize) {
+                    *o = Some(f.forward);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// How the faces of sharp edge `i`, drawn along `points`, meet, `normals` theirs at each point
+/// (its first face's, then its second's); [`EdgeJoin::default`] for a closed edge.
+fn sharp_join(record: &Record, i: usize, points: &[DVec3], normals: &[Option<(DVec3, DVec3)>], outwards: &[Option<bool>]) -> EdgeJoin {
+    let edge = &record.edges[i];
+    let ([s, t], n) = (edge.vertices, points.len());
+    if s == t || n < 2 {
+        return EdgeJoin::default();
+    }
+    // Along the edge at an end, out of it: square to both normals. The chord only tells the way.
+    let tangent = |k: usize, beside: usize| {
+        let (na, nb) = normals[k]?;
+        let across = na.cross(nb);
+        let out = points[k] - points[beside];
+        (across.length() > FACES_APART).then(|| across.normalize() * across.dot(out).signum())
+    };
+    let tangents = [tangent(0, 1), tangent(n - 1, n - 2)];
+    // The first face lies on the left of its loop, seen from its surface's natural normal: the
+    // edge is convex where the way into that face goes away from the second face's normal.
+    let into = || {
+        let u = edge.uses.first()?;
+        let Loop::Edges { edges } = record.faces.get(u.face as usize)?.loops.get(u.r#loop as usize)? else { return None };
+        let along = edges.get(u.position as usize)?.forward;
+        let start = DVec3::from_array(record.vertices.get(s as usize)?.point);
+        let drawn_along = points[0].distance_squared(start) <= points[n - 1].distance_squared(start);
+        let outward = (*outwards.get(u.face as usize)?)?;
+        let sign = if (along == drawn_along) == outward { 1.0 } else { -1.0 };
+        let sum: f64 = (0..n)
+            .filter_map(|k| {
+                let (na, nb) = normals[k]?;
+                let way = points[(k + 1).min(n - 1)] - points[k.saturating_sub(1)];
+                Some(na.cross(way.normalize_or_zero()).dot(nb))
+            })
+            .sum();
+        Some(sum * sign)
+    };
+    let join = match into() {
+        Some(d) if d < 0.0 => Join::Convex,
+        Some(d) if d > 0.0 => Join::Concave,
+        _ => Join::Unknown,
+    };
+    EdgeJoin { join, tangents }
+}
+
+/// The least sine between two faces' normals for them to tell the way their edge goes.
+const FACES_APART: f64 = 1e-3;
 
 impl Mesh {
     /// `drawn[i]`: is edge `i` drawn; `smooth[i]`: its normals when a tangent join.
-    fn from_tess(m: &solidcore_tess::Mesh, drawn: &[bool], smooth: &[Option<Vec<[f32; 3]>>]) -> Self {
+    fn from_tess(m: &solidcore_tess::Mesh, drawn: &[bool], smooth: &[SmoothNormals]) -> Self {
         let d = |p: &solidcore_record::Vec3| DVec3::new(p.x, p.y, p.z);
         let origin = m
             .positions

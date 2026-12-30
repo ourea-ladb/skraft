@@ -106,7 +106,10 @@ Prism's fillet grips, until they were shared).
   occurrence of its part — one option under one key for every tool that has it, each its
   default and texts ([Twins](../model/twins.md)). A tool that changes parts from outside as in
   one open (« Étirer », « Arrondir », « Chanfreiner », « Effiler ») takes `part_scope`: the open
-  part's there, else its own; `part_scope_option` leaves the option out for a part placed once.
+  part's there, else its own; `part_scope_option` greys the option over a part placed once
+  (`copies_scope_option`, « Peindre »'s too), and the other modifier then switches nothing.
+  **Why** not hidden (decided 2026-12-30): the card changed its width at each part the cursor
+  went over.
 
 ## Drawing tools
 

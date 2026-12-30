@@ -283,6 +283,7 @@ impl Tool for MoveTool {
             saved: false,
             icon: None,
             swatch: None,
+            enabled: true,
         }]
     }
 

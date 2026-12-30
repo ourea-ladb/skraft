@@ -47,10 +47,6 @@ pub trait Round: Default {
     fn on_side(&self, _b: DVec2, _left: bool) -> Option<(DVec2, DVec2)> {
         None
     }
-    /// Does its option `key` apply now (greyed otherwise, [`Tool::option_enabled`])?
-    fn option_enabled(&self, _key: &str) -> bool {
-        true
-    }
     /// The hints of the steps from a side: its second end, the side of it the shape lies on.
     fn hint_side_end(&self) -> String {
         String::new()
@@ -221,6 +217,7 @@ fn measure_option(cx: &Cx<'_>, choices: Vec<OptionChoice>) -> ToolOption {
         saved: true,
         icon: None,
         swatch: None,
+        enabled: true,
     }
 }
 
@@ -609,10 +606,6 @@ impl<S: Round> Tool for RoundTool<S> {
         self.shape.option_default(key)
     }
 
-    fn option_enabled(&self, key: &str) -> bool {
-        self.shape.option_enabled(key)
-    }
-
     fn down_locks_face(&self) -> bool {
         matches!(self.state, RoundState::Center)
     }
@@ -881,11 +874,6 @@ impl Round for Polygon {
         Some((c, -c))
     }
 
-    /// From a side, the length is the side's and its ends the corners: no measure nor point.
-    fn option_enabled(&self, key: &str) -> bool {
-        !(self.by_side && (key == MEASURE || key == POINT))
-    }
-
     fn hint_side_end(&self) -> String {
         t!("tool.regular_prism.hint.side_end", list = super::super::list_separator())
     }
@@ -963,6 +951,7 @@ impl Round for Polygon {
             saved: true,
             icon: None,
             swatch: None,
+            enabled: true,
         };
         let [radius, diameter] = radius_diameter(t!("tool.regular_prism.option.radius_tip"), t!("tool.regular_prism.option.diameter_tip"));
         let side = OptionChoice {
@@ -994,6 +983,7 @@ impl Round for Polygon {
             saved: true,
             icon: None,
             swatch: None,
+            enabled: true,
         };
         // The shape first, then how the rim is read (docs/tools/regular-prism.md#options).
         let by_side = cx.choice(BASE) == Some(BASE_SIDE);
@@ -1019,11 +1009,13 @@ impl Round for Polygon {
             saved: true,
             icon: None,
             swatch: None,
+            enabled: true,
         };
         // From a side, the length is the side's and its ends the corners: no measure nor point.
-        // From a side, « Mesure » and « Point » greyed ([`Round::option_enabled`]), Tab then
-        // turning « Base ».
-        vec![sides, offset_option(cx), fillet_option(cx), measure_option(cx, measure.into()), point, base]
+        // « Mesure » and « Point » greyed there, Tab then turning « Base ».
+        let from_centre = |o: ToolOption| ToolOption { enabled: !self.by_side, ..o };
+        let measure = from_centre(measure_option(cx, measure.into()));
+        vec![sides, offset_option(cx), fillet_option(cx), measure, from_centre(point), base]
     }
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {

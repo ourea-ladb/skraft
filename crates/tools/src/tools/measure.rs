@@ -591,6 +591,7 @@ impl Tool for MeasureTool {
             saved: true,
             icon: None,
             swatch: None,
+            enabled: true,
         }]
     }
 

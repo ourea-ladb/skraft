@@ -987,11 +987,12 @@ active strokes, `style.rs`); a focused field's thicker outline takes over. The c
 not the tool's but the context's go to the context card beside it (below). Every choice is
 visible and clickable there; a shortcut is only a complement (Tab cycles the first choice,
 `Editor::next_choice`). A choice that does not apply in the tool's mode now
-(`Tool::option_enabled`: the regular prism's « Mesure » and « Point » drawn from a side) stays
+(`ToolOption::enabled`: the regular prism's « Mesure » and « Point » drawn from a side, « Portée »
+over a part placed once) stays
 in its place greyed, its value kept (`Segment::enabled`), so that the bar keeps its size; Tab
 and its hint pass it over (`Editor::first_choice`, the one both read). The status bar keeps the guidance for the current step; what Tab does is not written in the tools' hints but added by the editor
 (`Editor::tab_hint`): « · Tab : <choice> → <the value it gives> », only while the tool shows a
-choice — none for a part placed once ([Data model](../model/data-model.md)). A tool without a choice may
+choice that applies — « Portée » does not for a part placed once ([Data model](../model/data-model.md)). A tool without a choice may
 give Tab one of its toggles instead (`Tool::tab_toggle`): « · Tab : <toggle> ». Tab and Shift+Tab
 never reach egui's keyboard navigation while no text field has the focus (`App::raw_input_hook`
 takes them out for the tool): egui would focus the first widget, then keep every key from the
