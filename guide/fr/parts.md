@@ -45,6 +45,23 @@ boîte](#modifier-une-pièce), garde une seule ligne. Il en va de même d'un art
 
 ![Un côté de caisson et sa copie en miroir : deux lignes, la seconde marquée](../images/fr/parts-09-mirrored.png)
 
+### Une pièce cintrée
+
+Une pièce cintrée dans un panneau est comptée comme le panneau à débiter pour la faire : sa longueur,
+sa largeur et son épaisseur sont celles de la feuille à plat, avant cintrage. Elle rejoint ainsi le
+groupe des autres pièces de la même épaisseur, et son [calepinage](#le-calepinage). Une icône bleue
+au bout du nom le signale ; survolée, elle rappelle la place que prend la pièce une fois cintrée.
+
+![Un panneau cintré et un panneau droit, tous deux de 19 : le premier est donné à plat](../images/fr/parts-19-bent.png)
+
+La longueur est prise au milieu de l'épaisseur, pour une pièce faite d'une seule feuille : à corriger
+si on la cintre autrement, par des rainures au dos ou en collant plusieurs plis sur un moule. Le
+calepinage la dessine comme un simple rectangle, sans ses découpes.
+
+Gardent les dimensions de la boîte qui les contient : une pièce en bois massif, taillée dans la masse,
+et un panneau que Skraft ne sait pas dérouler, comme un cône ou un tube fermé. Pour ce panneau,
+l'icône le dit.
+
 ## Les groupes
 
 Les pièces se rangent par matière et par dimension standard, comme on les achète : celles de 18

@@ -1411,6 +1411,9 @@ parts_list:
     mass: "Mass (kg)"
     cost: "Cost (%{currency})"
   suspect_tip: "This part is thicker than it is wide. Check its axes (Reorient)"
+  # A row of a part bent from a sheet; %{dims}: its box as it stands, « 435 x 81 x 500 ».
+  bent_tip: "This part is bent. Its dimensions are those of the flat sheet, developed at mid-thickness. Once bent, it fits in %{dims}"
+  bent_box_tip: "This part is bent, but Skraft cannot lay it flat. Its dimensions are those of the box around it, %{dims}"
   # A row of occurrences placed mirrored (OpenCutList's flipped part).
   mirrored_tip: "This part is a mirror image of its definition"
   print_tip: "Print the parts list"

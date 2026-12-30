@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use glam::DVec3;
 use skraft_i18n::NameKey;
-use skraft_kernel::Solid;
+use skraft_kernel::{Bent, Solid};
 
 use serde::{Deserialize, Serialize};
 
@@ -165,7 +165,8 @@ pub struct Row {
     pub material_name: Option<String>,
     /// A part or a module bought: no material of its own (« — »), in the bought items' group.
     pub article: bool,
-    /// Length, width, thickness (along its axes); none while its shape is not known yet.
+    /// Length, width, thickness (along its axes), a bent sheet's laid flat ([`Row::bent`]); none
+    /// while its shape is not known yet.
     pub dims: Option<[f64; 3]>,
     /// Its occurrences, from the root, in the model's order.
     pub paths: Vec<EntityPath>,
@@ -173,11 +174,24 @@ pub struct Row {
     pub elsewhere: usize,
     /// Its thickness larger than its width: its axes to check (« Réorienter »).
     pub suspect: bool,
+    /// It is bent from a sheet.
+    pub bent: Option<BentRow>,
+    /// In a sheet, and not known yet to be bent or not: its shape's display has not come.
+    pub pending: bool,
     /// Its place (0 first) in its group, or in the whole list when its numbering is continuous:
     /// its number wherever it is told apart, and its colour on the diagrams ([`arrange`]).
     pub number: usize,
     /// What [`Row::number`] is written with.
     pub numbered: NumberStyle,
+}
+
+/// What a row says of a bent sheet (docs/ui/parts-list.md#bent-parts).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BentRow {
+    /// The part's own box, as it stands.
+    pub stands: [f64; 3],
+    /// Are the row's dimensions the sheet's, laid flat? Else it could not be: they are the box's.
+    pub flat: bool,
 }
 
 impl Row {
@@ -240,7 +254,14 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
                 ComponentKind::Module(_) => (None, true, module_bounds(doc, c.id, &bounds)),
             };
             let material_name = material.and_then(|m| doc.material(m).ok()).map(|m| m.name.clone());
-            let dims = dims.map(|(lo, hi)| (hi - lo).to_array());
+            let stands = dims.map(|(lo, hi)| (hi - lo).to_array());
+            let shape = match &c.kind {
+                ComponentKind::Part(p) if in_sheet(doc, material) => Some(p.shape()),
+                _ => None,
+            };
+            let bent = shape.and_then(|s| s.known_bent()).zip(stands);
+            let laid = bent.and_then(|(b, stands)| laid_flat(&b, stands));
+            let dims = laid.or(stands);
             let suspect = !article && dims.is_some_and(|d| d[2] > d[1] + PRECISION);
             out.push(Row {
                 component: c.id,
@@ -253,6 +274,8 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
                 paths: Vec::new(),
                 elsewhere: 0,
                 suspect,
+                bent: bent.map(|(_, stands)| BentRow { stands, flat: laid.is_some() }),
+                pending: shape.is_some_and(|s| !s.bent_read()),
                 number: 0,
                 numbered: NumberStyle::default(),
             });
@@ -261,6 +284,27 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
         out[i].paths.push(listed.path);
     }
     out
+}
+
+/// Is `material` a sheet's? What is bent in it is one sheet; solid wood is cut out of its box.
+fn in_sheet(doc: &Document, material: Option<Id>) -> bool {
+    let spec = material.and_then(|m| doc.material(m).ok()).map(|m| &m.spec);
+    matches!(spec, Some(Spec::Material { kind: MaterialSpec::Sheet { .. }, .. }))
+}
+
+/// The length, width and thickness of the sheet `bent` is made from, the part's box being
+/// `stands`: along the part's length and width as it stands, so that the grain keeps its
+/// direction. Bent about its blue axis, standing on its edge, it develops along the longer of the
+/// two others.
+fn laid_flat(bent: &Bent, stands: [f64; 3]) -> Option<[f64; 3]> {
+    let f = bent.flat?;
+    let along_width = match f.axis.abs().max_position() {
+        0 => true,
+        1 => false,
+        _ => stands[1] > stands[0],
+    };
+    let [l, w] = if along_width { [f.along, f.developed] } else { [f.developed, f.along] };
+    Some([l, w, bent.thickness])
 }
 
 /// Below it, two sizes of a part are equal (mm): its thickness larger than its width only past it.
@@ -865,5 +909,44 @@ mod tests {
             "in the order of their first rows; 17.98 within the precision of 18; 10 off; a profile without standards by its section"
         );
         assert!(groups[2].rows[0].suspect, "its thickness, 45, past its width, 40");
+    }
+    /// Bent in a sheet, a part counts as the sheet laid flat; in solid wood, as its box
+    /// (docs/ui/parts-list.md#bent-parts).
+    #[test]
+    fn a_bent_sheet_is_listed_laid_flat() {
+        let mut h = History::new(Document::new());
+        let root = h.document().root();
+        let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(435.0, 81.0, 500.0) };
+        let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+        let part = h.apply(op).unwrap().created[0];
+        let mut paint = |kind: MaterialKind| {
+            let op = Operation::AddMaterial { name: "M".into(), color: [1, 2, 3], kind: Some(kind), spec: None };
+            let material = h.apply(op).unwrap().material;
+            let targets = vec![EntityPath::new(Vec::new(), part)];
+            h.apply(Operation::PaintParts { targets, layer: crate::Family::Material, material, scope: Scope::All }).unwrap();
+            h.document().clone()
+        };
+        let (sheet, solid) = (paint(MaterialKind::Sheet), paint(MaterialKind::Solid));
+        let row = |doc: &Document| rows(doc, |s| s.vertex_bounds()).remove(0);
+        let stands = [435.0, 81.0, 500.0];
+        assert_eq!((row(&sheet).dims, row(&sheet).pending), (Some(stands), true), "its display not come");
+        assert!(!row(&solid).pending);
+        let shape = sheet.parts_below(root)[0].shape.clone();
+        // Standing on its edge: developed along the longer side of its foot.
+        shape.keep_bent(Some(Bent {
+            thickness: 19.0,
+            flat: Some(skraft_kernel::Flat { axis: DVec3::NEG_Z, developed: 450.0, along: 500.0 }),
+        }));
+        let r = row(&sheet);
+        assert_eq!(r.dims, Some([450.0, 500.0, 19.0]));
+        assert_eq!((r.bent, r.suspect, r.pending), (Some(BentRow { stands, flat: true }), false, false));
+        let r = row(&solid);
+        assert_eq!((r.dims, r.bent), (Some(stands), None), "cut out of its box");
+
+        let laid =
+            |axis| laid_flat(&Bent { thickness: 19.0, flat: Some(skraft_kernel::Flat { axis, developed: 450.0, along: 500.0 }) }, stands);
+        assert_eq!(laid(DVec3::X), Some([500.0, 450.0, 19.0]), "bent across its length");
+        assert_eq!(laid(DVec3::Y), Some([450.0, 500.0, 19.0]), "bent along it");
+        assert_eq!(laid_flat(&Bent { thickness: 19.0, flat: None }, stands), None);
     }
 }

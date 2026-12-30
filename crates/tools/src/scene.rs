@@ -1161,8 +1161,11 @@ impl DisplayScene {
         let mut cached = match display {
             Ok(d) => {
                 let state = if quality == Quality::Preview { State::Preview } else { State::Ready };
-                if let (State::Ready, Some(exact)) = (state, d.bounds) {
-                    solid.keep_bounds(exact);
+                if state == State::Ready {
+                    solid.keep_bent(d.bent);
+                    if let Some(exact) = d.bounds {
+                        solid.keep_bounds(exact);
+                    }
                 }
                 Cached::new(solid.clone(), d.mesh, d.snaps, d.bounds, state)
             }

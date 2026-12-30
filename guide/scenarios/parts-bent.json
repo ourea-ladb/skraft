@@ -1,0 +1,28 @@
+{
+  "summary": "A bent panel listed as the sheet it is cut from, beside a flat one (guide/fr/parts.md).",
+  "steps": [
+    {"call": "view.camera", "params": {"perspective": true, "eye": [1700, 1900, 1700], "target": [400, 0, 250]}},
+    {"note": "« Contreplaqué », a sheet.", "call": "model.materials.add", "params": {"name": "Contreplaqué", "kind": "sheet", "color": [224, 198, 158]}, "expect": {"/material": 2}},
+    {"note": "A ring, 19 thick, 400 outside: a cylinder less a cylinder.", "call": "tool.input", "params": {"inputs": [{"tool": "cylinder"}, {"click": {"at": [0, -300, 0]}}, {"vcb": "400;500"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "cylinder"}, {"click": {"at": [0, -300, -20]}}, {"vcb": "381;540"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "difference"}, {"click": {"at": [0, 90.5, 500]}}, {"click": {"at": [0, -100, 520]}}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"note": "What of it is in a box: a bent panel.", "call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [-300, -60, -20]}}, {"click": {"at": [300, 160, -20]}}, {"vcb": "560"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "intersection"}, {"click": {"at": [0, -690.5, 500]}}, {"click": {"at": [200, 150, 540]}}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"note": "A flat panel beside it.", "call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [500, 0, 0]}}, {"click": {"at": [1100, 19, 0]}}, {"vcb": "500"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "model.materials.choose", "params": {"material": 2}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "paint"}, {"click": {"at": [0, 90.5, 500]}}, {"click": {"at": [800, 9.5, 500]}}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "model.context.select", "params": {"ids": []}},
+    {"call": "model.geometry", "params": {"volume": false}, "expect": {"/total": 2, "/parts/0/material": 2, "/parts/1/material": 2}},
+    {"note": "The list: both in one group, 19 thick.", "call": "ui.click", "params": {"where": {"handle": "ribbon_workspace"}}, "window": true},
+    {"call": "ui.click", "params": {"where": {"handle": "ribbon_workspace:parts"}}, "window": true},
+    {"call": "app.wait", "params": {"idle": true}, "window": true},
+    {"shot": "parts-19-bent", "around": "window"}
+  ]
+}

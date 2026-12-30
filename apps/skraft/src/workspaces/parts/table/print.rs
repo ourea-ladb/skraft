@@ -114,7 +114,7 @@ fn group_table(editor: &Editor, g: &Group, units: &Units) -> Table {
 
 #[cfg(test)]
 mod tests {
-    use skraft_model::cutlist::{Category, Group, GroupKind, Row, Total};
+    use skraft_model::cutlist::{BentRow, Category, Group, GroupKind, Row, Total};
     use skraft_model::{EntityPath, Fit, Id, StdDim};
 
     /// A group of `sizes` (length, width, thickness, copies) in `material`, at `dim`.
@@ -133,6 +133,8 @@ mod tests {
                 paths: (0..n).map(|k| EntityPath::root(Id(1000 + 10 * i as u64 + k as u64))).collect(),
                 elsewhere: 0,
                 suspect: false,
+                bent: (i == 1).then_some(BentRow { stands: [l, w, t], flat: true }),
+                pending: false,
                 number: i,
                 numbered: Default::default(),
             })

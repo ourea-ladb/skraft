@@ -304,15 +304,17 @@ impl Solid {
             let visible: Vec<bool> = (0..m.edges.len()).map(|i| edge_drawn(&self.record, &m, i)).collect();
             let (smooth, joins) = edge_joins(&self.record, &m, &visible);
             if let Quality::Tier(_) = quality {
-                return Ok(Display { mesh: Mesh::from_tess(&m, &visible, &smooth), snaps: Snaps::default(), bounds: None });
+                return Ok(Display { mesh: Mesh::from_tess(&m, &visible, &smooth), snaps: Snaps::default(), bounds: None, bent: None });
             }
             let polylines: Vec<Vec<DVec3>> = m.edges.iter().map(|e| e.iter().map(|p| DVec3::new(p.x, p.y, p.z)).collect()).collect();
             let bounds = match quality {
                 Quality::Preview => preview_bounds(m.positions.iter().map(|p| DVec3::new(p.x, p.y, p.z)), tol.chord, bounds),
                 Quality::Final | Quality::Tier(_) => bounds,
             };
+            let mesh = Mesh::from_tess(&m, &visible, &smooth);
             Ok(Display {
-                mesh: Mesh::from_tess(&m, &visible, &smooth),
+                bent: if quality == Quality::Final { mesh.bent() } else { None },
+                mesh,
                 snaps: Snaps::build(&self.record, &polylines, &visible, &joins),
                 bounds,
             })

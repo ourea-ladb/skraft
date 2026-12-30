@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, crates/tools/src/editor/flat_parts.rs, apps/skraft/src/workspaces/common/dialogs/component.rs, apps/skraft/src/workspaces/common/parts_table.rs, apps/skraft/src/workspaces/parts/dialogs/lay_out.rs, apps/skraft/src/workspaces/drawing/sheet/lay_out.rs, apps/skraft/src/workspaces/common/lay_out.rs]
+code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/kernel/src/bent.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, crates/tools/src/editor/flat_parts.rs, apps/skraft/src/workspaces/common/dialogs/component.rs, apps/skraft/src/workspaces/common/parts_table.rs, apps/skraft/src/workspaces/parts/dialogs/lay_out.rs, apps/skraft/src/workspaces/drawing/sheet/lay_out.rs, apps/skraft/src/workspaces/common/lay_out.rs]
 ---
 
 # Parts list
@@ -79,7 +79,8 @@ placed, in which material, of which size, how many.
   thickness, a profile's length (its section in the title), a generic material's or none's three,
   a bought item none. When the material has allowances, the cutting dimensions (« Long.
   débit », « Larg. débit »: the part's plus its allowances, in bold) come before the part's. At
-  the name's right end, what the row is — mirrored (the info mark), its thickness larger than
+  the name's right end, what the row is — mirrored (the info mark), bent
+  ([Bent parts](#bent-parts)), its thickness larger than
   its width (a warning mark in the warning's colour: its axes to check, « Réorienter ») —, a
   short line, then a pencil (`parts_list_row_edit:<component>`) opens
   [the part's box](#a-parts-box), as a click on the row does, and last its check box
@@ -120,6 +121,33 @@ placed, in which material, of which size, how many.
 - **Sorted** by the document's strategy ([Sorting](#sorting)); the headers sort nothing.
 - **Kept** per document (`Doc::parts_list`: the strategy, the groups hidden, the groups for the history's revision —
   built again while a shape is not known yet).
+
+### Bent parts
+
+A part bent from a sheet is listed as the sheet it is cut from: its thickness and its size laid flat.
+An information mark (`bent`, a strip bent square) says so at the end of its name, on the screen and on
+paper. Its tip also gives the box of the part as it stands. Decision record:
+[0104](../decisions/0104-a-bent-part-is-listed-laid-flat.md).
+
+- **Which parts**: those whose material is a sheet and whose shape is a bent one (`Mesh::bent`, from the
+  same two skins as [the core](../render/look.md#bent-sheets)). Solid wood is cut out of its box and
+  keeps it.
+- **One sheet, and the middle of its thickness keeps its length.** `Bent { thickness, flat }` is read on
+  the section across the bend. The points of the display mesh lie on the exact surfaces. They are joined
+  by arcs through them and their normals, so flats and cylinders come out right to a thousandth of a
+  millimeter. A free curve is close, not exact.
+- **What is cut in it does not change its size**: a groove across the whole sheet splits a skin in two,
+  and the other skin puts the pieces back in place.
+- **Length and width keep the part's axes** (`laid_flat`), so the grain keeps its direction: the
+  developed size replaces the one across the bend. A part bent about its blue axis stands on its edge;
+  the developed size then replaces the longer of the two others.
+- **Bent, but not laid flat** (`flat` is none): a cone, a tube closed on itself, a shell curved both
+  ways. The row keeps the dimensions of the box, and the tip says so.
+- **Everything the row feeds follows**: groups, totals, mass, cost and cutting diagrams. A diagram draws
+  the bent part as a rectangle: its shape seen from above does not have the size of the sheet.
+- **When it is known**: with the part's final display mesh, in the kernel's thread (`Display::bent`,
+  kept by the solid, `Solid::known_bent`). Until then the row is `pending`: it shows the box, and the
+  list is built again as displays arrive.
 
 ## Sorting
 

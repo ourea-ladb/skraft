@@ -1528,6 +1528,9 @@ parts_list:
     mass: "Masse (kg)"
     cost: "Coût (%{currency})"
   suspect_tip: "Son épaisseur dépasse sa largeur : vérifier les axes de la pièce (Réorienter)"
+  # A row of a part bent from a sheet; %{dims}: its box as it stands, « 435 x 81 x 500 ».
+  bent_tip: "Pièce cintrée : ses dimensions sont celles du panneau à plat, déroulé au milieu de son épaisseur. En place, elle tient dans %{dims}"
+  bent_box_tip: "Pièce cintrée que Skraft ne sait pas dérouler : ses dimensions sont celles de la boîte qui la contient, %{dims}"
   # A row of occurrences placed mirrored (OpenCutList's flipped part).
   mirrored_tip: "Cette pièce est en miroir par rapport à sa définition"
   print_tip: "Imprimer la liste des pièces"
