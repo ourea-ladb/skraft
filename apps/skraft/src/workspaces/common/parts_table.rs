@@ -199,13 +199,16 @@ pub(crate) fn rows_table(g: &Group, units: &Units) -> Table {
 }
 
 /// A table of `rows`, each with its group, under the columns `cols`: a part's number in bold, a
-/// mirrored part's mark at its name's end, the name's column taking the room left.
+/// mirrored or bent part's mark at its name's end, the name's column taking the room left.
 pub(crate) fn table_of<'a>(rows: impl Iterator<Item = (&'a Group, &'a Row)>, cols: &[Column], units: &Units) -> Table {
     let cell = |g: &Group, r: &Row, c: Column| {
         let text = c.cell(g, r, units);
         match c {
             Column::Number => TableCell::strong(text),
-            Column::Name if r.mirrored => TableCell { marks: vec![Mark::Mirror], ..TableCell::new(text) },
+            Column::Name => {
+                let marks = [r.mirrored.then_some(Mark::Mirror), r.bent.map(|_| Mark::Bent)];
+                TableCell { marks: marks.into_iter().flatten().collect(), ..TableCell::new(text) }
+            }
             _ => TableCell::new(text),
         }
     };

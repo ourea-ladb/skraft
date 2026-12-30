@@ -18,7 +18,7 @@ use crate::commands::Action;
 use crate::kit::style::{Tip, bold};
 use crate::workspaces::common::parts_table::{Column, columns, group_title, swatch, title};
 
-use skraft_model::cutlist::{Category, Group, GroupKind, PartsOptions, Row, RowKey, Total, dim_key, part_of, rows, whole};
+use skraft_model::cutlist::{BentRow, Category, Group, GroupKind, PartsOptions, Row, RowKey, Total, dim_key, part_of, rows, whole};
 
 pub(crate) mod print;
 
@@ -69,6 +69,8 @@ fn total_kind(total: Total) -> usize {
 /// a filter.
 struct Built {
     revision: u64,
+    /// The scene's, its shapes' displays arriving.
+    generation: u64,
     options: PartsOptions,
     selected: u64,
     filter: Filter,
@@ -222,6 +224,7 @@ impl PartsListState {
 
     fn groups(&mut self, editor: &Editor) -> &[Group] {
         let revision = editor.history().revision();
+        let generation = editor.scene().generation();
         let selected = selection_key(editor);
         let options = self.options(editor.document());
         let fresh = self.groups.as_ref().is_some_and(|b| {
@@ -229,7 +232,7 @@ impl PartsListState {
                 && b.options == options
                 && b.selected == selected
                 && b.filter == self.filter
-                && b.groups.iter().flat_map(|g| &g.rows).all(|r| r.dims.is_some())
+                && b.groups.iter().flat_map(|g| &g.rows).all(|r| r.dims.is_some() && (!r.pending || b.generation == generation))
         });
         if !fresh {
             let scene = editor.scene();
@@ -262,7 +265,7 @@ impl PartsListState {
             } else {
                 self.checked.prune(&groups);
             }
-            self.groups = Some(Built { revision, options, selected, filter: self.filter.clone(), groups });
+            self.groups = Some(Built { revision, generation, options, selected, filter: self.filter.clone(), groups });
         }
         self.groups.as_ref().map_or(&[], |b| &b.groups)
     }
@@ -1255,6 +1258,15 @@ fn mirrored(ui: &mut egui::Ui) {
     }
 }
 
+/// The mark of a part bent from a sheet, its tip saying what its dimensions are.
+fn bent(ui: &mut egui::Ui, b: &BentRow, units: &Units) {
+    let stands = b.stands.map(|d| units.format(d)).join(" x ");
+    let tip = if b.flat { t!("parts_list.bent_tip", dims = stands) } else { t!("parts_list.bent_box_tip", dims = stands) };
+    if let Some(icon) = crate::kit::icons::option("bent") {
+        crate::kit::widgets::info_mark(ui, icon, tip);
+    }
+}
+
 /// A block's title: its eye first, its swatch, its material and its dimension in bold
 /// ([`group_title`]; off standard: « non standard » and « Ajouter »); its count
 /// and total are the summary's.
@@ -1609,13 +1621,16 @@ fn name_cell(
             actions.push(edit_action(r, many));
         }
         // What it is, at the right end before the actions, a small
-        // separator between (OpenCutList's): mirrored, and a warning
-        // in its colour (its axes to check).
-        if r.mirrored || r.suspect {
+        // separator between (OpenCutList's): mirrored, bent, and a
+        // warning in its colour (its axes to check).
+        if r.mirrored || r.suspect || r.bent.is_some() {
             crate::kit::widgets::info_separator(ui);
         }
         if r.mirrored {
             mirrored(ui);
+        }
+        if let Some(b) = &r.bent {
+            bent(ui, b, cx.units);
         }
         if r.suspect {
             crate::kit::widgets::warning_mark(ui, t!("parts_list.suspect_tip"));
@@ -1668,6 +1683,8 @@ mod tests {
             paths: vec![],
             elsewhere: 0,
             suspect: false,
+            bent: None,
+            pending: false,
             mirrored,
             number: 0,
             numbered: Default::default(),
@@ -1724,6 +1741,8 @@ mod tests {
             paths: vec![EntityPath::new(Vec::new(), Id(1)); n],
             elsewhere: 0,
             suspect: false,
+            bent: None,
+            pending: false,
             mirrored: false,
             number: 9,
             numbered: Default::default(),
@@ -1795,6 +1814,8 @@ mod tests {
             paths: vec![EntityPath::new(Vec::new(), Id(1))],
             elsewhere: 0,
             suspect: false,
+            bent: None,
+            pending: false,
             mirrored: false,
             number: 0,
             numbered: Default::default(),

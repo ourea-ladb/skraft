@@ -332,6 +332,7 @@ pub fn option(name: &str) -> Option<ImageSource<'static>> {
         "copy_measure_centered",
         "copy_measure_inside",
         "mirror",
+        "bent",
         "ask_name",
         "draw_in",
         "pick_material",

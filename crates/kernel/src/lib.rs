@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 use solidcore_record::brep::Brep as Record;
 
+mod bent;
 mod bounds;
 mod clip;
 mod congruent;
@@ -69,6 +70,7 @@ mod skins;
 mod skp;
 mod skp_export;
 mod slab;
+pub use bent::{Bent, Flat};
 pub use ray::{ray_box_entry, ray_triangle};
 mod snaps;
 mod step;
@@ -270,7 +272,7 @@ pub struct Solid {
     measured: Measured,
 }
 
-/// A solid's measures, each taken once (engine): its volume, its exact box. **Why:** the
+/// A solid's measures, each taken once (engine): its volume, its exact box, the bent sheet it is. **Why:** the
 /// control protocol's `model.geometry` asks them again at every call, on the thread that
 /// answers it (docs/control-protocol.md#methods).
 #[derive(Clone, Default)]
@@ -278,6 +280,7 @@ pub struct Solid {
 struct Measured {
     volume: std::sync::OnceLock<f64>,
     bounds: std::sync::OnceLock<(DVec3, DVec3)>,
+    bent: std::sync::OnceLock<Option<Bent>>,
 }
 
 /// The record alone: what is measured on it follows from it.
@@ -343,6 +346,22 @@ impl Solid {
     /// Keeps the exact box a worker measured on this solid.
     pub fn keep_bounds(&self, exact: (DVec3, DVec3)) {
         self.measured.bounds.get_or_init(|| exact);
+    }
+
+    /// The bent sheet it is, read with its display ([`Mesh::bent`]); none too while that has not
+    /// come ([`Solid::bent_read`]). Never computes.
+    pub fn known_bent(&self) -> Option<Bent> {
+        self.measured.bent.get().copied().flatten()
+    }
+
+    /// Is it known whether it is a bent sheet?
+    pub fn bent_read(&self) -> bool {
+        self.measured.bent.get().is_some()
+    }
+
+    /// Keeps what its display tells: a bent sheet, or none.
+    pub fn keep_bent(&self, bent: Option<Bent>) {
+        self.measured.bent.get_or_init(|| bent);
     }
 
     /// Is it exactly its axis-aligned box ([`Solid::vertex_bounds`]): one piece, six planar
