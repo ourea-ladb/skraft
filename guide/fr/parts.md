@@ -51,6 +51,8 @@ Une pièce cintrée dans un panneau est comptée comme le panneau à débiter po
 sa largeur et son épaisseur sont celles de la feuille à plat, avant cintrage. Elle rejoint ainsi le
 groupe des autres pièces de la même épaisseur, et son [calepinage](#le-calepinage). Une icône bleue
 au bout du nom le signale ; survolée, elle rappelle la place que prend la pièce une fois cintrée.
+Ses axes disent toujours laquelle est la longueur : [Réorienter](reorient.md) l'échange avec la
+largeur.
 
 ![Un panneau cintré et un panneau droit, tous deux de 19 : le premier est donné à plat](../images/fr/parts-19-bent.png)
 
