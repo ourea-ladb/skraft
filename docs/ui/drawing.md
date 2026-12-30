@@ -343,7 +343,10 @@ stand-in, without its hidden lines.
 - **A view of one part** (native): SolidCore's exact hidden lines (`skraft_kernel::drawing::
   part_lines`, `solidcore_ops::hlr`: lines and arcs exact, curves sampled; a mirrored
   placement applied to the solid first; an uncertain piece drawn hidden; hidden pieces lying
-  under visible ones left out). Refused or failed: the meshes'.
+  under visible ones left out). Refused or failed: the meshes'. So is a part with a free surface
+  (a round along a free curve), refused before any work. **Why**: SolidCore's lines leave such a
+  face out, and what it may hide is uncertain, in front as behind: most of the outline came out
+  dashed. Its option for them took over five minutes on a part of 90 faces.
 - **Else, on the display meshes** (`hidden_lines::hidden_lines`): every part hiding the others.
   The occluders are the front-facing triangles (edge-on ones, by their cosine, left out), sorted
   nearest first into a grid over the sheet; a segment — a B-rep edge's polyline piece, or a

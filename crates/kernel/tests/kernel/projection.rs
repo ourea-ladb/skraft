@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use glam::{DAffine3, DVec2, DVec3};
+use skraft_kernel::drawing::part_lines;
 use skraft_kernel::names::{Blend, NodeOp, TreeBody, TreeNode};
 use skraft_kernel::profile::{Corner, bulge_of, polygon, ring_triangles};
 use skraft_kernel::projection::{Blank, Bore, Cone, Machining, Projection, ProjectionTask, Slope, ToolSource, loop_bounds, loop_points};
@@ -1113,6 +1114,22 @@ fn rounded_on_a_curve(degree: usize, length: f64, bow: f64, r: f64) -> (Solid, R
         Some(Output::Node { solid, refusal: None, failed, .. }) if failed.is_empty() => (solid, region),
         o => panic!("the node: {o:?}"),
     }
+}
+
+/// A drawing's exact lines refuse a part with a free surface: they would leave its outline
+/// uncertain (docs/ui/drawing.md#lines). A round along straight edges is drawn.
+#[test]
+fn exact_lines_refuse_a_free_surface() {
+    let lines = |s: &Solid| part_lines(s, &DAffine3::IDENTITY, DVec3::X, DVec3::Y, DVec3::NEG_Z);
+    assert!(lines(&rounded_on_a_curve(3, 100.0, 10.0, 3.0).0).is_err());
+    let quarter = [
+        Corner::new(v(0.0, 0.0)),
+        Corner::new(v(600.0, 0.0)),
+        Corner::arc(v(600.0, 12.0), bulge_of(FRAC_PI_2)),
+        Corner::new(v(594.0, 18.0)),
+        Corner::new(v(0.0, 18.0)),
+    ];
+    assert!(!lines(&section_along_y(&quarter)).unwrap().visible.is_empty());
 }
 
 /// A round on a curved side is read though its mesh folds along the wall (the short one's), and
