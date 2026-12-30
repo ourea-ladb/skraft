@@ -490,7 +490,7 @@ impl Dialog {
                 });
                 let at = usize::from(blend == BlendMode::Tint);
                 if let Some(k) = f.list(&t!("panel.materials.blend"), &values, at, &format!("{ID}:blend")) {
-                    actions.push(Action::Apply(Operation::SetCoat { material: id, blend: blends[k], intensity }));
+                    actions.push(Action::apply(Operation::SetCoat { material: id, blend: blends[k], intensity }));
                 }
                 let bad = percent(&texts.intensity).is_none();
                 let fid = egui::Id::unique("material_box.intensity");
@@ -531,7 +531,7 @@ impl Dialog {
                         if let Some(k) = f.list(&t!("panel.materials.directed"), &values, usize::from(d), &format!("{ID}:directed")) {
                             let mut s = spec.clone();
                             set_directed(&mut s, k == 1);
-                            actions.push(Action::Apply(Operation::SetMaterialSpec { material: self.material, spec: s }));
+                            actions.push(Action::apply(Operation::SetMaterialSpec { material: self.material, spec: s }));
                         }
                     }
                     if thickness(&spec).is_some() {

@@ -104,6 +104,22 @@ pub struct PlacedGuide {
     pub hidden_at: Option<u32>,
 }
 
+/// Does the parts list count what stands at the chain `listed` among what the occurrence at
+/// `within` holds: under it, or the bought module it is in?
+pub fn listed_within(listed: &[Id], within: &[Id]) -> bool {
+    listed.starts_with(within) || within.starts_with(listed)
+}
+
+/// Those of `listed` at `paths` or under them, or the bought module one of them is in.
+fn listed_at(mut listed: Vec<Listed>, paths: &[EntityPath]) -> Vec<Listed> {
+    let chains: Vec<Vec<Id>> = paths.iter().map(|p| p.chain().collect()).collect();
+    listed.retain(|l| {
+        let chain: Vec<Id> = l.path.chain().collect();
+        chains.iter().any(|c| listed_within(&chain, c))
+    });
+    listed
+}
+
 impl Document {
     /// Every part of the scene, placed: a part of a module with three occurrences appears
     /// three times.
@@ -150,21 +166,12 @@ impl Document {
                 Ok(k) if k.source == Source::Made => self.listed_from(*c),
                 _ => Vec::new(),
             },
-            Subject::Occurrences(paths) => {
-                let chains: Vec<Vec<Id>> = paths.iter().map(|p| p.chain().collect()).collect();
-                let mut all = self.listed();
-                // Under an occurrence shown, or the bought module one shown is in.
-                all.retain(|l| {
-                    let chain: Vec<Id> = l.path.chain().collect();
-                    chains.iter().any(|c| chain.starts_with(c) || c.starts_with(&chain))
-                });
-                all
-            }
-            Subject::Group(g) => {
-                let paths: crate::FastSet<EntityPath> = crate::cutlist::paths_in_group(self, g).into_iter().collect();
+            Subject::Occurrences(paths) => listed_at(self.listed(), paths),
+            Subject::Groups { groups, within } => {
+                let paths: crate::FastSet<EntityPath> = crate::cutlist::paths_in_groups(self, groups).into_iter().collect();
                 let mut all = self.listed();
                 all.retain(|l| paths.contains(&l.path));
-                all
+                if within.is_empty() { all } else { listed_at(all, within) }
             }
         }
     }

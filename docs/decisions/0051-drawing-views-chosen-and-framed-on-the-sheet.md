@@ -1,6 +1,6 @@
 # Drawing: a view's content and point of view chosen from the sheet
 
-- Status: accepted (2026-11-23; built; a perspective view dimensioned since [0075](0075-dimensions-on-perspective-views.md); a view adjusted on the sheet, without a focal length, since [0098](0098-drawing-a-view-adjusted-on-the-sheet.md))
+- Status: accepted (2026-11-23; built; a perspective view dimensioned since [0075](0075-dimensions-on-perspective-views.md); a view adjusted on the sheet, without a focal length, since [0098](0098-drawing-a-view-adjusted-on-the-sheet.md); the dialog's two lists since [0100](0100-drawing-what-a-view-shows-two-filters.md))
 - Design: [Drawing](../ui/drawing.md#views)
 - Amends [Drawing: free sheets in the document](0048-drawing-sheets-in-the-document.md), where a
   view is added from the selection and takes the 3D camera of the moment
@@ -18,7 +18,7 @@ perspective view is drawn parallel.
 - **« Nouvelle vue » asks what to show**: a dialog lists « Le modèle » and the model's tree, with a
   search, thumbnails and several choices at once, the 3D selection only ticked in advance. The view
   is then placed by a click, its frame following the pointer.
-- **A view's content can change**: its « Montre » field in the entity info opens the same dialog.
+- **A view's content can change**: its « Contenu » field in the entity info opens the same dialog.
   Its scale and place stay; a dimension whose anchor is no longer shown becomes an orphan.
 - **« Cadrer la vue »**: a double click on a view opens the 3D over the central area, turned,
   panned and zoomed by the pointer, with a mask of the view's frame; a bar gives the standard views,

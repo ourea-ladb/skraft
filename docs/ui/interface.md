@@ -495,8 +495,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   dragged over a row would go (the row framed, or a line above or under it), the navigator's and
   the sheets' alike; **`drag_scroll`**, a list scrolled while something carried nears its edge,
   called in its scroll area (`tree_line` unfolding a folded row held under a drag).
-- **`tick`**, the check box: egui's, the Preferences' look, with a third state (`Covered`,
-  through a row above it: egui's indeterminate mark).
+- **`tick`**, the check box: egui's, the Preferences' look, with two more states (`Covered`,
+  through a row above it: ticked, fainter; `Partly`, some of what it stands for: egui's indeterminate mark).
 - **`warning`**, the ⚠ before an error to correct.
 - **`color::color_box`**, the one colour box ([Colours](#colours)), and **`optional_color_box`**, that
   may have none; `paint_swatch`, the one

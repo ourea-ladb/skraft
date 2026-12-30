@@ -22,6 +22,7 @@ const STEPS: &[Step] = &[
     body_occurrences,
     module_children,
     parts_options,
+    view_groups,
 ];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
@@ -323,6 +324,28 @@ fn parts_options(document: &mut Value) {
     }
 }
 
+/// 11 → 12 (2026-12-30): a view shows several groups of the parts list, within occurrences
+/// (docs/decisions/0100-drawing-what-a-view-shows-two-filters.md): a base view's subject
+/// `{"group": g}` becomes `{"groups": {"groups": [{"group": g}], "within": []}}`, wherever the
+/// drawing holds it (a sheet, a composition).
+fn view_groups(document: &mut Value) {
+    fn walk(v: &mut Value) {
+        if let Some(subject) = v.get_mut("base").and_then(|b| b.get_mut("subject"))
+            && let Some(group) = subject.get_mut("group").map(Value::take)
+        {
+            *subject = serde_json::json!({ "groups": { "groups": [{ "group": group }], "within": [] } });
+        }
+        match v {
+            Value::Object(map) => map.values_mut().for_each(walk),
+            Value::Array(items) => items.iter_mut().for_each(walk),
+            _ => {}
+        }
+    }
+    if let Some(drawing) = document.get_mut("drawing") {
+        walk(drawing);
+    }
+}
+
 fn catch_up_with(steps: &[Step], revision: u32, document: &mut Value) {
     for step in steps.iter().skip(revision as usize) {
         step(document);
@@ -511,6 +534,22 @@ mod tests {
         assert_eq!(document["components"]["1"]["kind"]["module"], json!({ "children": [{ "id": 9, "component": 2 }], "links": [] }));
         assert_eq!(document["components"]["2"]["kind"]["part"], json!({ "bodies": [], "children": [] }));
         assert_eq!(document["prop_defs"]["x"]["applies_to"], json!(["component_occurrence", "body_occurrence"]));
+    }
+
+    #[test]
+    fn a_views_group_becomes_a_list_of_them() {
+        let view = |subject: Value| json!({ "kind": { "view": { "kind": { "base": { "subject": subject, "scale": 1.0 } } } } });
+        let held = |a: Value, b: Value| {
+            json!({ "drawing": { "presentations": [{ "sheets": [{ "elements": [view(a), view(json!("model"))] }] }],
+                                 "compositions": { "7": { "elements": [view(b)] } } } })
+        };
+        let mut document =
+            held(json!({ "group": { "material": { "material": 4, "dim": { "thickness": 18.0 } } } }), json!({ "group": "bare" }));
+        view_groups(&mut document);
+        let groups = |g: Value| json!({ "groups": { "groups": [{ "group": g }], "within": [] } });
+        assert_eq!(document, held(groups(json!({ "material": { "material": 4, "dim": { "thickness": 18.0 } } })), groups(json!("bare"))));
+        let read: crate::Subject = serde_json::from_value(groups(json!("bare"))).unwrap();
+        assert_eq!(read, crate::PartsGroup::Bare.into());
     }
 
     #[test]

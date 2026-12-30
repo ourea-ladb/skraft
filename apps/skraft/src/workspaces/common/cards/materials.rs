@@ -198,7 +198,7 @@ impl Shelf for Materials<'_> {
         if let Some(name) = rename.gesture(ui, &response, false, chosen)
             && let Ok(m) = self.doc.material(id)
         {
-            actions.push(Action::Apply(Operation::EditMaterial { material: id, name, color: m.color }));
+            actions.push(Action::apply(Operation::EditMaterial { material: id, name, color: m.color }));
         }
         if response.clicked() {
             actions.push(Action::ChooseMaterial(Some(id)));
@@ -234,7 +234,7 @@ impl Shelf for Materials<'_> {
         let title = if unused { t!("panel.materials.unused") } else { t!("panel.materials.in_use") };
         let purge = unused.then(|| (true, t!("panel.materials.purge_tip"), "materials:purge"));
         if catalog::header(ui, height, title, purge) {
-            actions.push(Action::Apply(Operation::PurgeMaterials));
+            actions.push(Action::apply(Operation::PurgeMaterials));
         }
     }
 

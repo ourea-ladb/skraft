@@ -1,6 +1,6 @@
 # Drawing: the parts of a view on its sheet
 
-- Status: accepted (2026-12-29; built)
+- Status: accepted (2026-12-29; built; a view of several groups, within modules, since [0100](0100-drawing-what-a-view-shows-two-filters.md))
 - Design: [Drawing](../ui/drawing.md#the-parts-of-a-view), [Parts list](../ui/parts-list.md#laying-out)
 - Follows [0097](0097-parts-list-options-in-the-document.md)
 
@@ -19,7 +19,7 @@ view, and a way to get there from the parts list.
   the view shows, and can be added to any view.
 - **The numbers are the parts list's**, for the whole model. A view of three parts does not number
   them again from A.
-- **A group of the parts list is a live rule** (`Subject::Group`): a part added to the group appears
+- **A group of the parts list is a live rule** (`Subject::Groups`): a part added to the group appears
   on the sheet. **Checked parts are a fixed list**, since the check boxes last for the session only.
 - **The explode belongs to the view**, along each axis, with OpenCutList's rule.
 - **A dimension between parts moved apart is refused**, and an existing one is hidden while the view

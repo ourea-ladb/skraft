@@ -516,7 +516,7 @@ pub enum Action {
     SelectOccurrences(Id),
     ReplaceSelection(Id),
     DeleteComponent(Id),
-    Apply(Operation),
+    Apply(Box<Operation>),
     /// A key for the active tool, from a button (the validation's ✓ Enter, ✗ Esc,
     /// docs/ui/interface.md#steps-bar).
     ToolKey(skraft_tools::Key),
@@ -625,6 +625,13 @@ pub enum Action {
     QuickMove(&'static str, Option<&'static str>),
     /// On the file tabs (docs/ui/file-tabs.md).
     Tab(crate::window::tabs::TabAction),
+}
+
+impl Action {
+    /// [`Action::Apply`] of `op`.
+    pub fn apply(op: Operation) -> Action {
+        Action::Apply(Box::new(op))
+    }
 }
 
 /// A command as shown now: its label, whether it can run, its state, its shortcut.

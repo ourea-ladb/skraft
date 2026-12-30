@@ -38,11 +38,11 @@ pub use document::{
     Allowance2, Allowance3, AtStd, Behavior, BlendMode, Body, BodyComposition, BodyOccurrence, BodySource, Catalog, Component,
     ComponentKind, ComponentOccurrence, CoveringSpec, Density, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath, GuideShape,
     Id, Listed, MAX_DEPTH, MassUnit, Material, MaterialKind, MaterialSpec, Module, Nature, Part, Per, PlacedGuide, PlacedPart, Price,
-    Rated, Rates, RawCache, RawCell, Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, name_base,
+    Rated, Rates, RawCache, RawCell, Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, listed_within, name_base,
 };
 pub use drawing::{
-    Border, Container, Corner, Crop, Direction, Drawing, EXPLODE_MAX, Element, ElementComposition, ElementKind, FieldOn, Frame, Look,
-    MARK_TEXT_MM, Marks, MovedMark, Paper, PartMark, PartsGroup, PartsTable, Perspective, Place, Placed, Presentation, Projection,
+    Border, Container, Corner, Crop, Direction, Drawing, EXPLODE_MAX, Element, ElementComposition, ElementKind, FieldOn, Frame, GroupPick,
+    Look, MARK_TEXT_MM, Marks, MovedMark, Paper, PartMark, PartsGroup, PartsTable, Perspective, Place, Placed, Presentation, Projection,
     Resolved, Sheet, Shown, Side, Subject, TABLE_TEXT_MM, TableColumn, View, ViewKind, ViewStyle, field_key, text_fields,
 };
 pub use generators::{

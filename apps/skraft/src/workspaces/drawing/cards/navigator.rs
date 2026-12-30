@@ -161,7 +161,7 @@ fn sheet_drop_on_row(
     if response.dnd_release_payload::<SheetOrderDrag>().is_some() {
         match op {
             Operation::CopySheet { sheet, presentation, index } => st.asked = Some(SheetAsk::CopySheet { sheet, presentation, index }),
-            op => actions.push(Action::Apply(op)),
+            op => actions.push(Action::apply(op)),
         }
     }
 }
@@ -559,7 +559,7 @@ fn presentation_row(
     if let Some(Some(name)) = renamed
         && !name.is_empty()
     {
-        actions.push(Action::Apply(Operation::SetPresentation { presentation: p.id, name, projection: p.projection }));
+        actions.push(Action::apply(Operation::SetPresentation { presentation: p.id, name, projection: p.projection }));
     }
     // A sheet dragged onto it goes to its end.
     if let Some(drag) = response.dnd_hover_payload::<SheetOrderDrag>() {
@@ -580,7 +580,7 @@ fn presentation_row(
             ui.close();
         }
         if crate::kit::widgets::MenuEntry::new(t!("drawing.tree.delete_presentation")).show(ui) {
-            actions.push(Action::Apply(Operation::DeletePresentation { presentation: p.id }));
+            actions.push(Action::apply(Operation::DeletePresentation { presentation: p.id }));
             ui.close();
         }
     });
@@ -648,7 +648,7 @@ fn sheet_row(
     if let Some(Some(name)) = renamed
         && !name.is_empty()
     {
-        actions.push(Action::Apply(Operation::SetSheet { sheet: s.id, name, paper: s.paper, grid: s.grid, border: s.border }));
+        actions.push(Action::apply(Operation::SetSheet { sheet: s.id, name, paper: s.paper, grid: s.grid, border: s.border }));
     }
     if response.clicked() {
         st.show_sheet(s.id);
@@ -659,7 +659,7 @@ fn sheet_row(
     }
     response.context_menu(|ui| {
         if crate::kit::widgets::MenuEntry::new(t!("drawing.delete_sheet")).show(ui) {
-            actions.push(Action::Apply(Operation::DeleteSheet { sheet: s.id }));
+            actions.push(Action::apply(Operation::DeleteSheet { sheet: s.id }));
             ui.close();
         }
     });
@@ -787,21 +787,21 @@ fn element_row(
     {
         match &el.kind {
             ElementKind::View(v) => {
-                actions.push(Action::Apply(Operation::SetElement { element: el.id, kind: ElementKind::View(View { name, ..v.clone() }) }));
+                actions.push(Action::apply(Operation::SetElement { element: el.id, kind: ElementKind::View(View { name, ..v.clone() }) }));
             }
-            ElementKind::Occurrence(i) => actions.push(Action::Apply(Operation::RenameComposition { composition: i.composition, name })),
+            ElementKind::Occurrence(i) => actions.push(Action::apply(Operation::RenameComposition { composition: i.composition, name })),
             _ => {}
         }
     }
     match buttons {
         Some((true, ..)) => {
-            actions.push(Action::Apply(Operation::SetElementState { elements: vec![el.id], hidden: Some(!el.hidden), locked: None }));
+            actions.push(Action::apply(Operation::SetElementState { elements: vec![el.id], hidden: Some(!el.hidden), locked: None }));
         }
         Some((_, true, ..)) => {
-            actions.push(Action::Apply(Operation::SetElementState { elements: vec![el.id], hidden: None, locked: Some(!el.locked) }));
+            actions.push(Action::apply(Operation::SetElementState { elements: vec![el.id], hidden: None, locked: Some(!el.locked) }));
         }
-        Some((_, _, true, _)) => actions.push(Action::Apply(Operation::MoveElement { element: el.id, index: row.index + 1 })),
-        Some((_, _, _, true)) => actions.push(Action::Apply(Operation::MoveElement { element: el.id, index: row.index - 1 })),
+        Some((_, _, true, _)) => actions.push(Action::apply(Operation::MoveElement { element: el.id, index: row.index + 1 })),
+        Some((_, _, _, true)) => actions.push(Action::apply(Operation::MoveElement { element: el.id, index: row.index - 1 })),
         _ => {
             if list_select::clicked(ui.ctx(), &response) {
                 *clicked = Some(((row.sheet, row.path.clone(), el.id), list_select::gesture(ui.input(|i| i.modifiers))));

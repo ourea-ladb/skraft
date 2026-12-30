@@ -227,6 +227,7 @@ The steps so far:
 | 9 | 2026-12-20 | The code's names follow the control protocol's ([Bodies](../model/bodies.md#the-model)): a part's `defs` → `bodies` and its `bodies` → `children` (a component's part, a generator's `source`), an occurrence's and a generator's output's `def` → `body`, a property definition's `applies_to` values `body` → `body_occurrence` and `body_def` → `body` |
 | 10 | 2026-12-20 | A module holds its `children`, as a part does ([Data model](../model/data-model.md)): a module's `occurrences` → `children`, a property definition's `applies_to` value `occurrence` → `component_occurrence` |
 | 11 | 2026-12-29 | The parts list's sort is the document's ([decision 0097](../decisions/0097-parts-list-options-in-the-document.md)): `view.json`'s `parts_sort` → the document's `parts_options` (put in its JSON before the steps, `catch_up::with_view`), one that does not read dropped |
+| 12 | 2026-12-30 | A view shows several groups of the parts list, within occurrences ([decision 0100](../decisions/0100-drawing-what-a-view-shows-two-filters.md)): a base view's subject `{"group": g}` → `{"groups": {"groups": [{"group": g}], "within": []}}` |
  **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 

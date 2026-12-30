@@ -772,10 +772,10 @@ fn occurrence_row(
     match (renaming, start_rename(ui, &response, renaming.is_some(), alone, key, renamed)) {
         (Some(true), Some(Some(name))) => {
             let context = doc.context_of(&path.occurrences).unwrap_or(doc.root());
-            actions.push(Action::Apply(Operation::RenameComponentOccurrence { context, occurrence: o.id, name }));
+            actions.push(Action::apply(Operation::RenameComponentOccurrence { context, occurrence: o.id, name }));
         }
         (_, Some(Some(name))) if !name.is_empty() => {
-            actions.push(Action::Apply(Operation::RenameComponent { component: o.component, name }));
+            actions.push(Action::apply(Operation::RenameComponent { component: o.component, name }));
         }
         _ => {}
     }
@@ -1555,7 +1555,7 @@ fn drop_on_row(ui: &egui::Ui, response: &egui::Response, indent: f32, target: Dr
         None => response.dnd_release_payload::<PartsDrag>().is_some(),
     };
     if released {
-        actions.push(Action::Apply(op(copy)));
+        actions.push(Action::apply(op(copy)));
     }
 }
 
@@ -1882,9 +1882,9 @@ fn body_row(
     let part = row.occurrence.component;
     match (renaming, start_rename(ui, &response, renaming.is_some(), alone, key, renamed)) {
         (Some(true), Some(Some(name))) => {
-            actions.push(Action::Apply(Operation::RenameBodyOccurrence { part, occurrence: b.body.id, name }))
+            actions.push(Action::apply(Operation::RenameBodyOccurrence { part, occurrence: b.body.id, name }))
         }
-        (_, Some(Some(name))) => actions.push(Action::Apply(Operation::RenameBody { part, body: b.body.body, name })),
+        (_, Some(Some(name))) => actions.push(Action::apply(Operation::RenameBody { part, body: b.body.body, name })),
         _ => {}
     }
     if toggled {
@@ -1897,7 +1897,7 @@ fn body_row(
         };
         // Selected (in its part or composition, opened): the selected siblings with it.
         let scope = scope_in(editor, &look.path);
-        actions.push(Action::Apply(Operation::SetSign { target: look.path, occurrences: with, sign, scope }));
+        actions.push(Action::apply(Operation::SetSign { target: look.path, occurrences: with, sign, scope }));
     } else if list_select::clicked(ui.ctx(), &response) {
         *clicked = Some((Pickable::Body(look.path, b.body.id), list_select::gesture(ui.input(|i| i.modifiers))));
     }

@@ -426,10 +426,10 @@ impl PartsListState {
     /// What laying out group `of` shows: its parts checked, how many, else the group.
     pub fn group_scope(&mut self, editor: &Editor, of: skraft_model::PartsGroup) -> (skraft_model::Subject, usize) {
         use skraft_model::Subject;
-        let Some(g) = self.groups(editor).iter().find(|g| g.kind.group() == of).cloned() else { return (Subject::Group(of), 0) };
+        let Some(g) = self.groups(editor).iter().find(|g| g.kind.group() == of).cloned() else { return (of.into(), 0) };
         let rows: Vec<&Row> = g.rows.iter().filter(|r| self.checked.has(group_key(&g), r.key())).collect();
         match rows.len() {
-            0 => (Subject::Group(of), 0),
+            0 => (of.into(), 0),
             n => (Subject::Occurrences(rows.iter().flat_map(|r| r.paths.clone()).collect()), n),
         }
     }
@@ -1266,7 +1266,7 @@ fn block_title(
         if let (Some(add), Some(spec)) = (add, spec) {
             crate::kit::handles::publish(|| format!("parts_list_add:{k}"), add.rect);
             if add.clicked() {
-                actions.push(Action::Apply(Operation::SetMaterialSpec { material: *material, spec: TypeSpec::Material(spec) }));
+                actions.push(Action::apply(Operation::SetMaterialSpec { material: *material, spec: TypeSpec::Material(spec) }));
             }
         }
     }

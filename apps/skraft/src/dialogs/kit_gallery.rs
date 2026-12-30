@@ -587,6 +587,7 @@ fn choices(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 1, "Tick::No", |ui| tick(ui, Tick::No));
             specimen(ui, 1, "Tick::Yes", |ui| tick(ui, Tick::Yes));
             specimen(ui, 1, "Tick::Covered", |ui| tick(ui, Tick::Covered));
+            specimen(ui, 1, "Tick::Partly", |ui| tick(ui, Tick::Partly));
         });
     });
 }

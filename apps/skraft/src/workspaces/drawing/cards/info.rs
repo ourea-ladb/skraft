@@ -170,7 +170,7 @@ fn dim_text_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_model
     let default = t!("drawing.dim.text_default", size = mm(cx.d.dim_text.unwrap_or(skraft_model::DIM_TEXT_MM)));
     if let Some(text) = text_height_row(ui, cx, id, dim.text, default) {
         let kind = ElementKind::Dimension(skraft_model::Dimension { text, ..dim.clone() });
-        actions.push(Action::Apply(Operation::SetElement { element: id, kind }));
+        actions.push(Action::apply(Operation::SetElement { element: id, kind }));
     }
 }
 
@@ -230,7 +230,7 @@ fn alike_row(
         if r.clicked() {
             let mut options = cx.doc.parts_options().cloned().unwrap_or_default();
             options.numbering.continuous = true;
-            actions.push(Action::Apply(Operation::SetPartsOptions(options)));
+            actions.push(Action::apply(Operation::SetPartsOptions(options)));
         }
     }
     ui.end_row();
@@ -247,7 +247,7 @@ fn marks_rows(
     actions: &mut Vec<Action>,
 ) {
     use skraft_model::Marks;
-    let set = |m: Marks| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::Marks(m) });
+    let set = |m: Marks| Action::apply(Operation::SetElement { element: id, kind: ElementKind::Marks(m) });
     hung_on_row(ui, cx, m.view, st);
     alike_row(ui, cx, m.view, st, actions);
     let default = t!("drawing.parts_table.text_default", size = mm(skraft_model::MARK_TEXT_MM));
@@ -305,7 +305,7 @@ fn parts_table_rows(
     use skraft_model::cutlist::GroupKind;
     use skraft_model::{PartsTable, TableColumn};
     let DrawingCx { editor, field, .. } = cx;
-    let set = |t: PartsTable| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::PartsTable(t) });
+    let set = |t: PartsTable| Action::apply(Operation::SetElement { element: id, kind: ElementKind::PartsTable(t) });
     hung_on_row(ui, cx, t.view, st);
     alike_row(ui, cx, t.view, st, actions);
     let default = t!("drawing.parts_table.text_default", size = mm(skraft_model::TABLE_TEXT_MM));
@@ -373,7 +373,7 @@ fn parts_table_rows(
 fn dim_layout_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_model::Dimension, actions: &mut Vec<Action>) {
     use skraft_model::{DimArrows, DimPlace};
     let field = cx.field;
-    let set = |d: skraft_model::Dimension| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::Dimension(d) });
+    let set = |d: skraft_model::Dimension| Action::apply(Operation::SetElement { element: id, kind: ElementKind::Dimension(d) });
     let places = [
         (DimPlace::Auto, t!("drawing.dim.place_auto")),
         (DimPlace::Before, t!("drawing.dim.place_before")),
@@ -411,7 +411,7 @@ fn dim_layout_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_mo
 fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, (at, text, size): (&glam::DVec2, &String, &f64), actions: &mut Vec<Action>) {
     let DrawingCx { d, field, .. } = cx;
     let set =
-        |text: String, size: f64| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::Text { at: *at, text, size } });
+        |text: String, size: f64| Action::apply(Operation::SetElement { element: id, kind: ElementKind::Text { at: *at, text, size } });
     field_label(ui, t!("panel.entity_info.text"));
     ui.vertical(|ui| {
         // The words as typed, applied when the field is left.
@@ -486,13 +486,13 @@ fn occurrence_rows(
 ) {
     let DrawingCx { doc, d, units, field, .. } = cx;
     let set_place = |place: Place| {
-        Action::Apply(Operation::SetElement { element: id, kind: ElementKind::Occurrence(Occurrence { place, ..i.clone() }) })
+        Action::apply(Operation::SetElement { element: id, kind: ElementKind::Occurrence(Occurrence { place, ..i.clone() }) })
     };
     let composition = d.composition(i.composition);
     if let Some(b) = composition {
         field_label(ui, t!("panel.entity_info.name"));
         if let Some(name) = text_field(ui, (id, 12), &b.name, field) {
-            actions.push(Action::Apply(Operation::RenameComposition { composition: b.id, name }));
+            actions.push(Action::apply(Operation::RenameComposition { composition: b.id, name }));
         }
         ui.end_row();
     }
@@ -573,7 +573,7 @@ fn view_rows(
     // As the gesture under way over it shows it.
     let tried = st.framer.as_ref().and_then(|f| f.view_under_way(id));
     let view = tried.as_ref().unwrap_or(view);
-    let set = |v: View| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::View(v) });
+    let set = |v: View| Action::apply(Operation::SetElement { element: id, kind: ElementKind::View(v) });
     ui.label(t!("panel.entity_info.type"));
     ui.label(match view.kind {
         ViewKind::Base { .. } => t!("panel.entity_info.type_view"),
@@ -664,7 +664,7 @@ fn explode_row(
         if slider.dragged() {
             st.trying = Some((id, kind));
         } else {
-            actions.push(Action::Apply(Operation::Batch(vec![Operation::SetElement { element: id, kind }])));
+            actions.push(Action::apply(Operation::Batch(vec![Operation::SetElement { element: id, kind }])));
         }
     }
     ui.end_row();
@@ -680,12 +680,7 @@ fn view_subject_row(
     field: f32,
 ) {
     ui.label(t!("panel.entity_info.subject"));
-    let shows = match subject {
-        Subject::Model => t!("drawing.subject.model"),
-        Subject::Component(c) => doc.component(*c).map_or_else(|_| "—".into(), |c| c.name.clone()),
-        Subject::Occurrences(paths) => t!("drawing.subject.occurrences", count = paths.len()),
-        Subject::Group(g) => crate::workspaces::common::parts_table::group_name(doc, g),
-    };
+    let shows = crate::workspaces::drawing::dialogs::view_picker::subject_name(doc, subject);
     // Changed in the dialog a new view is chosen in (decision 0051).
     let change = crate::kit::widgets::TextButton::new(shows).size(egui::vec2(field, ui.spacing().interact_size.y)).show(ui);
     crate::kit::handles::publish(|| "view_subject".into(), change.rect);
@@ -707,7 +702,7 @@ fn base_view_rows(
 ) {
     let DrawingCx { editor, doc, d, field, .. } = cx;
     let ViewKind::Base { subject, look, scale, at } = &view.kind else { return };
-    let set = |v: View| Action::Apply(Operation::SetElement { element: id, kind: ElementKind::View(v) });
+    let set = |v: View| Action::apply(Operation::SetElement { element: id, kind: ElementKind::View(v) });
     view_subject_row(ui, doc, st, id, subject, field);
     // Another scale shows the same part of it; another direction, the whole.
     let was = look;
@@ -793,7 +788,7 @@ fn sheet_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: &mut
     let set_paper = |p: Paper, portrait: bool| {
         let p = landscape(p);
         let p = if portrait { Paper { width: p.height, height: p.width } } else { p };
-        Action::Apply(Operation::SetSheet { sheet: id, name: sheet.name.clone(), paper: p, grid: sheet.grid, border: sheet.border })
+        Action::apply(Operation::SetSheet { sheet: id, name: sheet.name.clone(), paper: p, grid: sheet.grid, border: sheet.border })
     };
     const SIZES: [(&str, Paper); 5] = [("A4", Paper::A4), ("A3", Paper::A3), ("A2", Paper::A2), ("A1", Paper::A1), ("A0", Paper::A0)];
     let named = SIZES.iter().find(|(_, p)| *p == landscape(paper)).map(|(n, _)| n.to_string());
@@ -802,7 +797,7 @@ fn sheet_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: &mut
     ui.end_row();
     field_label(ui, t!("panel.entity_info.name"));
     if let Some(name) = text_field(ui, (id, 11), &sheet.name, field) {
-        actions.push(Action::Apply(Operation::SetSheet { sheet: id, name, paper, grid: sheet.grid, border: sheet.border }));
+        actions.push(Action::apply(Operation::SetSheet { sheet: id, name, paper, grid: sheet.grid, border: sheet.border }));
     }
     ui.end_row();
     field_label(ui, t!("panel.entity_info.paper"));
@@ -841,7 +836,7 @@ fn sheet_grid_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: 
     crate::kit::widgets::ChoiceList::new(("drawing_grid", id.0), grid_label(sheet.grid)).width(field).show(ui, |list| {
         for g in [0.0, 1.0, 2.0, 5.0, 10.0] {
             if list.item(sheet.grid == g, grid_label(g)) && g != sheet.grid {
-                actions.push(Action::Apply(Operation::SetSheet {
+                actions.push(Action::apply(Operation::SetSheet {
                     sheet: id,
                     name: sheet.name.clone(),
                     paper,
@@ -860,7 +855,7 @@ fn sheet_border_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, action
     let (id, paper) = (sheet.id, sheet.paper);
     // Its frame, drawn from its paper (docs/ui/drawing.md#compositions).
     let set_border = |border: Option<Border>| {
-        Action::Apply(Operation::SetSheet { sheet: id, name: sheet.name.clone(), paper, grid: sheet.grid, border })
+        Action::apply(Operation::SetSheet { sheet: id, name: sheet.name.clone(), paper, grid: sheet.grid, border })
     };
     field_label(ui, t!("panel.entity_info.border"));
     let mut on = sheet.border.is_some();
@@ -975,7 +970,7 @@ fn value_rows(ui: &mut egui::Ui, doc: &Document, on: &ValuesOn<'_>, names: Vec<S
             let kind = own.or(above).map_or(ValueKind::Text, Value::kind);
             Value::typed(&kind, &text, units, own).unwrap_or(Value::Text(text))
         });
-        actions.push(Action::Apply(match on {
+        actions.push(Action::apply(match on {
             ValuesOn::Document => Operation::SetProps {
                 target: skraft_model::PropTarget::Component(doc.root()),
                 props: std::collections::BTreeMap::from([(key, value)]),
@@ -1002,7 +997,7 @@ fn document_info(ui: &mut egui::Ui, doc: &Document, title: &str, field: f32, act
         crate::kit::widgets::ChoiceList::new("drawing_dim_text_default", mm(now)).width(field).show(ui, |list| {
             for v in DIM_TEXTS {
                 if list.item(now == v, mm(v)) && now != v {
-                    actions.push(Action::Apply(Operation::SetDimText { size: v }));
+                    actions.push(Action::apply(Operation::SetDimText { size: v }));
                 }
             }
         });
@@ -1023,7 +1018,7 @@ fn presentation_info(ui: &mut egui::Ui, doc: &Document, p: &skraft_model::Presen
         ui.end_row();
         field_label(ui, t!("panel.entity_info.name"));
         if let Some(name) = text_field(ui, (p.id, 18), &p.name, field) {
-            actions.push(Action::Apply(Operation::SetPresentation { presentation: p.id, name, projection: p.projection }));
+            actions.push(Action::apply(Operation::SetPresentation { presentation: p.id, name, projection: p.projection }));
         }
         ui.end_row();
         ui.label(t!("panel.entity_info.sheets"));
@@ -1037,7 +1032,7 @@ fn presentation_info(ui: &mut egui::Ui, doc: &Document, p: &skraft_model::Presen
         crate::kit::widgets::ChoiceList::new(("drawing_projection", p.id.0), label(p.projection)).width(field).show(ui, |list| {
             for x in [Projection::FirstAngle, Projection::ThirdAngle] {
                 if list.item(p.projection == x, label(x)) && x != p.projection {
-                    actions.push(Action::Apply(Operation::SetPresentation { presentation: p.id, name: p.name.clone(), projection: x }));
+                    actions.push(Action::apply(Operation::SetPresentation { presentation: p.id, name: p.name.clone(), projection: x }));
                 }
             }
         });

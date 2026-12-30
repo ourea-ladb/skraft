@@ -57,8 +57,9 @@ l'on est entré. Un double clic, ou F2, renomme une présentation, une feuille o
 
 ## Poser une vue
 
-1. « Nouvelle vue » (groupe « Vue ») demande ce que la vue montre : « Le modèle » entier, ou des
-   pièces cochées dans la liste. La sélection de la vue 3D arrive cochée.
+1. « Nouvelle vue » (groupe « Vue ») demande ce que la vue montre. Sans rien cocher, c'est tout le
+   modèle ; [les deux listes](#choisir-ce-quune-vue-montre) servent à n'en garder qu'une partie. La
+   sélection de la vue 3D arrive cochée.
 
    ![Ce que montre la nouvelle vue](../images/fr/drawing-03-picker.png)
 
@@ -73,6 +74,28 @@ l'on est entré. Un double clic, ou F2, renomme une présentation, une feuille o
 Sur la feuille, une vue ne montre que son dessin. Le pointeur au-dessus, l'outil « Sélectionner »
 actif, son cadre apparaît en pointillés avec son nom ; sélectionnée, son cadre est plein, avec son
 nom et son échelle. Une vue vide garde un cadre en pointillés pâles, pour qu'on la retrouve.
+
+## Choisir ce qu'une vue montre
+
+La boîte a deux listes, et la vue montre ce qui est retenu par les deux :
+
+- « Dans le modèle » : les modules et les pièces, comme dans le navigateur ;
+- « Groupes de pièces » : les groupes de la liste des pièces, par matériau et dimension. Un groupe se
+  déplie pour n'y prendre que certaines pièces.
+
+Cocher le caisson de gauche dans l'une et le contreplaqué de 18 dans l'autre montre les pièces de
+18 du caisson de gauche. Une liste où rien n'est coché ne retire rien. « 5 sur 11 », au bout d'une
+ligne, compte les pièces que l'autre liste laisse passer.
+
+Pour montrer un module sans son fond, cocher le module, le déplier et décocher le fond.
+
+La phrase sous les listes dit ce que la vue montrera. Un module ou un groupe coché suit le modèle : une
+pièce qu'on y ajoute rejoint la vue. Des pièces cochées une à une restent les seules montrées.
+
+Quand un seul module, ou une seule pièce, est coché, « Dans ses axes » le montre bien droit et « À sa
+place » le laisse tourné comme dans le modèle.
+
+« Contenu », dans les infos d'une vue, rouvre la boîte pour changer ce qu'elle montre.
 
 ## Les vues projetées
 
@@ -199,7 +222,7 @@ Dans ses infos sur l'entité, « Colonnes » choisit celles qu'on affiche, « Pa
 tableau par matériau, et « Matériau » n'en garde qu'un.
 
 La vue, ses cotes, ses repères et sa nomenclature vont ensemble : en sélectionner un entoure les autres
-de pointillés. « Montre », dans les infos de chacun, change les pièces de la vue, et tout suit.
+de pointillés. « Contenu », dans les infos de chacun, change les pièces de la vue, et tout suit.
 
 Pour obtenir d'un coup une feuille avec la vue, ses repères et sa nomenclature, partir de la
 [liste des pièces](parts.md#mettre-en-plan).
