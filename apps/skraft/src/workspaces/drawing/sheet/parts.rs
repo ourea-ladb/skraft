@@ -11,8 +11,9 @@ use super::*;
 use crate::kit::paper::{self, Canvas, Edges, Table, Title};
 use crate::workspaces::common::parts_table::{Column, chip, table_of, title, title_text};
 
-/// What marks are laid out from: what they show, how their view looks and its scale.
-type MarksKey = (Marks, LookKey, u64);
+/// What marks are laid out from: what they show, how their view looks, its scale and its outline's
+/// margin.
+type MarksKey = (Marks, LookKey, [u64; 2]);
 
 /// What the parts list says of the document and of what its views show, kept while the document
 /// and its meshes stay as they are.
@@ -249,15 +250,17 @@ impl ViewsCache {
         let r = d.resolve_as(m.view, projection)?;
         let data = self.get(e, m.view, &r);
         let groups = self.parts.shown(e, d, m.view);
-        let key = (Marks { moved: Vec::new(), ..m.clone() }, e_key(&r), r.scale.to_bits());
+        let outline = d.view(m.view).and_then(|v| v.outline).map_or(0.0, |b| b.margin);
+        let key = (Marks { moved: Vec::new(), ..m.clone() }, e_key(&r), [r.scale, outline].map(f64::to_bits));
         let kept = self.parts.marks.iter().find(|(k, _)| *k == key).map(|(_, l)| l.clone());
         let laid = match kept {
             Some(laid) => laid,
             None => {
-                let frame = frame_of(&r, data.bx3.map(|(lo, hi)| (lo.truncate(), hi.truncate())));
+                let (lo, hi) = frame_of(&r, data.bx3.map(|(lo, hi)| (lo.truncate(), hi.truncate())));
+                let frame = skraft_model::drawing::marks::MarkedFrame { lo, hi, outline };
                 let bounds = |p: &skraft_model::PlacedPart| e.scene().box_of(&p.shape);
                 let groups = cutlist::kept(e.document(), &groups, &m.groups);
-                let laid = Arc::new(skraft_model::drawing::marks::marks(&r, data.centre()?, frame, &data.placed, &groups, m, bounds));
+                let laid = Arc::new(skraft_model::drawing::marks::marks(&r, data.centre()?, &frame, &data.placed, &groups, m, bounds));
                 self.parts.marks.push((key, laid.clone()));
                 laid
             }

@@ -1051,6 +1051,7 @@ fn place_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
                     transparent: false,
                     tangent_edges: Default::default(),
                     explode: DVec3::ZERO,
+                    outline: None,
                 };
                 if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::View(view) }) {
                     st.selected = o.element.into_iter().collect();
@@ -1100,9 +1101,9 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
         tool_cursor(ui, s, Cursor::ProjectView);
         if clicked {
             let n = drawing.elements_in(to).unwrap_or(&[]).iter().filter(|e| matches!(e.kind, ElementKind::View(_))).count() + 1;
-            // Its base's style, ground and tangent edges.
-            let (style, transparent, tangent_edges) = match drawing.element(base).map(|el| &el.kind) {
-                Some(ElementKind::View(v)) => (v.style, v.transparent, v.tangent_edges),
+            // Its base's style, ground, tangent edges and outline.
+            let (style, transparent, tangent_edges, outline) = match drawing.element(base).map(|el| &el.kind) {
+                Some(ElementKind::View(v)) => (v.style, v.transparent, v.tangent_edges, v.outline),
                 _ => Default::default(),
             };
             let view = View {
@@ -1113,6 +1114,7 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
                 transparent,
                 tangent_edges,
                 explode: DVec3::ZERO,
+                outline,
             };
             if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::View(view) }) {
                 st.selected = o.element.into_iter().collect();

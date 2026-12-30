@@ -1173,6 +1173,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            outline: None,
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());
@@ -1484,6 +1485,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            outline: None,
         };
         let to = Container::Sheet(sheet);
         let add = |e: &mut Editor, element| e.apply(Operation::AddElement { to, element }).unwrap().unwrap().element.unwrap();
@@ -1648,6 +1650,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            outline: None,
         };
         let projected = view(ViewKind::Projected { base: Id(4), side: Side::Left, distance: 10.0 });
         assert_ne!(slot_of(id, &projected, Projection::FirstAngle), slot_of(id, &projected, Projection::ThirdAngle));
@@ -1711,6 +1714,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            outline: None,
         };
         let base = e.apply(Operation::AddElement { to, element: ElementKind::View(base) }).unwrap().unwrap().element.unwrap();
         let side = View {
@@ -1721,6 +1725,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            outline: None,
         };
         let side = e.apply(Operation::AddElement { to, element: ElementKind::View(side) }).unwrap().unwrap().element.unwrap();
         let d = e.document().drawing();
@@ -1836,6 +1841,7 @@ mod tests {
                 transparent: false,
                 tangent_edges: Default::default(),
                 explode: DVec3::ZERO,
+                outline: None,
             });
             views.push(e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap());
         }
@@ -1902,6 +1908,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            outline: None,
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
 
@@ -1991,6 +1998,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            outline: None,
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
 

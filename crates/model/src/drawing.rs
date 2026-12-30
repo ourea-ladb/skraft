@@ -102,7 +102,8 @@ pub struct Sheet {
     pub props: Props,
 }
 
-/// A sheet's frame: a rectangle `margin` millimetres inside its paper, `width` wide.
+/// A line `width` millimetres wide around a sheet, `margin` inside its paper, or around a view,
+/// `margin` outside its frame.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Border {
     pub margin: f64,
@@ -112,11 +113,12 @@ pub struct Border {
 impl Border {
     /// Well formed on `paper`: a line of 0.05 to 10 mm, leaving some paper inside.
     fn fits(self, paper: Paper) -> bool {
-        self.margin.is_finite()
-            && self.margin >= 0.0
-            && 2.0 * self.margin < paper.width.min(paper.height)
-            && self.width.is_finite()
-            && (0.05..=10.0).contains(&self.width)
+        self.is_valid() && 2.0 * self.margin < paper.width.min(paper.height)
+    }
+
+    /// Well formed around a view.
+    fn is_valid(self) -> bool {
+        self.margin.is_finite() && self.margin >= 0.0 && (0.05..=10.0).contains(&self.width)
     }
 }
 

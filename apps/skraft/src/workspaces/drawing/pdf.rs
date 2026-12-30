@@ -70,9 +70,8 @@ pub fn drawing_pdf(
         };
         // Its frame, under what it holds.
         if let Some(b) = sheet.border {
-            let (lo, hi) = (DVec2::splat(b.margin), sheet.paper.size() - DVec2::splat(b.margin));
-            let ring = vec![lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y), lo];
-            polylines(&mut surface, &[ring], |q| at(*q), stroke(b.width, 30, None));
+            let m = DVec2::splat(b.margin);
+            print_border(&mut surface, (m, sheet.paper.size() - m), b, h);
         }
         for shown in &placed {
             if shown.hidden {
@@ -216,6 +215,16 @@ fn print_view(
             polylines(surface, lines, on_sheet, stroke(mm, look.grey(), dash));
         }
     }
+    if let Some(b) = v.outline {
+        let m = DVec2::splat(b.margin);
+        print_border(surface, (p.frame.0 - m, p.frame.1 + m), b, h);
+    }
+}
+
+/// The rectangle `lo`–`hi` of a sheet's frame or a view's outline, on a page `h` millimetres high.
+fn print_border(surface: &mut krilla::surface::Surface<'_>, (lo, hi): (DVec2, DVec2), b: skraft_model::Border, h: f64) {
+    let ring = vec![lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y), lo];
+    polylines(surface, &[ring], |q| page_point(*q, h), stroke(b.width, 30, None));
 }
 
 /// Dimension `dim`, placed as `shown`, on a page `h` millimetres high: its lines, its arrows
@@ -377,6 +386,7 @@ mod tests {
                 transparent: false,
                 tangent_edges: Default::default(),
                 explode: glam::DVec3::ZERO,
+                outline: None,
             })
         };
         let base =
@@ -535,6 +545,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: glam::DVec3::ZERO,
+            outline: None,
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());

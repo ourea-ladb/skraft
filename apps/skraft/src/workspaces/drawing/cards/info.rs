@@ -656,6 +656,10 @@ fn view_rows(
         }
     });
     ui.end_row();
+    let label = (t!("panel.entity_info.view_outline"), "drawing_view_outline");
+    if let Some(outline) = border_rows(ui, cx, id, label, view.outline, Border { margin: 2.0, width: 0.25 }) {
+        actions.push(set(View { outline, ..view.clone() }));
+    }
 }
 
 /// How far apart a base view's parts are (docs/ui/drawing.md#exploded-views): the sheet follows
@@ -869,31 +873,46 @@ fn sheet_grid_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: 
 
 /// The sheet's frame.
 fn sheet_border_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: &mut Vec<Action>) {
-    let DrawingCx { units, field, .. } = cx;
     let (id, paper) = (sheet.id, sheet.paper);
     // Its frame, drawn from its paper (docs/ui/drawing.md#compositions).
-    let set_border = |border: Option<Border>| {
-        Action::apply(Operation::SetSheet { sheet: id, name: sheet.name.clone(), paper, grid: sheet.grid, border })
-    };
-    field_label(ui, t!("panel.entity_info.border"));
-    let mut on = sheet.border.is_some();
+    let first = Border { margin: 10.0, width: 0.25 };
+    if let Some(border) = border_rows(ui, cx, id, (t!("panel.entity_info.border"), "drawing_border"), sheet.border, first) {
+        actions.push(Action::apply(Operation::SetSheet { sheet: id, name: sheet.name.clone(), paper, grid: sheet.grid, border }));
+    }
+}
+
+/// The line around the sheet or the view `id` (`now`): whether it has one, `first` then, its
+/// margin and its width; its handle after its label. What it becomes, when it changes.
+fn border_rows(
+    ui: &mut egui::Ui,
+    cx: DrawingCx<'_>,
+    id: Id,
+    (label, handle): (String, &str),
+    now: Option<Border>,
+    first: Border,
+) -> Option<Option<Border>> {
+    let DrawingCx { units, field, .. } = cx;
+    let mut next = None;
+    field_label(ui, label);
+    let mut on = now.is_some();
     let check = ui.checkbox(&mut on, "");
-    crate::kit::handles::publish(|| "drawing_border".into(), check.rect);
+    crate::kit::handles::publish(|| handle.to_owned(), check.rect);
     if check.changed() {
-        actions.push(set_border(on.then_some(Border { margin: 10.0, width: 0.25 })));
+        next = Some(on.then_some(first));
     }
     ui.end_row();
-    if let Some(b) = sheet.border {
+    if let Some(b) = now {
         if let Some(Value::Length(margin)) = typed_row(ui, t!("panel.entity_info.margin"), (id, 16), &Value::Length(b.margin), units, field)
         {
-            actions.push(set_border(Some(Border { margin, ..b })));
+            next = Some(Some(Border { margin, ..b }));
         }
         if let Some(Value::Length(width)) =
             typed_row(ui, t!("panel.entity_info.border_width"), (id, 17), &Value::Length(b.width), units, field)
         {
-            actions.push(set_border(Some(Border { width, ..b })));
+            next = Some(Some(Border { width, ..b }));
         }
     }
+    next
 }
 
 /// A row of the entity info holding a value of its kind (a length, an angle), shown and typed in

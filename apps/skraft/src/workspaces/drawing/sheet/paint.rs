@@ -233,6 +233,11 @@ fn stroke_box(painter: &egui::Painter, pv: &Paperview, quad: [egui::Pos2; 4], st
     }
 }
 
+/// The line of a sheet's frame or a view's outline, a point wide at least.
+fn border_stroke(pv: &Paperview, b: skraft_model::Border, ink: egui::Color32) -> egui::Stroke {
+    egui::Stroke::new((b.width * pv.zoom).max(1.0) as f32, ink)
+}
+
 /// The level edited: the occurrences entered, what takes their last composition's axes to the sheet.
 #[derive(Clone, Copy)]
 pub(super) struct Level<'a> {
@@ -297,7 +302,7 @@ pub(super) fn draw_elements(
     // Its frame, under what it holds.
     if let Some(b) = s.border {
         let m = DVec2::splat(b.margin);
-        let stroke = egui::Stroke::new((b.width * pv.zoom).max(1.0) as f32, paper_ink);
+        let stroke = border_stroke(pv, b, paper_ink);
         painter.rect_stroke(pv.rect(m, s.paper.size() - m), 0.0, stroke, egui::StrokeKind::Middle);
     }
     let list = d.opened(sheet, level.open).and_then(|(c, _)| d.elements_in(c)).unwrap_or(&[]);
@@ -489,6 +494,11 @@ fn draw_view(
     if let (true, Some(l), Some(centre)) = (on_screen && v.style.lines(), &got, data.centre()) {
         let sight = skraft_model::drawing::dims::Sight::of(&r, centre);
         draw_lines(painter, pv, &sight, (lo, hi), l, v.style.hidden_lines(), v.tangent_edges);
+    }
+    // Its outline, around what it shows.
+    if let Some(b) = v.outline.filter(|_| data.bx3.is_some()) {
+        let m = DVec2::splat(b.margin);
+        stroke_box(painter, pv, pv.quad(lo - m, hi + m), border_stroke(pv, b, k.paper_ink));
     }
     if !level.printed {
         let empty = data.bx3.is_none();

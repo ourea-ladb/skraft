@@ -107,6 +107,15 @@ impl PartMark {
     }
 }
 
+/// The frame of a view marked, on the sheet, and how far out of it its outline is: the bubbles
+/// stand outside both.
+#[derive(Clone, Copy, Debug)]
+pub struct MarkedFrame {
+    pub lo: DVec2,
+    pub hi: DVec2,
+    pub outline: f64,
+}
+
 /// What a mark is of on the sheet: its anchor, the half axes of its part's box, its bubble.
 #[derive(Clone, Copy, Debug)]
 struct Item {
@@ -122,14 +131,14 @@ struct Item {
 pub fn marks(
     r: &Resolved<'_>,
     centre: DVec2,
-    frame: (DVec2, DVec2),
+    frame: &MarkedFrame,
     placed: &[PlacedPart],
     groups: &[&Group],
     m: &Marks,
     box_of: impl Fn(&PlacedPart) -> Option<(DVec3, DVec3)>,
 ) -> Vec<PartMark> {
     let sight = Sight::of(&Resolved { at: DVec2::ZERO, ..r.clone() }, centre);
-    let (lo, hi) = (frame.0 - r.at, frame.1 - r.at);
+    let (lo, hi) = (frame.lo - r.at, frame.hi - r.at);
     let h = m.text_mm();
     // What each row's occurrence shows: its own part, or those of the module bought.
     let mut rows: FastMap<Vec<Id>, (usize, usize)> = FastMap::default();
@@ -186,7 +195,8 @@ pub fn marks(
             kept.contains(&(i - 1))
         });
     }
-    let laid = lay_out((lo, hi), &seen.iter().map(|s| s.item).collect::<Vec<_>>(), h);
+    let around = DVec2::splat(frame.outline);
+    let laid = lay_out((lo - around, hi + around), &seen.iter().map(|s| s.item).collect::<Vec<_>>(), h);
     seen.into_iter().zip(laid).map(|(s, (anchor, at))| PartMark { anchor, at, ..s.mark }).collect()
 }
 

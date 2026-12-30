@@ -762,6 +762,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            outline: None,
         };
         let mut f = ViewFramer {
             id: Id(1),

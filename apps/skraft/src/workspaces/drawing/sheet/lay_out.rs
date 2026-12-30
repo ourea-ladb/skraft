@@ -48,6 +48,7 @@ pub fn lay_out(ctx: &egui::Context, e: &mut Editor, st: &mut SheetState, ask: La
         transparent: false,
         tangent_edges: Default::default(),
         explode: DVec3::ZERO,
+        outline: None,
     };
     let mut elements = vec![ElementKind::View(base)];
     if marks != MarksAsked::None {

@@ -30,6 +30,9 @@ pub struct View {
     /// ([`super::Shown`], docs/ui/drawing.md#exploded-views).
     #[serde(default, skip_serializing_if = "is_default")]
     pub explode: DVec3,
+    /// The line around it (docs/ui/drawing.md#view-outlines).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outline: Option<super::Border>,
 }
 
 /// A view's frame on the paper, in millimetres from the point of the sheet its subject hangs on
