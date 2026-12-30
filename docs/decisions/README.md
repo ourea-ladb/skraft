@@ -108,3 +108,4 @@ state and link the records behind it.
 | 0099 | [Drawing: the parts of a view on its sheet](0099-drawing-the-parts-of-a-view-on-its-sheet.md) | accepted (2026-12-29; built; amended 2026-12-30 by 0100 and 0101) |
 | 0100 | [Drawing: what a view shows, two filters](0100-drawing-what-a-view-shows-two-filters.md) | accepted (2026-12-30; built) |
 | 0101 | [Drawing: sheets laid out ready to use](0101-drawing-sheets-laid-out-ready-to-use.md) | accepted (2026-12-30; built) |
+| 0102 | [Materials have a core, shown where they are cut](0102-materials-have-a-core.md) | accepted (2026-12-30; built) |

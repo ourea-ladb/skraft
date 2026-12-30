@@ -153,6 +153,7 @@ impl Document {
                 // Within its family only: an item never changes family.
                 let spec = m.spec.type_spec().converted_onto(base).ok_or(Error::Invalid(Refusal::MaterialLayer))?;
                 m.spec.set_type(spec);
+                self.prune_assets();
                 Ok(Outcome::default())
             }
             Operation::SetCutting { material, dim, settings } => {
@@ -183,6 +184,7 @@ impl Document {
                 if !m.spec.set_type(spec) {
                     return Err(Error::Invalid(Refusal::MaterialLayer));
                 }
+                self.prune_assets();
                 Ok(Outcome::default())
             }
             Operation::EditMaterial { material, name, color } => {
@@ -224,6 +226,23 @@ impl Document {
                 if let (Some(_), Some(c)) = (texture, color) {
                     m.color = *c;
                 }
+                self.prune_assets();
+                Ok(Outcome::default())
+            }
+            Operation::SetCore { material, core, image } => {
+                if core.is_some() && !self.material(*material)?.kind().has_core() {
+                    return Err(Error::Invalid(Refusal::NoCore));
+                }
+                if let Some(a) = image {
+                    self.assets.insert(a.id(), a.clone());
+                }
+                if let Some(t) = core.as_ref().and_then(|c| c.texture.as_ref())
+                    && (!t.is_valid() || !self.assets.contains_key(&t.image))
+                {
+                    return Err(Error::Invalid(Refusal::BadTexture));
+                }
+                let m = self.materials.get_mut(material).ok_or(Error::NotFound(*material))?;
+                m.spec.set_core(core.clone());
                 self.prune_assets();
                 Ok(Outcome::default())
             }
