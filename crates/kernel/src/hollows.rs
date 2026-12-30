@@ -310,7 +310,7 @@ impl Reader<'_> {
         {
             open = next;
         }
-        let depth = (below || above).then(|| if toward { open - span.lo } else { span.hi - open });
+        let depth = (below || above).then_some(if toward { open - span.lo } else { span.hi - open });
         // Its circle the nearest where it opens.
         let level = |e: u32| {
             let s = self.edge_span(self.seen.toward, e);

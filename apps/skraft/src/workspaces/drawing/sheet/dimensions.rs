@@ -305,6 +305,7 @@ pub(super) fn pick_mark(
 
 /// The dimension the picks and the pointer at `p` make (none while it needs more picks); a run along
 /// `settled` when there is one.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn dimension_of(
     e: &Editor,
     d: &Drawing,

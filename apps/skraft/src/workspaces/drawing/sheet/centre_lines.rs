@@ -100,7 +100,9 @@ pub(super) fn strokes(
 /// holes one behind the other, a hole across from another.
 fn joined(lines: Vec<(DVec2, DVec2)>) -> Vec<(DVec2, DVec2)> {
     let key = |v: f64, step: f64| (v / step).round() as i64;
-    let mut along: BTreeMap<(i64, i64, i64), Vec<(f64, f64, DVec2, DVec2)>> = BTreeMap::new();
+    // From where to where along its direction, which way, how far off the origin.
+    type Along = (f64, f64, DVec2, DVec2);
+    let mut along: BTreeMap<(i64, i64, i64), Vec<Along>> = BTreeMap::new();
     for (a, b) in lines {
         let mut d = (b - a).normalize_or(DVec2::X);
         if d.x < -SQUARE || (d.x.abs() <= SQUARE && d.y < 0.0) {
