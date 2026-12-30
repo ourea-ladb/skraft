@@ -1,6 +1,7 @@
 # Drawing: sheets laid out ready to use
 
-- Status: accepted (2026-12-30; built)
+- Status: accepted (2026-12-30; built; amended 2026-12-30 by
+  [0103](0103-drawing-a-part-s-machinings-dimensioned.md))
 - Design: [Parts list](../ui/parts-list.md#laying-out), [Drawing](../ui/drawing.md#overall-dimensions)
 - Amends [0098](0098-drawing-a-view-adjusted-on-the-sheet.md) (which views can have projections) and
   [0099](0099-drawing-the-parts-of-a-view-on-its-sheet.md) (what « Mettre en plan » makes)

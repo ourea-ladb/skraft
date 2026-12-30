@@ -237,7 +237,7 @@ fn free_axes(d: &Drawing, moved: &[Id]) -> (bool, bool) {
                 let along_x = side.dir().x != 0.0;
                 free = (free.0 && along_x, free.1 && !along_x);
             }
-            Some(ElementKind::Dimension(Dimension { kind: DimKind::Linear { orient, .. }, .. })) => {
+            Some(ElementKind::Dimension(Dimension { kind, .. })) if let Some((orient, _)) = kind.line() => {
                 let along_x = matches!(orient, Orient::Vertical);
                 free = (free.0 && along_x, free.1 && !along_x);
             }
@@ -376,20 +376,21 @@ pub(super) struct DimLine {
 /// What grip `g` snaps on when it holds a linear dimension's line on sheet `sheet`.
 pub(super) fn dim_line(e: &Editor, st: &mut SheetState, sheet: Id, g: &Grip) -> Option<DimLine> {
     let (ElementKind::Dimension(dim), Handle::Dim) = (&g.kind, g.handle) else { return None };
-    let DimKind::Linear { offset, .. } = &dim.kind else { return None };
+    let (_, offset) = dim.kind.line()?;
     let normal = dim_normal(e, st, dim)?;
-    Some(DimLine { normal, offset: *offset, others: dim_lines(e, st, sheet, Some(g.element)) })
+    Some(DimLine { normal, offset, others: dim_lines(e, st, sheet, Some(g.element)) })
 }
 
 /// The way linear dimension `dim`'s offset goes, in its container's axes: square to its line,
 /// its offset changing by a move's dot product with it (`dims::offset_per`).
 pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Option<DVec2> {
-    let DimKind::Linear { a, b, orient, across, .. } = &dim.kind else { return None };
+    let (orient, _) = dim.kind.line()?;
     Some(match orient {
         Orient::Horizontal => DVec2::Y,
         Orient::Vertical => DVec2::X,
         // Across its line, as the dimension's shape takes it (an orphan's points where picked).
         _ => {
+            let DimKind::Linear { a, b, across, .. } = &dim.kind else { return None };
             let d = e.document().drawing();
             let projection = st.projection(d);
             let (r, c) = view_map(e, d, &mut st.views, dim.view, projection)?;
@@ -398,7 +399,7 @@ pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Op
             let ends = skraft_model::drawing::dims::linear_ends(&sight, find(a), find(b), a.at, b.at);
             // At its points' middle: the same everywhere but in perspective.
             let local = sight.local((ends.a + ends.b) / 2.0);
-            let (t, n) = skraft_model::drawing::dims::linear_axes(&local, *orient, sight.on_sheet(ends.a), sight.on_sheet(ends.b), *across);
+            let (t, n) = skraft_model::drawing::dims::linear_axes(&local, orient, sight.on_sheet(ends.a), sight.on_sheet(ends.b), *across);
             skraft_model::drawing::dims::offset_per(t, n)
         }
     })
@@ -411,13 +412,20 @@ pub(super) fn dim_lines(e: &Editor, st: &mut SheetState, sheet: Id, skip: Option
     let mut out = Vec::new();
     for shown in d.placed(sheet) {
         let el = shown.element;
-        let ElementKind::Dimension(other @ Dimension { kind: DimKind::Linear { .. }, .. }) = &el.kind else { continue };
+        let ElementKind::Dimension(other) = &el.kind else { continue };
+        let Some((orient, _)) = other.kind.line() else { continue };
         if shown.hidden || Some(el.id) == skip {
             continue;
         }
         let Some(s) = d.resolve_as(other.view, shown.projection).and_then(|r| st.views.dim(e, el.id, other, &r)) else { continue };
         let t = shown.transform;
-        out.push((t.transform_point2(s.grip), t.transform_vector2(DVec2::from_angle(s.text_angle))));
+        // A run's texts are across its line.
+        let along = match orient {
+            Orient::Horizontal => DVec2::X,
+            Orient::Vertical => DVec2::Y,
+            _ => DVec2::from_angle(s.text_angle),
+        };
+        out.push((t.transform_point2(s.grip), t.transform_vector2(along)));
     }
     out
 }

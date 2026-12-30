@@ -11,7 +11,7 @@ use skraft_tools::Editor;
 
 use crate::commands::Action;
 use crate::kit::style::Tip;
-use crate::kit::widgets::{Field, OPTION_HEIGHT, Reset, framed_field, listed_field};
+use crate::kit::widgets::{Field, OPTION_HEIGHT, Reset, framed_area, framed_field, listed_field};
 use crate::workspaces::common::cards::{field_label, info_field_width, info_grid, info_label_width, text_field};
 
 /// What the rows of the drawing's entity info read.
@@ -88,6 +88,10 @@ pub(crate) fn dim_kind_name(kind: &skraft_model::DimKind) -> String {
         DimKind::Radius { .. } => t!("drawing.dim.diameter"),
         DimKind::Angle { .. } => t!("drawing.dim.angle"),
         DimKind::Chamfer { .. } => t!("drawing.dim.chamfer"),
+        DimKind::Run { steps: false, .. } => t!("drawing.dim.run"),
+        DimKind::Run { .. } => t!("drawing.dim.steps"),
+        DimKind::Note { text: None, .. } => t!("drawing.dim.machining"),
+        DimKind::Note { .. } => t!("drawing.dim.note"),
     }
 }
 
@@ -120,9 +124,10 @@ fn element_rows(
     ui.label(t!("panel.entity_info.type"));
     ui.label(element_type(&el.kind));
     ui.end_row();
-    // A dimension's value as the model is now, or why it has none.
+    // A dimension's value as the model is now, or why it has none; a note's is its text, below.
     if let ElementKind::Dimension(dim) = &el.kind
         && let Some(s) = crate::workspaces::drawing::sheet::dim_shape(editor, dim, d.projection_of(dim.view))
+        && (s.orphan || s.unseen || !matches!(dim.kind, skraft_model::DimKind::Note { .. }))
     {
         ui.label(t!("panel.entity_info.value"));
         if s.orphan {
@@ -137,8 +142,9 @@ fn element_rows(
         ui.end_row();
     }
     if let ElementKind::Dimension(dim) = &el.kind {
+        note_row(ui, cx, id, dim, actions);
         dim_text_row(ui, cx, id, dim, actions);
-        if matches!(dim.kind, skraft_model::DimKind::Linear { .. }) {
+        if matches!(dim.kind, skraft_model::DimKind::Linear { .. } | skraft_model::DimKind::Run { steps: true, .. }) {
             dim_layout_rows(ui, cx, id, dim, actions);
         }
     }
@@ -155,6 +161,32 @@ fn element_rows(
     if let ElementKind::Occurrence(i) = &el.kind {
         occurrence_rows(ui, cx, id, i, sheet, (&st.open, st.box_of(id)), actions);
     }
+}
+
+/// What a note says, typed: a machining's until then, and again once emptied.
+fn note_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_model::Dimension, actions: &mut Vec<Action>) {
+    let skraft_model::DimKind::Note { on, at, text: was } = &dim.kind else { return };
+    let with = |text| skraft_model::Dimension { kind: skraft_model::DimKind::Note { on: on.clone(), at: *at, text }, ..dim.clone() };
+    let machining = crate::workspaces::drawing::sheet::dim_shape(cx.editor, &with(None), cx.d.projection_of(dim.view))
+        .filter(|s| !s.orphan)
+        .map(|s| s.text);
+    field_label(ui, t!("panel.entity_info.text"));
+    let shown = was.as_deref().unwrap_or_default();
+    let field = Field {
+        hint: machining.as_deref(),
+        empty_applies: machining.is_some(),
+        handle: Some("drawing_note_text".into()),
+        ..Field::text(cx.field)
+    };
+    let key = ui.make_persistent_id(("drawing_note", id.0));
+    let typed = ui.vertical(|ui| framed_area(ui, key, shown, field)).inner;
+    if let Some(typed) = typed {
+        let text = Some(typed.trim().to_owned()).filter(|t| !t.is_empty() && Some(t) != machining.as_ref());
+        if text != *was && (text.is_some() || machining.is_some()) {
+            actions.push(Action::apply(Operation::SetElement { element: id, kind: ElementKind::Dimension(with(text)) }));
+        }
+    }
+    ui.end_row();
 }
 
 /// The text heights offered for dimensions (paper millimetres): ISO 3098's.
@@ -442,17 +474,10 @@ fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, shown: Option<(
     let set = |text: String, size: f64| put(*at, text, size, *centred);
     field_label(ui, t!("panel.entity_info.text"));
     ui.vertical(|ui| {
-        // The words as typed, applied when the field is left.
+        let look = Field { empty_applies: true, handle: Some("drawing_text".into()), ..Field::text(field) };
         let key = ui.make_persistent_id(("drawing_text", id.0));
-        let mut buf: String = ui.data(|m| m.get_temp::<String>(key)).unwrap_or_else(|| text.clone());
-        let edit = ui.add(egui::TextEdit::multiline(&mut buf).desired_width(field).desired_rows(2));
-        if edit.has_focus() {
-            ui.data_mut(|m| m.insert_temp(key, buf.clone()));
-        } else {
-            ui.data_mut(|m| m.remove::<String>(key));
-        }
-        if edit.lost_focus() && buf != *text {
-            actions.push(set(buf.clone(), *size));
+        if let Some(words) = framed_area(ui, key, text, look) {
+            actions.push(set(words, *size));
         }
         // A field put at the end (docs/ui/drawing.md#fields).
         let append = |f: &str| set(format!("{text}{{{f}}}"), *size);
@@ -629,7 +654,8 @@ fn view_rows(
         ViewKind::Base { .. } => base_view_rows(ui, cx, id, view, st, actions),
         ViewKind::Projected { .. } => projected_view_rows(ui, d, id, view),
     }
-    if let ViewKind::Base { .. } = &view.kind {
+    // A part alone has nothing to go apart from.
+    if matches!(view.kind, ViewKind::Base { .. }) && st.parts_shown(cx.editor, id) > 1 {
         explode_row(ui, cx, id, view, st, actions);
     }
     frame_rows(ui, cx, id, view, actions);
@@ -657,6 +683,19 @@ fn view_rows(
             }
         }
     });
+    ui.end_row();
+    // Its holes' axes: none is square to an isometric view, nor means anything in perspective.
+    field_label(ui, t!("panel.entity_info.view_centre_lines"));
+    let mut on = view.centre_lines;
+    let square = match &view.kind {
+        ViewKind::Base { look, .. } => look.frame().1.is_none() && *look != skraft_model::Look::Standard(skraft_model::Direction::Iso),
+        ViewKind::Projected { .. } => true,
+    };
+    let check = ui.add_enabled(square, egui::Checkbox::new(&mut on, ""));
+    crate::kit::handles::publish(|| "drawing_view_centre_lines".into(), check.rect);
+    if check.tip(t!("panel.entity_info.view_centre_lines_tip")).changed() {
+        actions.push(set(View { centre_lines: on, ..view.clone() }));
+    }
     ui.end_row();
     // Its picture on a clear ground, what lies under it showing through.
     field_label(ui, t!("panel.entity_info.view_transparent"));

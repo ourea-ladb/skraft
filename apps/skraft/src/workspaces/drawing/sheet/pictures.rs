@@ -311,23 +311,17 @@ pub struct Printed {
     pub frame: (DVec2, DVec2),
     pub picture: Option<Wanted>,
     pub lines: Option<skraft_tools::hidden_lines::ViewLines>,
+    /// Its holes' axes, on the sheet, their dashes cut.
+    pub axes: Vec<[DVec2; 2]>,
     pub centre: DVec2,
     /// Paper millimetres per unit of its lines, from `centre`.
     pub to_paper: f64,
 }
 
-/// What view `id` (`r`, drawn in `style`, on a clear ground if `clear`, its tangent joins as
-/// `tangent_edges` says) puts on paper at `dpi`;
+/// What view `id` (`v`, `r`) puts on paper at `dpi`;
 /// none while its box is not known.
-pub fn printed(
-    e: &Editor,
-    id: Id,
-    style: ViewStyle,
-    clear: bool,
-    tangent_edges: skraft_model::TangentEdges,
-    r: &Resolved<'_>,
-    dpi: f64,
-) -> Option<Printed> {
+pub fn printed(e: &Editor, id: Id, v: &skraft_model::View, r: &Resolved<'_>, dpi: f64) -> Option<Printed> {
+    let (style, clear, tangent_edges) = (v.style, v.transparent, v.tangent_edges);
     let placed = e.document().subject_parts(r);
     let b = box_of(e, r, &placed)?;
     let frame = frame_of(r, Some((b.0.truncate(), b.1.truncate())));
@@ -357,8 +351,20 @@ pub fn printed(
             stamp: 0,
         }
     });
-    let lines =
-        if !style.lines() { None } else { crate::workspaces::drawing::sheet::lines::LinesJob::of(e, r, &placed).map(|job| job.run()) };
+    // Without lines of its own, it needs them all the same to tell the holes it shows.
+    let lines = if style.lines() || v.centre_lines {
+        crate::workspaces::drawing::sheet::lines::LinesJob::of(e, r, &placed).map(|job| job.run())
+    } else {
+        None
+    };
+    let axes = if v.centre_lines {
+        let sight = skraft_model::drawing::dims::Sight::of(r, ((b.0 + b.1) / 2.0).truncate());
+        let axes = super::centre_lines::axes_of(&placed, r);
+        super::centre_lines::strokes(&axes, &sight, style.hidden_lines(), lines.as_ref(), r.crop.map(|_| frame))
+    } else {
+        Vec::new()
+    };
+    let lines = lines.filter(|_| style.lines());
     // A perspective's lines are tangents about its axis, on the frame's height.
     let (centre, to_paper) = match r.perspective {
         Some(p) => (DVec2::ZERO, p.to_paper()),
@@ -369,7 +375,7 @@ pub fn printed(
         (Some(c), None) => lines.map(|l| l.clipped(centre + c.lo / r.scale, centre + c.hi / r.scale)),
         _ => lines,
     };
-    Some(Printed { frame, picture, lines, centre, to_paper })
+    Some(Printed { frame, picture, lines, axes, centre, to_paper })
 }
 
 /// [`e_key`]'s.

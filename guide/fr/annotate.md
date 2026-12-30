@@ -5,7 +5,7 @@ s'ajoutent au papier. Tous se sélectionnent, se déplacent et s'effacent comme 
 
 ## Les cotes
 
-Le groupe « Coter » a cinq outils. Chacun se termine par Espace, Échap revient d'un pas.
+Le groupe « Coter », dans l'onglet « Annoter », a sept outils. Chacun se termine par Espace, Échap revient d'un pas.
 
 - « Cote » : cliquer deux sommets d'une vue — un trait pointillé relie le premier au pointeur —,
   puis où poser la cote : horizontale, verticale ou alignée, selon le pointeur. Loin de tout
@@ -38,6 +38,7 @@ Le groupe « Coter » a cinq outils. Chacun se termine par Espace, Échap revien
   chanfrein à deux distances qui ne font pas un angle rond donne les deux, « 7 × 4 ».
 
   ![Un arrondi et un chanfrein cotés, dans les vues de face et de dessus](../images/fr/annotate-08-blends.png)
+- « Cotes cumulées » et « Annotation » : [ci-dessous](#les-cotes-cumulées).
 
 Les outils ne prennent que ce que la vue montre : dans une vue « Arêtes visibles et cachées », les arêtes
 cachées, dessinées en pointillé, se cotent aussi ; dans une vue « Arêtes visibles », « Rendu »
@@ -82,6 +83,40 @@ qu'elle mesure ou l'en rapproche ; sur le texte d'une cote de rayon ou de diamè
 l'arc d'une cote d'angle, elle les déplace. Quand on la pose comme quand on la tire, la ligne s'aimante sur
 celle d'une cote voisine parallèle, pour les aligner, sinon sur la grille de la feuille.
 
+### Les cotes cumulées
+
+« Cotes cumulées » cote plusieurs points depuis une même origine, sur une seule ligne : pratique pour
+tracer ou percer, parce que les erreurs ne s'ajoutent pas.
+
+1. Cliquer l'origine, un sommet ou un centre d'une vue : un petit cercle la marque.
+2. Cliquer les points à coter. Cliquer un point déjà coté le retire.
+3. Cliquer à l'écart pour poser la ligne, horizontale ou verticale selon le pointeur. Elle s'aimante sur
+   celle d'une cote voisine.
+
+Pour reprendre des cotes cumulées déjà posées, choisir l'outil et cliquer leur ligne : on peut alors ajouter ou
+retirer des points, puis reposer la ligne. Échap les laisse comme elles étaient.
+
+![Des cotes cumulées reprises pour y ajouter le bord droit du panneau, à 720](../images/fr/machinings-03-run.png)
+
+Les valeurs n'ont pas de signe, sauf quand des points sont des deux côtés de l'origine : celles de gauche ou
+du bas sont alors négatives. Cet outil ne prend rien dans une vue isométrique ou en perspective.
+
+### Les annotations
+
+« Annotation » écrit un texte au bout d'une flèche : cliquer ce qu'elle désigne (un sommet, un centre, une
+arête ou un contour), puis où poser le texte.
+
+- Sur un perçage, une rainure, une feuillure ou une poche, elle dit d'elle-même ce que c'est et combien la
+  pièce en a, "8 × Ø5 prof. 12" par exemple. Elle suit le modèle.
+- Ailleurs, écrire le « Texte » dans les infos sur l'entité. Entrée passe à la ligne, un clic ailleurs valide.
+
+![Le texte d'une annotation, sur deux lignes](../images/fr/machinings-04-note-text.png)
+
+![L'annotation sur la feuille](../images/fr/machinings-05-note.png)
+
+Un texte écrit à la place de celui d'un usinage ne suit plus le modèle. Vider le champ remet celui de
+l'usinage.
+
 ## Formes et textes
 
 Le groupe « Dessiner » trace sur le papier : « Rectangle » (deux coins), « Cercle » (le centre,
@@ -115,7 +150,7 @@ titre fait d'un champ.
 
 Une composition réunit des éléments pour les reposer ailleurs, comme un cartouche sur chaque
 feuille. Sélectionner les éléments, par exemple d'un rectangle tiré de gauche à droite, puis
-« Grouper » (groupe « Organiser », raccourci G) : elle apparaît dans la
+« Grouper » (onglet « Composer », groupe « Organiser », raccourci G) : elle apparaît dans la
 « Bibliothèque », d'où on la glisse sur une autre feuille. « Placer sur la feuille », dans son
 menu, la pose à la place de son premier exemplaire : un cartouche à son coin. Dans le
 « Navigateur », « Placer une copie », au menu d'un exemplaire, en pose un autre à côté.

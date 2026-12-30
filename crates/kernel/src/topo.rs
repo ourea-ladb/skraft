@@ -6,7 +6,7 @@
 use std::f64::consts::TAU;
 
 use glam::{DAffine3, DVec3};
-use solidcore_record::brep::{Brep as Record, Curve, Edge, Loop, Surface};
+use solidcore_record::brep::{Brep as Record, Curve, Edge, Loop, Shell, Surface};
 
 use crate::Solid;
 use crate::snaps::plane_of;
@@ -24,6 +24,23 @@ pub enum EdgeShape {
 }
 
 impl EdgeShape {
+    /// Placed by `t` (rigid, or a mirror).
+    pub fn placed(&self, t: &DAffine3) -> EdgeShape {
+        let p = |v: DVec3| t.transform_point3(v);
+        match *self {
+            EdgeShape::Line { a, b } => EdgeShape::Line { a: p(a), b: p(b) },
+            EdgeShape::Other { a, b } => EdgeShape::Other { a: p(a), b: p(b) },
+            EdgeShape::Circle { centre, normal, radius, a, b } => {
+                EdgeShape::Circle { centre: p(centre), normal: t.transform_vector3(normal).normalize_or_zero(), radius, a: p(a), b: p(b) }
+            }
+        }
+    }
+
+    /// A circle all around, not an arc.
+    pub fn is_whole_circle(&self) -> bool {
+        matches!(self, EdgeShape::Circle { radius, a, b, .. } if a.distance(*b) <= radius * 1e-9)
+    }
+
     /// Its ends.
     pub fn ends(&self) -> (DVec3, DVec3) {
         match *self {
@@ -205,10 +222,31 @@ pub(crate) fn faces_of_edge(edge: &Edge) -> Vec<u32> {
     out
 }
 
+/// Per face of `record`, whether its surface's natural normal points out of the matter; none for
+/// a face of no shell.
+pub(crate) fn outward_faces(record: &Record) -> Vec<Option<bool>> {
+    let mut out = vec![None; record.faces.len()];
+    for shell in &record.shells {
+        if let Shell::Faces { faces, .. } = shell {
+            for f in faces {
+                if let Some(o) = out.get_mut(f.face as usize) {
+                    *o = Some(f.forward);
+                }
+            }
+        }
+    }
+    out
+}
+
 impl Solid {
     /// Its vertices' places.
     pub fn vertex_points(&self) -> Vec<DVec3> {
         self.record.vertices.iter().map(|v| v3(v.point)).collect()
+    }
+
+    /// The edges that end at vertex `v`.
+    pub fn vertex_edges(&self, v: u32) -> Vec<u32> {
+        (0u32..).zip(&self.record.edges).filter(|(_, e)| e.vertices.contains(&v)).map(|(i, _)| i).collect()
     }
 
     /// The faces around vertex `v` (of its edges), each once.

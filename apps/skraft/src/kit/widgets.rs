@@ -34,8 +34,8 @@ pub(crate) use button::{
 pub(crate) use card::{Face, HEAD_PAD, card_chevron, card_slide, card_slides, card_title};
 pub(crate) use choice::{ChoiceList, Choices, choice_field, choice_item};
 pub(crate) use field::{
-    Field, FieldLook, Reset, axes_slider, badge_field, cut_label, field_stroke, focus_ring, framed_field, listed_field, live_area,
-    live_field, live_link, rename_field, slider,
+    Field, FieldLook, Reset, axes_slider, badge_field, cut_label, field_stroke, focus_ring, framed_area, framed_field, listed_field,
+    live_area, live_field, live_link, rename_field, slider,
 };
 pub(crate) use form::{Form, FormField, FormValue, form, form_columns, warning_box};
 pub(crate) use keypad::{KeypadAct, keypad};

@@ -133,6 +133,8 @@ pub const COMMANDS: &[Command] = &[
     c("drawing.dim_diameter", || t!("menu.drawing.dim_diameter"), M::Tools, None),
     c("drawing.dim_angle", || t!("menu.drawing.dim_angle"), M::Tools, None),
     c("drawing.dim_chamfer", || t!("menu.drawing.dim_chamfer"), M::Tools, None),
+    c("drawing.dim_run", || t!("menu.drawing.dim_run"), M::Tools, None),
+    c("drawing.dim_note", || t!("menu.drawing.dim_note"), M::Tools, None),
     // The presentation shown as a template in the library (docs/ui/drawing.md#templates).
     c("drawing.save_template", || t!("menu.drawing.save_template"), M::File, None),
     // The presentation shown written as a PDF, a page per sheet (docs/ui/drawing.md#pdf).
@@ -782,6 +784,8 @@ pub fn about(id: &str) -> Option<String> {
         "drawing.dim_diameter" => t!("command_about.drawing.dim_diameter"),
         "drawing.dim_angle" => t!("command_about.drawing.dim_angle"),
         "drawing.dim_chamfer" => t!("command_about.drawing.dim_chamfer"),
+        "drawing.dim_run" => t!("command_about.drawing.dim_run"),
+        "drawing.dim_note" => t!("command_about.drawing.dim_note"),
         "drawing.style_lines" => t!("command_about.drawing.style_lines"),
         "drawing.style_visible_lines" => t!("command_about.drawing.style_visible_lines"),
         "drawing.style_rendered" => t!("command_about.drawing.style_rendered"),

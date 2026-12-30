@@ -123,6 +123,8 @@ icon!(DIM_RADIUS, "dim_radius");
 icon!(DIM_DIAMETER, "dim_diameter");
 icon!(DIM_ANGLE, "dim_angle");
 icon!(DIM_CHAMFER, "dim_chamfer");
+icon!(DIM_RUN, "dim_run");
+icon!(DIM_NOTE, "dim_note");
 icon!(PARTS_TABLE, "parts_table");
 icon!(PART_MARKS, "part_marks");
 icon!(STYLE_LINES, "style_lines");
@@ -263,6 +265,8 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "drawing.dim_diameter" => DIM_DIAMETER,
         "drawing.dim_angle" => DIM_ANGLE,
         "drawing.dim_chamfer" => DIM_CHAMFER,
+        "drawing.dim_run" => DIM_RUN,
+        "drawing.dim_note" => DIM_NOTE,
         "drawing.add_marks" => PART_MARKS,
         "drawing.add_parts_table" => PARTS_TABLE,
         "drawing.style_lines" => STYLE_LINES,

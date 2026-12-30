@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [crates/model/src/drawing.rs, crates/model/src/drawing/ops.rs, crates/model/src/drawing/template.rs, crates/model/src/drawing/view.rs, crates/model/src/drawing/parts.rs, crates/model/src/drawing/routes.rs, crates/model/src/drawing/marks.rs, crates/model/src/drawing/explode.rs, crates/model/src/dimensions.rs, crates/kernel/src/topo.rs, crates/model/src/drawing/dims.rs, crates/tools/src/hidden_lines.rs, crates/kernel/src/drawing.rs, apps/skraft/src/workspaces/drawing/sheet/lines.rs, apps/skraft/src/workspaces/drawing/sheet.rs, apps/skraft/src/workspaces/drawing/sheet/, apps/skraft/src/workspaces/drawing/sheet/board.rs, apps/skraft/src/workspaces/drawing/cards/navigator.rs, apps/skraft/src/workspaces/drawing/cards/library.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/common/viewport/sheet_pictures.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/, apps/skraft/src/workspaces/drawing/templates.rs, apps/skraft/src/workspaces/drawing/pdf.rs, crates/model/src/drawing/overall.rs, apps/skraft/src/workspaces/drawing/commands.rs, apps/skraft/src/workspaces.rs, apps/skraft/src/app.rs, apps/skraft/src/app/]
+code: [crates/model/src/drawing.rs, crates/model/src/drawing/ops.rs, crates/model/src/drawing/template.rs, crates/model/src/drawing/view.rs, crates/model/src/drawing/parts.rs, crates/model/src/drawing/routes.rs, crates/model/src/drawing/marks.rs, crates/model/src/drawing/explode.rs, crates/model/src/dimensions.rs, crates/kernel/src/topo.rs, crates/model/src/drawing/dims.rs, crates/tools/src/hidden_lines.rs, crates/kernel/src/drawing.rs, apps/skraft/src/workspaces/drawing/sheet/lines.rs, apps/skraft/src/workspaces/drawing/sheet.rs, apps/skraft/src/workspaces/drawing/sheet/, apps/skraft/src/workspaces/drawing/sheet/board.rs, apps/skraft/src/workspaces/drawing/cards/navigator.rs, apps/skraft/src/workspaces/drawing/cards/library.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/common/viewport/sheet_pictures.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/, apps/skraft/src/workspaces/drawing/templates.rs, apps/skraft/src/workspaces/drawing/pdf.rs, crates/model/src/drawing/overall.rs, crates/model/src/drawing/machinings.rs, crates/kernel/src/hollows.rs, apps/skraft/src/workspaces/drawing/commands.rs, apps/skraft/src/workspaces.rs, apps/skraft/src/app.rs, apps/skraft/src/app/]
 ---
 
 # Drawing
@@ -15,7 +15,8 @@ Decision records: [Drawing: free sheets in the document, for the workshop and fo
 [Drawing: a view adjusted where it is on the sheet](../decisions/0098-drawing-a-view-adjusted-on-the-sheet.md),
 [Drawing: the parts of a view on its sheet](../decisions/0099-drawing-the-parts-of-a-view-on-its-sheet.md),
 [Drawing: what a view shows, two filters](../decisions/0100-drawing-what-a-view-shows-two-filters.md),
-[Drawing: sheets laid out ready to use](../decisions/0101-drawing-sheets-laid-out-ready-to-use.md)
+[Drawing: sheets laid out ready to use](../decisions/0101-drawing-sheets-laid-out-ready-to-use.md),
+[Drawing: a part's machinings dimensioned](../decisions/0103-drawing-a-part-s-machinings-dimensioned.md)
 
 ## The drawing in the document
 
@@ -924,6 +925,9 @@ view shows what it measures. Its kinds (`DimKind`):
   angle is a whole number of degrees (equal legs on a square corner: 45°; a distance and an
   angle), else as its two legs, « 7 × 4 » (`dims::chamfer_text`). A plane strip slanting
   between two planes is taken for a chamfer however it was made (a hexagonal prism's side).
+- **Running** (`Run`): several points from one origin, on one line ([below](#running-dimensions)).
+- **Note** (`Note`): a text at the end of an arrow, either typed or what the machining there is
+  ([below](#notes)).
 - **Angle** between two straight edges as the view shows them (in an oblique view, as the
   model has them: the corner of a cube, 90°): an arc about where they meet
   through `at`, its arrows on the edges' lines (extended to it), each along its chord one arrow
@@ -977,7 +981,7 @@ the faces around a vertex or an edge, an edge's line or circle, a turned face's 
 the centres), no kernel.
 
 **Tools** (the ribbon's « Coter » group, `SheetTool::Linear` / `Radius` / `Diameter` /
-`Angle` / `Chamfer`): the pointer snaps, within 8 points, on the vertices and centres (linear; none near, its straight
+`Angle` / `Chamfer`; `Run` and `Note` have sections of their own, [below](#running-dimensions)): the pointer snaps, within 8 points, on the vertices and centres (linear; none near, its straight
 edges and silhouettes — after an edge, one parallel to it as the view shows them, as the model has them in an
 oblique view, not on its line) or edges (radius, diameter: a circle not seen edge on, its normal placed
 in the subject's axes, or a straight edge along a cylinder not seen end on; diameter: a
@@ -992,7 +996,8 @@ a vertex where one of its edges' does, a centre while one of its edges' is drawn
 (it names no face: told by where it lies), within 0.2 mm of paper — an edge behind a face running
 along a visible line, a corner behind it lying on one, are not picked (`sheet::Visible`, made once per lines; the
 lines asked for then, a *Rendered* view's too, nothing picked in it until they come) —, a vertex marked as an end, a centre as a centre ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices, edges and silhouettes on the sheet made
-once, `ViewData::snaps`); a click picks it — the second pick in the first's view, the first
+once, `ViewData::snaps`; the point where a whole circle seen face on closes is not a vertex to pick: on a small
+hole it would be taken in place of the center); a click picks it — the second pick in the first's view, the first
 kept marked (`pick_mark`) and a linear one's vertex joined to the pointer, or to the vertex
 under it or its foot on the edge under it, by a dashed line —; then the dimension follows the pointer, a linear one's line
 snapped as its handle's ([Handles](#handles); the lines taken once the points are picked,
@@ -1022,6 +1027,80 @@ dimension from then on: it can be moved and deleted, and it follows the part.
   edge for a linear dimension: they take its center.
 - **Never a wrong value**: when a part may reach farther than its vertices and circular edges say (a
   sphere, a free curve), its exact box is compared, and the dimension is not made if the box goes past them.
+
+### Running dimensions
+
+A run (`DimKind::Run`) places several points along the sheet's x or y from one origin, on a single line.
+The origin has a small circle, each point has an arrow, and each value is written along its own extension
+line. When two points are close together, their texts move apart (`dims::shape`).
+
+**Values have no sign** while every point is on the same side of the origin, even when the run goes down
+or left. When points are on both sides, the values left of the origin or below it have a minus sign.
+
+**« Cotes cumulées »** (`SheetTool::Run`, `run_tool`) makes one:
+
+- The first click picks the origin, the next ones pick the points: vertices and centers of the same view.
+  Clicking a point that is already in the run removes it (`toggle_point`). Clicking away from any point places the line.
+- The run is horizontal or vertical depending on where the pointer is (`dims::run_place`). Its line
+  snaps to the lines of the sheet's other dimensions, as a linear one does (`snap_line`). These lines are
+  read again for each run, because the last one placed is among them.
+- **With nothing picked, clicking an existing run takes it up again** (`SheetState::taken`), even when another
+  dimension lies over it. Its points can then be added or removed, and its line moved. Esc leaves it as it was.
+- An oblique view offers no point: a run follows the axes of the sheet.
+
+With `steps`, a run shows one series of equally spaced holes: « 7 × 32 = 224 ». Only « Mettre en plan »
+makes those.
+
+### Notes
+
+A note (`DimKind::Note`) hangs on a vertex, on a center, on an edge or on an outline. On a center, it is
+anchored to the circle, so that it can tell which hole it is.
+
+- **With no text of its own, it says what the machining there is** and how many alike the part has:
+  « 16 × Ø5 prof. 12 ». It is read again whenever the model changes. A slot is recognized from any
+  edge around its floor or its walls (`Hollow::edges`, `rim`), and from any of its corners.
+- **With a text, it says that text**, on one or several lines. A text typed over a machining's no longer
+  follows the model; clearing the field brings the machining's text back.
+- **« Annotation »** (`SheetTool::Note`) picks what it is on, then places the text. Where there is no
+  machining, the note starts with a default text, and the entity info is where it is written.
+- The leader ends in a line under the text, or over it when the text is below what it points at.
+
+### Machining dimensions
+
+« Encombrement et usinages » in « Mettre en plan » ([Parts list](parts-list.md#laying-out)) adds to a
+part's straight views where its machinings are and what they are (`Document::machinings`). The result is
+made of runs and notes, which can be edited like any others.
+
+**What is read** (`Solid::hollows`, `crates/kernel/src/hollows.rs`): along the view's direction, from the
+B-rep record alone, without the kernel. It finds round holes, grooves, rabbets, pockets, openings and
+notches, however they were made: a boolean, a machining body or an imported file. These are not the machinings of a
+[DXF or SVG export](../model/projection.md#machinings), which come from the part's bodies.
+
+- **Where**: one run across the view and one up it, from its bottom left corner. A hole is placed by its
+  center, a slot by its side nearest that corner, a notch by both its sides, because it is part of the outline.
+- **Series**: three holes or more in line at an equal step count as one series. The run gives the first
+  hole, and a line closer to the view gives the step: « 7 × 32 = 224 ».
+- **What**: one note for each sort of machining, however many there are. A notch or a rectangular opening
+  has no note, since its sides are already dimensioned.
+- **Edges of the part**: the side views only show what goes into the edges, because the first view already
+  shows what goes into the face.
+
+**Never a wrong value.** What cannot be recognized or anchored is left out. The limits:
+
+- Only rectangular notches are read.
+- A sheet that shows several parts only gets overall dimensions.
+- A hole added later changes the count in its note, but it is not added to the run. The part has to be laid out
+  again, or the run taken up by hand.
+
+### Center lines
+
+« Traits d'axe », in a view's entity info (`View::centre_lines`), draws the axes of its round holes
+(`sheet/centre_lines.rs`): a cross on a hole seen from its end, and a line along a hole seen from its
+side when the view draws hidden lines. They extend 1.5 mm past the hole. Axes that touch are joined into a single line,
+so a row of holes close together has one axis. The strokes and their dashes are the same on screen and in the PDF.
+
+An isometric or perspective view shows none. « Mettre en plan » turns them on in the straight views when it
+dimensions the machinings.
 
 ## PDF
 
@@ -1062,9 +1141,10 @@ In « Mise en plan », the entity info panel shows (`drawing::cards::info`):
 - **the view picked**: its type (view, projected view), name (edited), what it shows (the
   model, a component's name, n occurrences); a base view its direction — the standard ones, or
   « Caméra »: the 3D view's camera now, perspective or parallel — and its scale (typed,
-  or a standard one; « Sans échelle » in perspective), how far it is exploded, a projected view its base and side, and its scale (its base's); then whether its frame is automatic and, if so, its margin, its style, its tangent edges, its ground and its border (its line's width);
+  or a standard one; « Sans échelle » in perspective), how far it is exploded (when it shows two parts or more), a projected view its base and side, and its scale (its base's); then whether its frame is automatic and, if so, its margin, its style, its tangent edges, its ground and its border (its line's width);
 - **a free element picked**: its type; a text its words (a field of several lines, applied when
   left; « Insérer un champ »), size (millimetres) and whether it is centered;
+- **a note picked**: its text, in a field of several lines ([Notes](#notes)); a machining's own text is the field's hint;
 - **a composition picked** (an occurrence): its name (edited), its **anchor** (« Libre » or a corner of
   the paper, only right on a sheet; changing it leaves it where it is, `Place::with_corner`), its
   **X** and **Y** — of its box's corner that the anchor names (its low one when free), from that
@@ -1085,18 +1165,25 @@ Each change is one operation (`SetElement`, `SetSheet`, `SetPresentation`, `SetF
 
 ## Ribbon
 
-The fixed group: Select and Erase (`edit.erase`). One tab, « Feuille ». Its group « Présentation »:
+The fixed group: Select and Erase (`edit.erase`). Three tabs: « Feuille », what is laid out of the model;
+« Annoter », what is added on the views; « Composer », the groups, as in Modelling.
+
+**« Feuille »**. Its group « Présentation »:
 « Nouvelle présentation » (`drawing.new_presentation`, blank; from a template, in the
 [navigator](#navigator)), « Nouvelle feuille » (`drawing.new_sheet`, on the paper of the sheet
 made last, shown), « Exporter en PDF » and « Imprimer ». Its group « Vue »: « Nouvelle vue » (`drawing.add_view`: [the dialog](#choosing-what-a-view-shows), then
 a click places its front view, at the largest standard scale (10:1 to 1:5000) fitting half the
 paper), « Vue projetée » (`drawing.project_view`, checked while its tool runs); the group « Pièces »: « Repères »
-(`drawing.add_marks`) and « Nomenclature » (`drawing.add_parts_table`, checked while it is being placed); the groups « Dessiner »,
-« Organiser » (« Grouper », « Dégrouper », « Rendre unique »), « Coter » and
+(`drawing.add_marks`) and « Nomenclature » (`drawing.add_parts_table`, checked while it is being placed); the group
 « Style »: « Arêtes visibles et cachées », « Arêtes visibles », « Rendu », « Hybride »
 (`drawing.style_lines`, `_visible_lines`, `_rendered`, `_hybrid`: the views picked, checked when they all have it; `SetElement`, a
 `Batch` for several). Zoom extents is not in the ribbon: its shortcut (Shift+Z), the View menu and
 the command search keep it.
+
+**« Annoter »**: the groups « Coter » ([Dimensions](#dimensions)) and « Dessiner » ([Free elements](#free-elements)).
+**« Composer »**: the group « Organiser » (« Grouper », « Dégrouper », « Rendre unique »).
+
+**Why** three tabs: with the dimension tools, one tab held seven groups and was wider than a laptop's window.
 
 ## Driving
 
@@ -1112,7 +1199,7 @@ pointer), in an open menu `:menu:<command>`, `:menu:copy`, `:menu:save_template`
 `:list`, `:purge`, and in an open menu `:menu:place`, `:menu:delete`; in the entity info
 `drawing_border`, `drawing_value:<id>:<n>`, `drawing_field_value:<name>`, `drawing_new_field`;
 `drawing_scale` (`:list`, then `:<k>`), `drawing_view_explode` (`:y`, `:z`, `:link`), `view_subject`, `marks_text`,
-`marks_one_per_part`, `marks_lay_out`, `drawing_groups` (its marks' and parts list's), `drawing_view_border`, `drawing_text_centred`, `parts_table_by_group`, `parts_table_column:<column>`,
+`marks_one_per_part`, `marks_lay_out`, `drawing_groups` (its marks' and parts list's), `drawing_view_border`, `drawing_view_centre_lines`, `drawing_text`, `drawing_text_centred`, `drawing_note_text`, `parts_table_by_group`, `parts_table_column:<column>`,
 `number_through`; over the view oriented `view_framer`; in the bar of the view selected `view_framer.orient`, `view_framer.dir:<direction>`,
 `view_framer.perspective`, `view_framer.show_all`, `view_framer.fit_frame`; `drawing_insert_field`
 and its menu's `drawing_field:<field>`. `model.document` shows the drawing.

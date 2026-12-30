@@ -11,8 +11,11 @@ de travail : choisir « Mise en plan ».
 
 ![La liste des espaces de travail](../images/fr/drawing-01-workspace.png)
 
-Le ruban n'a plus qu'un onglet, « Feuille », et la vue 3D laisse place à la table où sont posées
-toutes les feuilles.
+La vue 3D laisse place à la table où sont posées toutes les feuilles. Le ruban a trois onglets :
+
+- « Feuille » : les présentations, les vues et leur style, les repères et la nomenclature ;
+- « Annoter » : [les cotes, les textes et les formes](annotate.md) ;
+- « Composer » : grouper des éléments, pour [les poser ailleurs](annotate.md#les-compositions).
 
 ![Le ruban de la mise en plan](../images/fr/drawing-02-ribbon.png)
 
@@ -145,6 +148,12 @@ base quand elle est créée.
 
 ![Un bloc aux arêtes verticales arrondies : en vue de face, les arêtes tangentes en trait fin](../images/fr/drawing-13-tangent-edges.png)
 
+### Les traits d'axe
+
+« Traits d'axe », dans les infos sur l'entité d'une vue, trace l'axe de ses trous : une croix sur un trou vu
+de face, un trait le long d'un trou vu de côté si la vue montre les arêtes cachées. Une vue isométrique ou en
+perspective n'en montre pas.
+
 ## Régler une vue
 
 Sélectionner une vue affiche sa barre. Ses boutons agissent tout de suite :
@@ -199,7 +208,8 @@ dans la liste du champ. Celle qui est affichée est toujours exacte. Une vue en 
 ## Éclater une vue
 
 « Éclaté », dans les infos sur l'entité d'une vue, écarte ses pièces les unes des autres pour montrer
-comment elles s'assemblent. Le modèle, lui, ne change pas. À 0, la vue n'est pas éclatée.
+comment elles s'assemblent. Le modèle, lui, ne change pas. À 0, la vue n'est pas éclatée. Le réglage n'apparaît
+que si la vue montre au moins deux pièces.
 
 ![L'étagère éclatée, ses repères et sa nomenclature](../images/fr/layout-03-exploded.png)
 

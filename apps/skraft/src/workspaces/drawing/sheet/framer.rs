@@ -846,6 +846,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,

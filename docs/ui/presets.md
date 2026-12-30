@@ -34,12 +34,13 @@ over the app's values, it takes theirs.
 ## The presets
 
 `Preferences::presets` (`presets::Presets`): per **dictionary**, a kind of action's settings
-(`Preset::DICTIONARY`: `cutting`, `export`, `print`, `print_list`, `parts_sort`), a `Dictionary` — `mine`, the user's defaults;
+(`Preset::DICTIONARY`: `cutting`, `export`, `print`, `print_list`, `parts_sort`, `lay_out`), a `Dictionary` — `mine`, the user's defaults;
 `named`, the named presets by name (the cutting diagram's: `cutting`,
 [Parts list](parts-list.md#a-groups-cutting-diagram); the export's: `export`, [Export](../io/export.md); the flat files' layers': `flat.dxf` and `flat.svg`,
 [DXF and SVG files](../io/flat-export.md#the-layers); a diagram's print's: `print`,
 [Printing](../io/printing.md#cutting-diagrams); the list's: `print_list`, [Printing](../io/printing.md#the-parts-list);
 the list's sort and numbering: `parts_sort`, [Parts list](parts-list.md#sorting);
+« Mettre en plan »'s: `lay_out`, [Parts list](parts-list.md#laying-out);
 a material type's: `material.<kind>`, [Catalog cards](catalog.md)); `last`, the last run's settings when they are not the
 project's. A dictionary may be named at run time (`Dict`, `names_in`, `mine_in`, `last_in`, `handle_in`), its app
 values given by its caller: a flat format's; a material type's, OpenCutList's workshop values of that type

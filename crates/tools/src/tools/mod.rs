@@ -1796,6 +1796,8 @@ cursors! {
     DimDiameter,
     DimAngle,
     DimChamfer,
+    DimRun,
+    DimNote,
     PlaceView,
     ProjectView,
     /// Over a view of a sheet oriented by the mouse.

@@ -225,9 +225,11 @@ fn icon_of(el: &Element) -> ImageSource<'static> {
         ElementKind::Image { .. } => icons::TEXTURE,
         ElementKind::Dimension(dim) => match dim.kind {
             DimKind::Linear { diameter: true, .. } => icons::DIM_DIAMETER,
-            DimKind::Linear { .. } => icons::DIM_LINEAR,
+            DimKind::Run { steps: false, .. } => icons::DIM_RUN,
+            DimKind::Linear { .. } | DimKind::Run { .. } => icons::DIM_LINEAR,
             DimKind::Radius { diameter: false, .. } => icons::DIM_RADIUS,
             DimKind::Radius { .. } => icons::DIM_DIAMETER,
+            DimKind::Note { .. } => icons::DIM_NOTE,
             DimKind::Angle { .. } => icons::DIM_ANGLE,
             DimKind::Chamfer { .. } => icons::DIM_CHAMFER,
         },

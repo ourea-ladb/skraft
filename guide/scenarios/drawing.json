@@ -19,7 +19,7 @@
     { "note": "« Nouvelle présentation »: an A4 sheet.",
       "call": "app.run", "params": { "id": "drawing.new_presentation" }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
-    { "shot": "drawing-02-ribbon", "around": ["ribbon:drawing.new_presentation", "ribbon:drawing.style_hybrid", "ribbon_label:drawing/sheet/presentation"] },
+    { "shot": "drawing-02-ribbon", "around": ["ribbon_tab:sheet", "ribbon_tab:compose", "ribbon:drawing.new_presentation", "ribbon:drawing.add_parts_table", "ribbon_label:drawing/sheet/presentation"] },
     { "note": "« Nouvelle vue »: what it shows, then where.",
       "call": "app.run", "params": { "id": "drawing.add_view" }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },

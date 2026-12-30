@@ -495,7 +495,8 @@ fn draw_view(
     }
     let seen = painter.clip_rect().intersects(rect);
     // Its lines: none while they are on their way. Under a gesture, computed with it.
-    let got = if !seen || !v.style.lines() {
+    // A view without lines needs them all the same to tell the holes it shows.
+    let got = if !seen || !(v.style.lines() || v.centre_lines) {
         None
     } else if !std::ptr::eq(d, e.document().drawing()) {
         lines.now(slot, data.lines.as_ref())
@@ -506,6 +507,7 @@ fn draw_view(
         }
         got
     };
+    let (known, got) = (got.clone(), got.filter(|_| v.style.lines()));
     let size = (hi - lo) * pv.zoom;
     let frame = egui::vec2(size.x as f32, size.y as f32);
     // Its picture stretched past its largest: its lines drawn on screen, sharp, instead.
@@ -519,6 +521,16 @@ fn draw_view(
     if let (true, Some(l), Some(centre)) = (on_screen && v.style.lines(), &got, data.centre()) {
         let sight = skraft_model::drawing::dims::Sight::of(&r, centre);
         draw_lines(painter, pv, &sight, (lo, hi), l, v.style.hidden_lines(), v.tangent_edges);
+    }
+    if let (true, Some(centre)) = (seen && v.centre_lines, data.centre()) {
+        let axes = data.axes.get_or_init(|| super::centre_lines::axes_of(&data.placed, &r));
+        let sight = skraft_model::drawing::dims::Sight::of(&r, centre);
+        let clip = r.crop.map(|_| (lo, hi));
+        let look = crate::workspaces::drawing::sheet::StrokeLook::of(skraft_tools::hidden_lines::Stroke::Thin);
+        let pen = egui::Stroke::new(screen_widths(pv.zoom).1, egui::Color32::from_gray(look.grey()));
+        for s in super::centre_lines::strokes(axes, &sight, v.style.hidden_lines(), known.as_deref(), clip) {
+            painter.line_segment(s.map(|q| pv.to_screen(q)), pen);
+        }
     }
     // Its border, on its frame.
     if let Some(width) = v.border.filter(|_| data.bx3.is_some()) {
@@ -612,7 +624,7 @@ fn draw_lines(
 }
 
 /// The part of segment `a`–`b` within the box `lo`–`hi` (Liang–Barsky); none outside.
-fn clip_segment(a: DVec2, b: DVec2, lo: DVec2, hi: DVec2) -> Option<(DVec2, DVec2)> {
+pub(super) fn clip_segment(a: DVec2, b: DVec2, lo: DVec2, hi: DVec2) -> Option<(DVec2, DVec2)> {
     let d = b - a;
     let (mut t0, mut t1) = (0.0f64, 1.0f64);
     for k in 0..2 {
