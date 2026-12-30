@@ -107,9 +107,22 @@ impl ViewData {
             for (k, p) in self.placed.iter().enumerate() {
                 let Ok(part) = e.document().part(p.part) else { continue };
                 let shape = part.shape();
+                // Where a whole circle seen as one closes is no corner: a hole's would be picked for its
+                // centre.
+                let closes: Vec<DVec3> = (0..shape.edge_count() as u32)
+                    .filter_map(|i| match shape.edge_shape(i)? {
+                        circle @ skraft_model::kernel::topo::EdgeShape::Circle { radius, a, b, .. }
+                            if a.distance(b) <= radius * 1e-9
+                                && !skraft_model::drawing::dims::edge_on(&r.frame, &circle.placed(&p.transform)) =>
+                        {
+                            Some(a)
+                        }
+                        _ => None,
+                    })
+                    .collect();
                 for (v, q) in shape.vertex_points().into_iter().enumerate() {
                     let w = p.transform.transform_point3(q);
-                    if sight.seen(w) {
+                    if sight.seen(w) && !closes.iter().any(|c| c.distance(q) < 1e-9) {
                         s.vertices.push((k, v as u32, q, on_sheet(w)));
                     }
                 }
