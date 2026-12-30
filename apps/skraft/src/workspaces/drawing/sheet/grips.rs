@@ -241,9 +241,7 @@ impl Grip {
     /// text's box is rounded to the pixel, and scaling from it would miss the grid.
     pub(super) fn with_true_text_top(mut self, painter: &egui::Painter) -> Self {
         if let (ElementKind::Text { at, text, size, .. }, Handle::Size) = (&self.kind, self.handle) {
-            const LARGE: f32 = 100.0;
-            let galley = painter.layout_no_wrap(text.clone(), egui::FontId::proportional(LARGE), egui::Color32::BLACK);
-            let top = at.y + size * (galley.size().y / LARGE) as f64;
+            let top = at.y + text_box(painter.ctx(), text, *size).y;
             (self.start.y, self.hi.y) = (top, top);
         }
         self

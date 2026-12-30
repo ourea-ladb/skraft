@@ -234,6 +234,16 @@ fn stroke_box(painter: &egui::Painter, pv: &Paperview, quad: [egui::Pos2; 4], st
     }
 }
 
+/// The box of `text`, `size` millimetres high, in the app's fonts (paper millimetres): measured
+/// large, where the rounding to pixels does not show, so that it is the same on the sheet at any
+/// zoom and in the PDF.
+pub fn text_box(ctx: &egui::Context, text: &str, size: f64) -> DVec2 {
+    const LARGE: f32 = 100.0;
+    let font = egui::FontId::proportional(LARGE);
+    let r = ctx.fonts_mut(|f| f.layout_no_wrap(text.to_owned(), font, egui::Color32::BLACK).size());
+    DVec2::new(r.x as f64, r.y as f64) * size / LARGE as f64
+}
+
 /// The line of a sheet's border or a view's, `width` millimetres wide, a point at least.
 fn border_stroke(pv: &Paperview, width: f64, ink: egui::Color32) -> egui::Stroke {
     egui::Stroke::new((width * pv.zoom).max(1.0) as f32, ink)
@@ -284,8 +294,8 @@ const LEVEL_MARGIN: f64 = 2.0;
 
 /// What a sheet shows through its occurrences (docs/ui/drawing.md#compositions), bottom first: views as
 /// their frames, named; texts, lines, rectangles; images as their frames for now. With a composition
-/// entered (or a view oriented: it and what follows it are inside), what lies outside it first, faded under a veil of the paper's white, then what it
-/// shows in its grey box. A press lands on what is right in the level, an occurrence whole by the
+/// entered (or a view oriented: it and what follows it are inside), what lies outside it first,
+/// faded under a veil of the paper's white, then what it shows in its grey box. A press lands on what is right in the level, an occurrence whole by the
 /// box of what it shows.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn draw_elements(
@@ -724,10 +734,7 @@ fn draw_figure(
         ElementKind::Text { at, text, size, centred } => {
             let words = fields.map_or_else(|| text.clone(), |f| f.fill(text, &shown.path));
             let font = egui::FontId::proportional((size * pv.zoom).max(1.0) as f32);
-            let half = match centred {
-                true => painter.layout_no_wrap(words.clone(), font.clone(), paper_ink).size().x as f64 / pv.zoom / 2.0,
-                false => 0.0,
-            };
+            let half = if *centred { text_box(painter.ctx(), &words, *size).x / 2.0 } else { 0.0 };
             let at = *at - DVec2::X * half;
             let (r, on_screen) = overlay::turned_text(painter, pv.to_screen(at), pv.angle(), words, font, paper_ink);
             (r, (at, at + DVec2::new(on_screen.x as f64, on_screen.y as f64) / pv.zoom))

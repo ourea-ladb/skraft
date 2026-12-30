@@ -24,8 +24,8 @@ type Room = (DVec2, DVec2);
 
 /// Where a view of proportions `size` and a table of `table` (millimetres) go in `room`, so that
 /// the view is the largest: the table in the top right corner, the view on its left, or the table
-/// centred at the bottom, the view above it — always there when `low`. What the view has, `marks` left clear around it, and
-/// the table's top left corner.
+/// centred at the bottom, the view above it — always there when `low`. What the view has, `marks`
+/// left clear around it, and the table's top left corner.
 fn arrange((lo, hi): Room, size: DVec2, table: Option<DVec2>, marks: f64, low: bool) -> (Room, DVec2) {
     let clear = |lo: DVec2, hi: DVec2| (lo + DVec2::splat(marks), hi - DVec2::splat(marks));
     let Some(t) = table else { return (clear(lo, hi), hi) };

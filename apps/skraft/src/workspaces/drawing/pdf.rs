@@ -16,7 +16,7 @@ use skraft_tools::Editor;
 use skraft_model::drawing::dims::{LINE_STEP_EM, text_width};
 
 use crate::kit::paper::{PdfCanvas, PdfFonts};
-use crate::workspaces::drawing::sheet::{DIM_MM, Fields, THIN_MM, ViewsCache, Wanted, hidden_dash};
+use crate::workspaces::drawing::sheet::{DIM_MM, Fields, THIN_MM, ViewsCache, Wanted, hidden_dash, text_box};
 
 /// The pictures' resolution, dots per inch.
 pub const DPI: f64 = 200.0;
@@ -87,7 +87,7 @@ pub fn drawing_pdf(
                         let words = fields.fill(text, &shown.path);
                         let lines: Vec<&str> = words.lines().collect();
                         let n = lines.len().max(1);
-                        let left = if *centred { base.x - text_mm(ctx, &words, *size) / 2.0 } else { base.x };
+                        let left = if *centred { base.x - text_box(ctx, &words, *size).x / 2.0 } else { base.x };
                         // Bottom anchored, as on the sheet: the last line's baseline a descent up.
                         for (i, line) in lines.iter().enumerate() {
                             let baseline = base.y + 0.25 * size + (n - 1 - i) as f64 * LINE_STEP_EM * size;
@@ -147,14 +147,6 @@ pub fn drawing_pdf(
         page.finish();
     }
     document.finish().map_err(|e| format!("{e:?}"))
-}
-
-/// The width of `text`, `size` millimetres high, in the app's fonts, as the sheet draws it.
-fn text_mm(ctx: &egui::Context, text: &str, size: f64) -> f64 {
-    const LARGE: f32 = 100.0;
-    let font = egui::FontId::proportional(LARGE);
-    let width = ctx.fonts_mut(|f| f.layout_no_wrap(text.to_owned(), font, egui::Color32::BLACK).size().x);
-    (width / LARGE) as f64 * size
 }
 
 /// Sheet millimetres (y up) to page points (y down), on a page `h` millimetres high.

@@ -2386,6 +2386,7 @@ pub(crate) use dimensions::*;
 pub(crate) use fields::*;
 pub(crate) use grips::*;
 pub(crate) use lay_out::*;
+pub use paint::text_box;
 use paint::*;
 pub(crate) use parts::*;
 pub(crate) use pictures::*;
