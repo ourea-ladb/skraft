@@ -282,14 +282,16 @@ impl SkraftApp {
         let Some(d) = self.docs.active_mut() else { return };
         let drawing = d.editor.document().drawing();
         let shown = d.sheet.presentation(drawing).map(|p| p.id);
-        let on_sheet = OnSheet::new(drawing, shown, d.editor.document().settings().units.clone());
+        let units = d.editor.document().settings().units.clone();
+        let settings = self.prefs.presets.last(&units);
+        let on_sheet = OnSheet::new(drawing, shown, units);
         let order = d.parts_list.order(&d.editor);
         self.lay_out = Some(match of {
             Some(of) => {
                 let (subject, limit) = d.parts_list.group_scope(&d.editor, of);
                 let name = crate::workspaces::common::parts_table::group_name(d.editor.document(), &of);
                 let scope = Scope::new(d.editor.document(), name.clone(), subject, name, &order);
-                Dialog::of_group(d.id, scope, limit, on_sheet)
+                Dialog::of_group(d.id, scope, limit, on_sheet, settings)
             }
             None => {
                 let (scopes, scope) = d.parts_list.scopes(&d.editor);
@@ -297,24 +299,37 @@ impl SkraftApp {
                 let title = name.strip_suffix(".skraft").unwrap_or(&name);
                 let doc = d.editor.document();
                 let scopes = scopes.into_iter().map(|(label, subject)| Scope::new(doc, label, subject, title.to_owned(), &order)).collect();
-                Dialog::new(d.id, scopes, scope, on_sheet)
+                Dialog::new(d.id, scopes, scope, on_sheet, settings)
             }
         });
     }
 
-    /// « Mettre en plan… »: its sheets made, shown in the drawing workspace.
+    /// « Mettre en plan… »: its sheets made, shown in the drawing workspace; its settings the
+    /// user's, for every document.
     pub(super) fn lay_out_dialog(&mut self, ctx: &egui::Context) {
-        use crate::workspaces::parts::dialogs::lay_out::Answer;
+        use crate::workspaces::parts::dialogs::lay_out::{Answer, Settings};
         let Some(dialog) = &mut self.lay_out else { return };
         let doc = dialog.doc;
-        let answer = if self.docs.by_id_mut(doc).is_some() { dialog.show(ctx) } else { Answer::Cancel };
+        let names = self.prefs.presets.names::<Settings>();
+        let units = self.docs.by_id_mut(doc).map(|d| d.editor.document().settings().units.clone());
+        let answer = if units.is_some() { dialog.show(ctx, &names) } else { Answer::Cancel };
         let ask = match answer {
             Answer::Open => return,
             Answer::Cancel => {
                 self.lay_out = None;
                 return;
             }
-            Answer::Run(ask) => ask,
+            Answer::Preset(event, settings) => {
+                let units = units.unwrap_or_default();
+                if let Some(settings) = self.prefs.presets.handle(event, &settings, &units).filled(&mut self.toasts) {
+                    dialog.fill(settings);
+                }
+                return;
+            }
+            Answer::Run(ask, settings) => {
+                self.prefs.presets.set_last(&settings);
+                ask
+            }
         };
         self.lay_out = None;
         let Some(d) = self.docs.by_id_mut(doc) else { return };
