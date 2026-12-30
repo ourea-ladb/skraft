@@ -4,7 +4,7 @@
 use glam::{DAffine3, DVec2, DVec3};
 use solidcore::kernel::{Kernel, KernelOptions};
 use solidcore::primitive::api_primitives as prim;
-use solidcore_record::brep::{Brep as Record, Loop, Shell};
+use solidcore_record::brep::{Brep as Record, Loop};
 
 use solidcore::kernel::CancelToken;
 use solidcore_ops::cancel;
@@ -1193,7 +1193,7 @@ fn edge_joins(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> (Vec
         }
     }
     let cos = TANGENT_ANGLE.cos();
-    let outwards = outward_faces(record);
+    let outwards = crate::topo::outward_faces(record);
     (0..m.edges.len())
         .map(|i| {
             let Some([a, b]) = pair(i).filter(|_| drawn.get(i).copied().unwrap_or(false)) else { return (None, EdgeJoin::default()) };
@@ -1211,22 +1211,6 @@ fn edge_joins(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> (Vec
             (None, sharp_join(record, i, &points, &normals, &outwards))
         })
         .unzip()
-}
-
-/// Per face of `record`, whether its surface's natural normal points out of the matter; none for
-/// a face of no shell.
-fn outward_faces(record: &Record) -> Vec<Option<bool>> {
-    let mut out = vec![None; record.faces.len()];
-    for shell in &record.shells {
-        if let Shell::Faces { faces, .. } = shell {
-            for f in faces {
-                if let Some(o) = out.get_mut(f.face as usize) {
-                    *o = Some(f.forward);
-                }
-            }
-        }
-    }
-    out
 }
 
 /// How the faces of sharp edge `i`, drawn along `points`, meet, `normals` theirs at each point

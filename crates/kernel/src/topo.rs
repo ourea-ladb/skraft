@@ -6,7 +6,7 @@
 use std::f64::consts::TAU;
 
 use glam::{DAffine3, DVec3};
-use solidcore_record::brep::{Brep as Record, Curve, Edge, Loop, Surface};
+use solidcore_record::brep::{Brep as Record, Curve, Edge, Loop, Shell, Surface};
 
 use crate::Solid;
 use crate::snaps::plane_of;
@@ -202,6 +202,22 @@ pub(crate) fn faces_of_edge(edge: &Edge) -> Vec<u32> {
     let mut out: Vec<u32> = edge.uses.iter().map(|u| u.face).collect();
     out.sort_unstable();
     out.dedup();
+    out
+}
+
+/// Per face of `record`, whether its surface's natural normal points out of the matter; none for
+/// a face of no shell.
+pub(crate) fn outward_faces(record: &Record) -> Vec<Option<bool>> {
+    let mut out = vec![None; record.faces.len()];
+    for shell in &record.shells {
+        if let Shell::Faces { faces, .. } = shell {
+            for f in faces {
+                if let Some(o) = out.get_mut(f.face as usize) {
+                    *o = Some(f.forward);
+                }
+            }
+        }
+    }
     out
 }
 
