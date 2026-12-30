@@ -9,14 +9,14 @@ use glam::{DAffine3, DMat2, DVec2, DVec3};
 use solidcore::Kernel;
 use solidcore::surface::face_surface::analytic_label;
 use solidcore_ops::body::Body;
-use solidcore_ops::prism::PlanarPiece;
+use solidcore_ops::prism::{PlanarPiece, PlanarSpline};
 use solidcore_ops::query::Query;
-use solidcore_ops::spline_projection::project_curve;
+use solidcore_ops::spline_projection::{project_curve, split_spline};
 use solidcore_ops::split::{Tool, split_faces};
 use solidcore_record::brep::{Loop, Shell, Surface};
-use solidcore_record::{Loop2, Region2, Seg2};
+use solidcore_record::{Loop2, MAX_BEZIER_CTRL, Region2, Seg2};
 
-use super::flat::at;
+use super::flat::{at, v};
 use super::read::{cross_bores, v3, view};
 use super::slanted::{Height, LEAN, laid};
 use super::tiling::{SAG, SAME, Tiling, area, backwards, facets};
@@ -29,9 +29,11 @@ const TRACED: f64 = 1e-4;
 /// How many steps a traced curve is looked at in.
 const STEPS: u32 = 32;
 /// A face's part turned the other way smaller than this in all (mm²) and than this share of it is
-/// its mesh's rounding.
+/// its mesh's rounding; a larger one is asked of its surface ([`Edges::both_ways`]).
 const ASTRAY: f64 = 0.01;
 const ASTRAY_SHARE: f64 = 1e-3;
+/// A surface leaning less than this from the view is along it: 100 mm of it overhang by [`TRACED`].
+const UPRIGHT: f64 = 1e-6;
 /// How far the area a face's edges go round may be from its mesh's, a share of it: its chords'.
 const MESHED: f64 = 0.1;
 
@@ -71,12 +73,10 @@ fn curved_in(solid: &Solid, frame: &DAffine3, cross: &[usize], cut: bool) -> Res
         skipped[f] = true;
     }
     let sides: Vec<Facets> = if (0..r.faces.len()).any(|f| !skipped[f] && turned[f].is_none()) { sides(solid, &to)? } else { vec![] };
-    let both_ways = |s: &Facets| {
-        let astray = ASTRAY.max(ASTRAY_SHARE * (s.up + s.down));
-        s.up > astray && s.down > astray
-    };
+    let edges = Edges { solid, frame, to, turned: &turned, query: OnceCell::new() };
+    let both_ways: Vec<bool> = sides.iter().enumerate().map(|(f, s)| !skipped[f] && turned[f].is_none() && edges.both_ways(f, s)).collect();
     if cut {
-        let two: Vec<usize> = (0..sides.len()).filter(|&f| !skipped[f] && turned[f].is_none() && both_ways(&sides[f])).collect();
+        let two: Vec<usize> = (0..sides.len()).filter(|&f| both_ways[f]).collect();
         let cut = split(solid, frame, &two, &surfaces);
         if let Some(cut) = cut {
             let cross = cross_bores(&cut, frame)?.1;
@@ -87,7 +87,6 @@ fn curved_in(solid: &Solid, frame: &DAffine3, cross: &[usize], cut: bool) -> Res
         }
     }
 
-    let edges = Edges { solid, frame, to, turned: &turned, query: OnceCell::new() };
     let mut out = Curved::default();
     for shell in &r.shells {
         let Shell::Faces { faces, .. } = shell else { continue };
@@ -102,7 +101,7 @@ fn curved_in(solid: &Solid, frame: &DAffine3, cross: &[usize], cut: bool) -> Res
                 continue;
             }
             let axis = turned[f].map(|t| t.origin.truncate());
-            let laid = if side.is_some_and(both_ways) { None } else { edges.around(f, axis) };
+            let laid = if side.is_some() && both_ways[f] { None } else { edges.around(f, axis) };
             let Some((turn, cover)) = laid else {
                 out.left.push(of.face);
                 continue;
@@ -132,6 +131,11 @@ fn curved_in(solid: &Solid, frame: &DAffine3, cross: &[usize], cut: bool) -> Res
     Ok(out)
 }
 
+/// A triangle's area seen flat, negative when it is turned away.
+fn flat_area(t: &[DVec3; 3]) -> f64 {
+    (t[1] - t[0]).cross(t[2] - t[0]).z / 2.0
+}
+
 /// Each face's mesh, in the frame.
 fn sides(solid: &Solid, to: &DAffine3) -> Result<Vec<Facets>> {
     let mesh = solid.mesh()?;
@@ -139,7 +143,7 @@ fn sides(solid: &Solid, to: &DAffine3) -> Result<Vec<Facets>> {
     let point = |i: u32| to.transform_point3(mesh.origin + glam::Vec3::from(mesh.positions[i as usize]).as_dvec3());
     for (t, &f) in mesh.indices.chunks_exact(3).zip(&mesh.tri_face) {
         let t = [point(t[0]), point(t[1]), point(t[2])];
-        let flat = (t[1] - t[0]).cross(t[2] - t[0]).z / 2.0;
+        let flat = flat_area(&t);
         let side = &mut out[f as usize];
         side.triangles.push(t);
         if flat > 0.0 {
@@ -239,6 +243,40 @@ struct Edges<'a> {
 }
 
 impl Edges<'_> {
+    fn query(&self) -> &Query<'_> {
+        self.query.get_or_init(|| Query::new(self.solid.record()))
+    }
+
+    /// Is face `f` turned to the view in one place and away from it in another? Its mesh tells
+    /// when it is not; else the surface's own normals do: along a wall a round is tangent to, on
+    /// a curved edge, chords fold facets the surface does not.
+    fn both_ways(&self, f: usize, side: &Facets) -> bool {
+        let astray = ASTRAY.max(ASTRAY_SHARE * (side.up + side.down));
+        if side.up.min(side.down) <= astray {
+            return false;
+        }
+        let lesser = if side.up < side.down { 1.0 } else { -1.0 };
+        let from = self.to.inverse();
+        let mut turned = 0.0;
+        side.triangles.iter().any(|t| {
+            let flat = lesser * flat_area(t);
+            if flat > 0.0 && self.leans(f, t, &from).is_none_or(|z| z * lesser > UPRIGHT) {
+                turned += flat;
+            }
+            turned > astray
+        })
+    }
+
+    /// How far the surface of face `f` is turned to the view under the middle of a triangle of its
+    /// mesh: its unit normal's Z; none when it is not read.
+    fn leans(&self, f: usize, t: &[DVec3; 3], from: &DAffine3) -> Option<f64> {
+        let middle = from.transform_point3((t[0] + t[1] + t[2]) / 3.0);
+        let query = self.query();
+        let uv = query.face_uv(f, v3(middle), t[0].distance(t[1]).max(t[1].distance(t[2])))?;
+        let n = query.face_normal(f, uv)?;
+        Some(self.to.transform_vector3(DVec3::new(n.x, n.y, n.z)).z)
+    }
+
     /// What the edges of face `f` go round, and the signed area of its loops as they run; none when
     /// one is not read. `axis`, its own if along the view.
     fn around(&self, f: usize, axis: Option<DVec2>) -> Option<(f64, Vec<Region2>)> {
@@ -282,7 +320,7 @@ impl Edges<'_> {
             _ => {}
         }
         // SolidCore's booleans leave a curve they traced, whatever it is: known by where it runs.
-        let query = self.query.get_or_init(|| Query::new(self.solid.record()));
+        let query = self.query();
         let [from, until] = query.edge_interval(e as usize)?;
         let step = (until - from) / f64::from(STEPS);
         let samples: Vec<(DVec2, DVec2)> = (0..=STEPS)
@@ -321,8 +359,43 @@ impl Edges<'_> {
         let ends = edge.vertices.map(|v| v3(DVec3::from(r.vertices[v as usize].point)));
         let mut work = 1 << 18;
         let pieces = project_curve(edge.parameters(), edge.interval, true, ends, &view(self.frame), SAME, &mut work)?;
-        pieces.into_iter().map(|p| if let PlanarPiece::Seg(s) = p { Some(s) } else { None }).collect()
+        let read = pieces.into_iter().map(|p| match p {
+            PlanarPiece::Seg(s) => Some(vec![s]),
+            PlanarPiece::Spline(s) => spans(&s),
+        });
+        Some(read.collect::<Option<Vec<_>>>()?.concat())
     }
+}
+
+/// A spline as a segment for each of its spans, as SolidCore reads a flat face's border: the two
+/// faces of an edge have the same pieces. None for one of a degree no segment has, or rational.
+fn spans(s: &PlanarSpline) -> Option<Vec<Seg2>> {
+    if !s.weights.is_empty() {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut from = *s.points.first()?;
+    for span in split_spline(s, s.degree + 1).ok()? {
+        let mut p = span.points;
+        let to = *p.last()?;
+        if v(from).distance(v(to)) <= SAME {
+            continue;
+        }
+        // Each starts where the one before ended.
+        p[0] = from;
+        from = to;
+        out.push(match p[..] {
+            [a, b] => Seg2::Line { a, b },
+            [a, apex, b] => Seg2::Conic { a, apex, b, w: 1.0 },
+            [p0, p1, p2, p3] => Seg2::Cubic { p0, p1, p2, p3 },
+            _ => {
+                let mut all = [at(DVec2::ZERO); MAX_BEZIER_CTRL];
+                all.get_mut(..p.len())?.copy_from_slice(&p);
+                Seg2::Bezier { n: s.degree as u8, p: all }
+            }
+        });
+    }
+    (!out.is_empty()).then_some(out)
 }
 
 /// The samples joined by cubics of the same tangents.
@@ -375,4 +448,21 @@ fn on_line(points: &[DVec2]) -> Option<Option<Seg2>> {
     }
     let onward = points.windows(2).all(|w| u.dot(w[1] - w[0]) >= -SAME);
     Some(onward.then(|| Seg2::Line { a: at(a), b: at(points[points.len() - 1]) }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two spans: a cubic each, on the spline all along.
+    #[test]
+    fn a_spline_is_a_segment_a_span() {
+        let points: Vec<_> = [[0.0, 0.0], [1.0, 2.0], [3.0, 3.0], [5.0, 1.0], [6.0, 0.0]].map(|p| at(p.into())).to_vec();
+        let s = PlanarSpline { degree: 3, knots: vec![0.0, 0.0, 0.0, 0.0, 1.0, 2.0, 2.0, 2.0, 2.0], points, weights: vec![] };
+        let [Seg2::Cubic { p0, p1, p3: end, .. }, Seg2::Cubic { p0: start, p3: last, .. }] = spans(&s).unwrap()[..] else { panic!() };
+        // By de Boor's algorithm at the middle knot.
+        assert!(v(p0) == DVec2::ZERO && v(p1) == DVec2::new(1.0, 2.0) && v(last) == DVec2::new(6.0, 0.0));
+        assert!(end == start && v(end).distance(DVec2::new(3.0, 2.25)) < 1e-12, "{end:?}");
+        assert!(spans(&PlanarSpline { weights: vec![1.0, 0.5, 1.0, 0.5, 1.0], ..s }).is_none());
+    }
 }

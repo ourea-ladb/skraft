@@ -51,7 +51,8 @@ the place that pocket clears; else the pocket's tool must spare it.
 
 A curved face **turned one way all over** covers, seen flat, exactly what its edges go round: its
 region needs its edges alone. Its display mesh tells which way it is turned, and that it is not
-folded over itself.
+folded over itself. Where facets are turned both ways, the surface's own normals under them decide:
+a round tangent to a wall on a curved edge has facets folded along it that the surface has not.
 
 - **One turned both ways is first cut where it turns** (`split_faces`): a cylinder not along the
   view, by the plane through its axis; a ball, a ring lying flat, by the plane of its middle. A
@@ -60,7 +61,9 @@ folded over itself.
 - **Its edges**: a line, a line; a circle about the view, an arc; one seen at a slant, conics; a
   curve traced by a boolean, by where it runs: on a bore's wall, the bore's circle; about the
   face's axis, a circle; in a plane along the view (the part's edge), a line. A free curve is
-  projected by SolidCore, or, when it cannot, by cubics through 33 of its points, of its tangents.
+  projected by SolidCore, a segment for each of its spans as on a flat face, for the two faces'
+  borders to pair; or, when it cannot (a rational one), by cubics through 33 of its points, of its
+  tangents.
 - **A surface held as a spline**, as many STEP files hold them, is the one SolidCore proves it is
   (`analytic_label`).
 

@@ -5,10 +5,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use glam::{DAffine3, DVec2, DVec3};
-use skraft_kernel::profile::{Corner, bulge_of, polygon};
+use skraft_kernel::names::{Blend, NodeOp, TreeBody, TreeNode};
+use skraft_kernel::profile::{Corner, bulge_of, polygon, ring_triangles};
 use skraft_kernel::projection::{Blank, Bore, Cone, Machining, Projection, ProjectionTask, Slope, ToolSource, loop_bounds, loop_points};
 use skraft_kernel::record::{Loop2, Region2, Seg2};
 use skraft_kernel::{BooleanOp, ExportBody, ExportProduct, Job, Output, Solid, StepExport, Task, run};
+
+use solidcore_ops::prism::{extrude_planar_regions, segment_point};
+use solidcore_record::{MAX_BEZIER_CTRL, Plane, Vec2};
 
 use crate::common::board_box;
 
@@ -1078,4 +1082,53 @@ fn a_pocket_drilled_all_over_spares_each_hole() {
     let [cut] = &p.machinings[0].cuts[..] else { panic!("{:?}", p.machinings[0]) };
     assert_eq!(cut.region.holes.len(), 60);
     assert!((area(&cleared(&p.machinings[0])) - (560.0 * 260.0 - 60.0 * PI * 25.0)).abs() < 1e-2);
+}
+
+/// A board 22 thick, one side of which is a Bézier curve of `degree` (3 or 8), `length` long and
+/// bowed out, its rims there rounded by `r` above and below; and its outline.
+fn rounded_on_a_curve(degree: usize, length: f64, bow: f64, r: f64) -> (Solid, Region2) {
+    let at = |p: DVec2| Vec2 { x: p.x, y: p.y };
+    let (from, to) = (v(400.0, 0.0), v(390.0, length));
+    let mut p = [at(DVec2::ZERO); MAX_BEZIER_CTRL];
+    for (k, q) in p.iter_mut().take(degree + 1).enumerate() {
+        let t = k as f64 / degree as f64;
+        *q = at(from.lerp(to, t) + v(4.0 * bow * t * (1.0 - t), 0.0));
+    }
+    let curve = match degree {
+        3 => Seg2::Cubic { p0: p[0], p1: p[1], p2: p[2], p3: p[3] },
+        _ => Seg2::Bezier { n: degree as u8, p },
+    };
+    let line = |a: DVec2, b: DVec2| Seg2::Line { a: at(a), b: at(b) };
+    let (o, back) = (DVec2::ZERO, v(0.0, length));
+    let region = Region2 { outer: Loop2 { segs: vec![line(o, from), curve, line(to, back), line(back, o)] }, holes: vec![] };
+    let body = extrude_planar_regions(&Plane::XY, std::slice::from_ref(&region), 0.0, 22.0).unwrap();
+    let board = Arc::new(Solid::from_record(body.to_record().unwrap().0));
+    let middle = segment_point(&curve, 0.5);
+    let leaf = TreeNode::Leaf { solid: 0, recipe: None };
+    let child = TreeBody { id: 1, negative: false, intersect: false, placement: DAffine3::IDENTITY, node: leaf };
+    let picks = [0.0, 22.0].map(|z| [middle.x, middle.y, z]).to_vec();
+    let op = NodeOp::blend_of(Blend::Round, r, Vec::new());
+    let job = Job { inputs: vec![board], tasks: vec![Task::Node { children: vec![child], op, picks }] };
+    match run(&job).unwrap().pop() {
+        Some(Output::Node { solid, refusal: None, failed, .. }) if failed.is_empty() => (solid, region),
+        o => panic!("the node: {o:?}"),
+    }
+}
+
+/// A round on a curved side is read though its mesh folds along the wall (the short one's), and
+/// its border is the flat face's: the outline runs once, and can be filled.
+#[test]
+fn a_rounded_edge_on_a_free_curve_joins_its_face() {
+    for (degree, length, bow) in [(3, 100.0, 10.0), (8, 600.0, 40.0)] {
+        let (solid, region) = rounded_on_a_curve(degree, length, bow, 3.0);
+        for task in [above(), below()] {
+            let p = solid.project(&task, &[]).unwrap();
+            assert_eq!(p.missed, Default::default(), "degree {degree}");
+            assert!(p.rounds.len() == 1 && p.outline.len() == 1 && p.machinings.is_empty());
+            assert!((area(&p.outline) - area(std::slice::from_ref(&region))).abs() < 0.01, "{}", area(&p.outline));
+            // As the cutting diagrams draw it.
+            let ring = loop_points(&p.outline[0].outer, 0.01);
+            assert!(!ring_triangles(&ring, &[ring.len()]).is_empty(), "degree {degree}");
+        }
+    }
 }
