@@ -6,6 +6,7 @@
 mod clipboard;
 pub mod dims;
 mod explode;
+pub mod machinings;
 pub mod marks;
 mod ops;
 mod overall;
@@ -27,7 +28,7 @@ pub use view::{
     Crop, Direction, Frame, GroupPick, Look, PartsGroup, Perspective, Projection, Side, Subject, VIEW_MARGIN, View, ViewKind, ViewStyle,
 };
 
-use crate::{DimKind, Dimension, Id, Orient, Props};
+use crate::{DimAt, Dimension, Id, Orient, Props};
 
 /// The presentations, in their order, and the definitions they share.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -819,25 +820,12 @@ impl ElementKind {
             ElementKind::Image { asset, min, max } => ElementKind::Image { asset: asset.clone(), min: *min + offset, max: *max + offset },
             // A dimension's line moved across itself, its text or arc with the pointer.
             ElementKind::Dimension(dim) => {
-                let kind = match &dim.kind {
-                    DimKind::Linear { a, b, orient, offset: o, across, diameter } => {
-                        let by = match orient {
-                            Orient::Vertical => offset.x,
-                            _ => offset.y,
-                        };
-                        DimKind::Linear {
-                            a: a.clone(),
-                            b: b.clone(),
-                            orient: *orient,
-                            offset: o + by,
-                            across: *across,
-                            diameter: *diameter,
-                        }
-                    }
-                    DimKind::Radius { edge, diameter, at } => DimKind::Radius { edge: edge.clone(), diameter: *diameter, at: *at + offset },
-                    DimKind::Angle { a, b, at } => DimKind::Angle { a: a.clone(), b: b.clone(), at: *at + offset },
-                    DimKind::Chamfer { edge, at } => DimKind::Chamfer { edge: edge.clone(), at: *at + offset },
-                };
+                let mut kind = dim.kind.clone();
+                match kind.place_mut() {
+                    DimAt::Line(Orient::Vertical, o) => *o += offset.x,
+                    DimAt::Line(_, o) => *o += offset.y,
+                    DimAt::Point(at) => *at += offset,
+                }
                 ElementKind::Dimension(Dimension { kind, ..dim.clone() })
             }
             ElementKind::PartsTable(t) => ElementKind::PartsTable(PartsTable { at: t.at + offset, ..t.clone() }),

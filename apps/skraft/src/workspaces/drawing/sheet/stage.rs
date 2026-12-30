@@ -696,7 +696,7 @@ fn escape_step(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState) {
         } else if st.oriented().is_some() {
             framer::close(e, st);
         } else if !st.picks.is_empty() {
-            st.picks.clear();
+            st.drop_picks();
         } else if matches!(st.tool, SheetTool::Place | SheetTool::PartsTable { .. }) {
             st.set_tool(SheetTool::Select);
         } else if st.tool == SheetTool::Select {
@@ -830,9 +830,10 @@ fn tool_frame(
         SheetTool::Rect => tool_cursor(ui, s, Cursor::PencilSheetRect),
         SheetTool::Circle => tool_cursor(ui, s, Cursor::PencilSheetCircle),
         SheetTool::Line => tool_cursor(ui, s, Cursor::PencilSheetLine),
-        tool @ (SheetTool::Linear | SheetTool::Radius | SheetTool::Diameter | SheetTool::Angle | SheetTool::Chamfer) => {
+        tool @ (SheetTool::Linear | SheetTool::Radius | SheetTool::Diameter | SheetTool::Angle | SheetTool::Chamfer | SheetTool::Note) => {
             dimension_tool(ui, e, st, s, preview, tool, lines)
         }
+        SheetTool::Run => run_tool(ui, e, st, s, preview, lines),
         SheetTool::Place => place_tool(ui, e, st, s, preview),
         SheetTool::PartsTable { view } => parts_table_tool(ui, e, st, s, aim, view),
         SheetTool::Project { base } => project_tool(ui, e, st, s, preview, base),
@@ -933,7 +934,7 @@ fn dimension_tool(
     tool: SheetTool,
     lines: &mut crate::workspaces::drawing::sheet::lines::LinesCache,
 ) {
-    let OnSheet { stage, id, to, place, projection, pv, lv, grid, .. } = *s;
+    let OnSheet { stage, to, projection, pv, lv, .. } = *s;
     let Stage { painter, response, clicked, theme, .. } = stage;
     let drawing = shown_drawing(preview, e);
     let cursor = match tool {
@@ -941,6 +942,7 @@ fn dimension_tool(
         SheetTool::Diameter => Cursor::DimDiameter,
         SheetTool::Angle => Cursor::DimAngle,
         SheetTool::Chamfer => Cursor::DimChamfer,
+        SheetTool::Note => Cursor::DimNote,
         _ => Cursor::DimLinear,
     };
     tool_cursor(ui, s, cursor);
@@ -951,12 +953,7 @@ fn dimension_tool(
             // A vertex or an edge to pick, of the first pick's view once there is one.
             let first = st.picks.first().cloned();
             let list = drawing.elements_in(to).unwrap_or(&[]);
-            let mut waiting = false;
-            let hit = pick_at(e, drawing, &mut st.views, lines, &mut waiting, list, projection, tool, at, 8.0 / pv.zoom, first.as_ref());
-            if waiting {
-                // A view's lines on their way, what it may pick with them.
-                ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
-            }
+            let hit = hit_at(ui, e, drawing, st, lines, (list, projection), tool, (at, 8.0 / pv.zoom), first.as_ref());
             st.dim_lines = None;
             // The first pick kept marked; from its vertex, a dashed line to the second.
             if let Some(first) = st.picks.first().and_then(|f| pick_mark(e, drawing, &mut st.views, projection, f)) {
@@ -990,31 +987,14 @@ fn dimension_tool(
                 }
             }
             if clicked && let Some((v, a, _)) = hit {
-                let apart = |r: Resolved<'_>| st.picks.first().is_some_and(|(_, first)| e.document().moved_apart(&r, first, &a));
-                if drawing.resolve_as(v, projection).is_some_and(apart) {
+                if apart_from_first(e, drawing, st, projection, v, &a) {
                     e.refuse(t!("drawing.dim.apart_refused"));
                 } else {
                     st.picks.push((v, a));
                 }
             }
-        } else if let Some(mut dim) = dimension_of(e, drawing, &mut st.views, tool, &st.picks, at, projection) {
-            // A linear one's line snapped as its handle's (the pointer is on it): on a
-            // neighbour's line, else on the grid.
-            if let DimKind::Linear { offset, .. } = dim.kind
-                && let Some(normal) = dim_normal(e, st, &dim)
-            {
-                let others = match st.dim_lines.take() {
-                    Some(lines) => lines,
-                    None => dim_lines(e, st, id, None),
-                };
-                let line = DimLine { normal, offset, others };
-                let aim = line.aim(at, at, place, SNAP_PT as f64 / pv.zoom, grid);
-                draw_aim(painter, &pv, &aim, theme);
-                if let DimKind::Linear { offset: o, .. } = &mut dim.kind {
-                    *o = offset + (aim.at - at).dot(normal);
-                }
-                st.dim_lines = Some(line.others);
-            }
+        } else if let Some(mut dim) = dimension_of(e, drawing, &mut st.views, tool, &st.picks, None, at, projection) {
+            snap_line(e, st, s, &mut dim, at);
             // Where a click puts it.
             if let Some((r, c)) = view_map(e, drawing, &mut st.views, dim.view, projection) {
                 let shape = skraft_model::drawing::dims::shape(e.document(), &r, c, &dim);
@@ -1023,11 +1003,172 @@ fn dimension_tool(
                 }
             }
             if clicked {
-                st.picks.clear();
+                st.drop_picks();
+                let written = matches!(dim.kind, DimKind::Note { text: Some(_), .. });
                 if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::Dimension(dim) }) {
                     st.selected = o.element.into_iter().collect();
+                    // A text there, picked, to be written in the entity info.
+                    if written {
+                        st.tool = SheetTool::Select;
+                    }
                 }
             }
+        }
+    }
+}
+
+/// What `tool` picks at `at`, `reach` around it, among the elements of `list`; drawn again soon when a
+/// view's lines, on their way, may tell more.
+#[allow(clippy::too_many_arguments)]
+fn hit_at(
+    ui: &egui::Ui,
+    e: &Editor,
+    drawing: &Drawing,
+    st: &mut SheetState,
+    lines: &mut crate::workspaces::drawing::sheet::lines::LinesCache,
+    (list, projection): (&[skraft_model::Element], Projection),
+    tool: SheetTool,
+    (at, reach): (DVec2, f64),
+    first: Option<&(Id, skraft_model::Anchor)>,
+) -> Option<(Id, skraft_model::Anchor, Vec<DVec2>)> {
+    let mut waiting = false;
+    let hit = pick_at(e, drawing, &mut st.views, lines, &mut waiting, list, projection, tool, at, reach, first);
+    if waiting {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
+    }
+    hit
+}
+
+/// Is `a`, in view `v`, on a part the view moves apart from the first pick's?
+fn apart_from_first(e: &Editor, d: &Drawing, st: &SheetState, projection: Projection, v: Id, a: &skraft_model::Anchor) -> bool {
+    let first = st.picks.first();
+    d.resolve_as(v, projection).zip(first).is_some_and(|(r, (_, first))| e.document().moved_apart(&r, first, a))
+}
+
+/// The line of `dim`, being placed with the pointer at `at` on it, snapped as its handle's: on a
+/// neighbour's line, else on the grid.
+fn snap_line(e: &Editor, st: &mut SheetState, s: &OnSheet<'_>, dim: &mut Dimension, at: DVec2) {
+    let OnSheet { stage, id, place, pv, grid, .. } = *s;
+    let Some((_, offset)) = dim.kind.line() else { return };
+    let Some(normal) = dim_normal(e, st, dim) else { return };
+    let others = match st.dim_lines.take() {
+        Some(lines) => lines,
+        None => dim_lines(e, st, id, st.taken.as_ref().map(|t| t.0)),
+    };
+    let line = DimLine { normal, offset, others };
+    let aim = line.aim(at, at, place, SNAP_PT as f64 / pv.zoom, grid);
+    draw_aim(stage.painter, &pv, &aim, stage.theme);
+    dim.kind = dim.kind.with_offset(offset + (aim.at - at).dot(normal));
+    st.dim_lines = Some(line.others);
+}
+
+/// « Cotes cumulées »: an origin, then points, one there taken off, then off any point the line; with
+/// nothing picked, a click on a run takes it up again (docs/ui/drawing.md#running-dimensions).
+fn run_tool(
+    ui: &egui::Ui,
+    e: &mut Editor,
+    st: &mut SheetState,
+    s: &OnSheet<'_>,
+    preview: &Option<Drawing>,
+    lines: &mut crate::workspaces::drawing::sheet::lines::LinesCache,
+) {
+    let OnSheet { stage, to, projection, pv, lv, .. } = *s;
+    let Stage { painter, response, clicked, theme, .. } = stage;
+    // Taken off since, by an undo.
+    if st.taken.as_ref().is_some_and(|(id, _)| e.document().drawing().element(*id).is_none()) {
+        st.drop_picks();
+    }
+    tool_cursor(ui, s, Cursor::DimRun);
+    let Some(p) = response.hover_pos() else { return };
+    let at = lv.to_sheet(p);
+    let drawing = shown_drawing(preview, e);
+    let list = drawing.elements_in(to).unwrap_or(&[]);
+    let first = st.picks.first().cloned();
+    let hit = hit_at(ui, e, drawing, st, lines, (list, projection), SheetTool::Run, (at, 8.0 / pv.zoom), first.as_ref());
+    // A run there, to take up again.
+    if st.picks.is_empty() && hit.is_none() {
+        // Whatever other dimension is over it.
+        let run = |id: Id| match &list.iter().find(|el| el.id == id && !el.locked)?.kind {
+            ElementKind::Dimension(dim) => match &dim.kind {
+                DimKind::Run { from, points, steps: false, .. } => Some((id, dim, from, points)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some((id, dim, from, points)) = st.frames_at(p).find_map(run) else { return };
+        let Some((r, c)) = view_map(e, drawing, &mut st.views, dim.view, projection) else { return };
+        let shape = skraft_model::drawing::dims::shape(e.document(), &r, c, dim);
+        let mark = egui::Stroke::new(2.0, crate::kit::style::color(Inks::LIGHT.pick));
+        for [a, b] in &shape.lines {
+            painter.line_segment([lv.to_screen(*a), lv.to_screen(*b)], mark);
+        }
+        if clicked {
+            st.picks = std::iter::once(from).chain(points).map(|a| (dim.view, a.clone())).collect();
+            st.run_to = Some(shape.grip);
+            st.dim_lines = None;
+            st.selected.clear();
+            st.taken = Some((id, dim.clone()));
+        }
+        return;
+    }
+    // The lines it goes on are taken as they are once it has a point.
+    if st.picks.len() < 2 && st.taken.is_none() {
+        st.dim_lines = None;
+    }
+    let settled = st.taken.as_ref().and_then(|(_, dim)| dim.kind.line()).map(|(orient, _)| orient);
+    // As a click there would leave it.
+    let mut picks = st.picks.clone();
+    if let Some((v, a, _)) = &hit {
+        toggle_point(e, drawing, &mut st.views, projection, &mut picks, settled, (*v, a.clone()));
+    } else {
+        st.run_to = Some(at);
+    }
+    let made = st.run_to.and_then(|q| Some((q, dimension_of(e, drawing, &mut st.views, SheetTool::Run, &picks, settled, q, projection)?)));
+    let mut dim = made.map(|(q, mut dim)| {
+        snap_line(e, st, s, &mut dim, q);
+        dim
+    });
+    // What it is taken up from keeps its text's height.
+    if let (Some((_, was)), Some(dim)) = (&mut st.taken, &mut dim) {
+        *dim = Dimension { kind: dim.kind.clone(), ..was.clone() };
+        if *was != *dim {
+            *was = dim.clone();
+            ui.ctx().request_repaint();
+        }
+    } else if let Some(dim) = &dim
+        && let Some((r, c)) = view_map(e, drawing, &mut st.views, dim.view, projection)
+    {
+        draw_dim(painter, &lv, &skraft_model::drawing::dims::shape(e.document(), &r, c, dim));
+    }
+    for x in &st.picks {
+        if let Some([q]) = pick_mark(e, drawing, &mut st.views, projection, x).as_deref() {
+            overlay::marker(painter, lv.to_screen(*q), snap_marker(point_kind(&x.1), theme), theme);
+        }
+    }
+    if let Some((_, a, line)) = &hit
+        && let [q] = line.as_slice()
+    {
+        overlay::marker(painter, lv.to_screen(*q), snap_marker(point_kind(a), theme), theme);
+    }
+    if !clicked {
+        return;
+    }
+    if let Some((v, a, _)) = hit {
+        if apart_from_first(e, drawing, st, projection, v, &a) {
+            e.refuse(t!("drawing.dim.apart_refused"));
+        } else {
+            st.picks = picks;
+        }
+    } else if let Some(dim) = dim {
+        let kind = ElementKind::Dimension(dim);
+        let taken = st.taken.as_ref().map(|t| t.0);
+        st.drop_picks();
+        let done = match taken {
+            Some(element) => e.apply(Operation::SetElement { element, kind }),
+            None => e.apply(Operation::AddElement { to, element: kind }),
+        };
+        if let Ok(o) = done {
+            st.selected = taken.or(o.and_then(|o| o.element)).into_iter().collect();
         }
     }
 }
@@ -1059,6 +1200,7 @@ fn place_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
                     crop: None,
                     transparent: false,
                     tangent_edges: Default::default(),
+                    centre_lines: false,
                     explode: DVec3::ZERO,
                     margin: skraft_model::VIEW_MARGIN,
                     border: None,
@@ -1111,9 +1253,9 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
         tool_cursor(ui, s, Cursor::ProjectView);
         if clicked {
             let n = drawing.elements_in(to).unwrap_or(&[]).iter().filter(|e| matches!(e.kind, ElementKind::View(_))).count() + 1;
-            // Its base's style, ground, tangent edges, margin and border.
-            let (style, transparent, tangent_edges, margin, border) = match drawing.element(base).map(|el| &el.kind) {
-                Some(ElementKind::View(v)) => (v.style, v.transparent, v.tangent_edges, v.margin, v.border),
+            // Its base's style, ground, tangent edges, center lines, margin and border.
+            let (style, transparent, tangent_edges, centre_lines, margin, border) = match drawing.element(base).map(|el| &el.kind) {
+                Some(ElementKind::View(v)) => (v.style, v.transparent, v.tangent_edges, v.centre_lines, v.margin, v.border),
                 _ => Default::default(),
             };
             let view = View {
@@ -1123,6 +1265,7 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
                 crop: None,
                 transparent,
                 tangent_edges,
+                centre_lines,
                 explode: DVec3::ZERO,
                 margin,
                 border,
@@ -1159,11 +1302,171 @@ mod tests {
         (st.pan, st.zoom)
     }
 
+    /// A frame of a stage 1000 × 800 at each call, what the user did before it.
+    fn frames() -> impl FnMut(&mut Editor, &mut SheetState, Vec<egui::Event>) {
+        let ctx = crate::kit::paper::tests::context();
+        let (theme, nav) = (Theme::default(), crate::prefs::Navigation::default());
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 800.0));
+        let mut lines = Default::default();
+        let mut time = 0.0;
+        move |e, st, events| {
+            time += 0.03;
+            let input = egui::RawInput { screen_rect: Some(rect), time: Some(time), events, ..Default::default() };
+            let run = |ui: &mut egui::Ui| {
+                super::ui(ui, rect, Some(rect), e, st, &mut lines, &theme, &HashMap::new(), "T", &nav);
+            };
+            ctx.run_ui(input, run).textures_delta.clear();
+        }
+    }
+
+    fn button(pos: egui::Pos2, pressed: bool) -> egui::Event {
+        egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
+    }
+
+    /// A run from a corner through points clicked, taken up again to add one and take one off; a
+    /// note, a hole's telling it, an edge's to write.
+    #[test]
+    fn a_run_and_notes_are_made_by_clicks() {
+        // Seen from above at full size on an A3 sheet.
+        let pocket = (DVec3::new(100.0, 70.0, 10.0), DVec3::new(130.0, 90.0, 30.0));
+        let holes = [(50.0, 40.0, 5.0, 6.0), (90.0, 60.0, 5.0, 6.0), (150.0, 40.0, 5.0, 6.0)];
+        let (_, mut e, part) =
+            crate::workspaces::drawing::sheet::lay_out::tests::machined(DVec3::new(200.0, 100.0, 18.0), &holes, &[pocket]);
+        let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
+        let view = View {
+            name: "V".into(),
+            kind: ViewKind::Base {
+                subject: skraft_model::Subject::Component(part),
+                look: Look::Camera { forward: -DVec3::Z, up: DVec3::Y, perspective: None },
+                scale: 1.0,
+                at: DVec2::new(210.0, 148.0),
+            },
+            style: ViewStyle::Lines,
+            crop: None,
+            transparent: false,
+            tangent_edges: Default::default(),
+            centre_lines: false,
+            explode: DVec3::ZERO,
+            margin: 2.0,
+            border: None,
+        };
+        let add = Operation::AddElement { to: Container::Sheet(sheet), element: ElementKind::View(view) };
+        let id = e.apply(add).unwrap().unwrap().element.unwrap();
+        let mut st = SheetState { zoom: 2.0, pan: DVec2::new(210.0, 148.0), ..Default::default() };
+        st.show_sheet(sheet);
+        let mut frame = frames();
+        for _ in 0..3 {
+            frame(&mut e, &mut st, vec![]);
+        }
+        assert_eq!(st.parts_shown(&e, id), 1);
+        let origin = Board::of(e.document().drawing()).sheet(sheet).unwrap().origin;
+        let pv = Paperview::new(egui::pos2(500.0, 400.0), st.pan, st.zoom).at(origin);
+        // Where a point of the part's top is on screen.
+        let on = |x: f64, y: f64| pv.to_screen(DVec2::new(110.0 + x, 98.0 + y));
+        let mut click = |e: &mut Editor, st: &mut SheetState, at: egui::Pos2| {
+            frame(e, st, vec![egui::Event::PointerMoved(at)]);
+            frame(e, st, vec![button(at, true)]);
+            frame(e, st, vec![button(at, false)]);
+            frame(e, st, vec![]);
+        };
+        let shown = |e: &Editor, st: &SheetState| {
+            let [id] = st.selected[..] else { panic!("{:?}", st.selected) };
+            let Some(ElementKind::Dimension(dim)) = e.document().drawing().element(id).map(|el| el.kind.clone()) else { panic!() };
+            let mut texts: Vec<String> = dim_shape(e, &dim, Projection::default()).unwrap().texts().map(|t| t.text).collect();
+            texts.sort();
+            (id, dim, texts.join("|"))
+        };
+        st.set_tool(SheetTool::Run);
+        // The first hole by its rim, where its circle closes: its centre.
+        for at in [on(0.0, 0.0), on(52.5, 40.0), on(150.0, 40.0), on(0.0, 0.0)] {
+            click(&mut e, &mut st, at);
+        }
+        assert_eq!(st.picks.len(), 3, "its origin stays");
+        click(&mut e, &mut st, on(100.0, -20.0));
+        let (run, dim, texts) = shown(&e, &st);
+        assert_eq!(texts, "150|50");
+        assert!(matches!(dim.kind, DimKind::Run { orient: Orient::Horizontal, offset, .. } if offset < -15.0), "{:?}", dim.kind);
+        // Taken up by its line, off its points: one more, one less, its line on the other side.
+        let revision = e.history().revision();
+        click(&mut e, &mut st, on(100.0, -20.0));
+        assert!(st.taken.is_some() && st.picks.len() == 3);
+        click(&mut e, &mut st, on(90.0, 60.0));
+        click(&mut e, &mut st, on(50.0, 40.0));
+        assert!(e.history().revision() == revision, "not yet in the document");
+        click(&mut e, &mut st, on(230.0, 120.0));
+        let (again, dim, texts) = shown(&e, &st);
+        assert!(again == run && st.taken.is_none() && e.history().revision() == revision + 1);
+        assert_eq!(texts, "150|90");
+        assert!(matches!(dim.kind, DimKind::Run { orient: Orient::Horizontal, offset, .. } if offset > 100.0), "still across");
+        // On its right: up.
+        for at in [on(0.0, 0.0), on(50.0, 40.0), on(90.0, 60.0), on(230.0, 50.0)] {
+            click(&mut e, &mut st, at);
+        }
+        let (up, dim, texts) = shown(&e, &st);
+        assert!(up != run && matches!(dim.kind, DimKind::Run { orient: Orient::Vertical, .. }));
+        assert_eq!(texts, "40|60");
+        // From the top down: as far, without a sign; from between them, one below it.
+        for at in [on(0.0, 100.0), on(50.0, 40.0), on(90.0, 60.0), on(230.0, 50.0)] {
+            click(&mut e, &mut st, at);
+        }
+        assert_eq!(shown(&e, &st).2, "40|60");
+        for at in [on(90.0, 60.0), on(0.0, 100.0), on(50.0, 40.0), on(230.0, 50.0)] {
+            click(&mut e, &mut st, at);
+        }
+        assert_eq!(shown(&e, &st).2, "-20|40");
+        // Placed 1.5 mm off another's line: on it, the one just placed too.
+        for (x, on_line) in [(260.0, None), (261.5, Some(260.0)), (228.5, Some(230.0))] {
+            for at in [on(0.0, 0.0), on(50.0, 40.0), on(x, 50.0)] {
+                click(&mut e, &mut st, at);
+            }
+            let (_, offset) = shown(&e, &st).1.kind.line().unwrap();
+            assert!((offset - on_line.unwrap_or(x)).abs() < 1e-3, "{x}: {offset}");
+        }
+
+        st.set_tool(SheetTool::Note);
+        click(&mut e, &mut st, on(50.0, 40.0));
+        click(&mut e, &mut st, on(60.0, 20.0));
+        let (_, dim, texts) = shown(&e, &st);
+        assert!(matches!(dim.kind, DimKind::Note { text: None, .. }), "{:?}", dim.kind);
+        assert_eq!(texts, "3 × Ø5 prof. 12");
+        let written = dim_shape(&e, &dim, Projection::default()).unwrap().text_at;
+        assert!(pv.to_screen(written).distance(on(60.0, 20.0)) < 0.1, "its text where the click was");
+        assert_eq!(st.tool, SheetTool::Note, "the tool goes on");
+        // A pocket by its edge as seen from above, where it opens.
+        click(&mut e, &mut st, on(115.0, 90.0));
+        click(&mut e, &mut st, on(115.0, 110.0));
+        assert_eq!(shown(&e, &st).2, "Poche 30 × 20 prof. 8");
+        // A pocket's corner tells the pocket, the part's is to write as its edges are.
+        click(&mut e, &mut st, on(100.0, 90.0));
+        click(&mut e, &mut st, on(80.0, 85.0));
+        let (_, dim, texts) = shown(&e, &st);
+        assert!(matches!(&dim.kind, DimKind::Note { on, text: None, .. } if on.entity == Entity::Vertex), "{:?}", dim.kind);
+        assert_eq!(texts, "Poche 30 × 20 prof. 8");
+        click(&mut e, &mut st, on(200.0, 100.0));
+        click(&mut e, &mut st, on(210.0, 112.0));
+        let (_, dim, _) = shown(&e, &st);
+        assert!(matches!(&dim.kind, DimKind::Note { on, text: Some(_), .. } if on.entity == Entity::Vertex), "{:?}", dim.kind);
+        st.set_tool(SheetTool::Note);
+        click(&mut e, &mut st, on(20.0, 100.0));
+        click(&mut e, &mut st, on(20.0, 112.0));
+        let (_, dim, texts) = shown(&e, &st);
+        assert!(matches!(dim.kind, DimKind::Note { text: Some(_), .. }) && texts == t!("drawing.text_default"));
+        assert_eq!(st.tool, SheetTool::Select, "to be written");
+        // On two lines: about its middle, its line under both.
+        let DimKind::Note { on, at, .. } = dim.kind.clone() else { panic!() };
+        let one = dim_shape(&e, &dim, Projection::default()).unwrap();
+        let two = Dimension { kind: DimKind::Note { on, at, text: Some("Chant plaqué\nchêne".into()) }, ..dim };
+        let two = dim_shape(&e, &two, Projection::default()).unwrap();
+        let lines: Vec<_> = two.texts().map(|t| (t.text, t.at.y - one.text_at.y)).collect();
+        assert!(lines.len() == 2 && lines[0].1 > 0.0 && (lines[0].1 + lines[1].1).abs() < 1e-9, "{lines:?}");
+        assert!((one.lines[0][0].y - two.lines[0][0].y - lines[0].1).abs() < 1e-9 && two.grip == one.text_at);
+    }
+
     /// A click picks a view, its bar with it and a drag moving it; a double click gives it the
     /// mouse, a drag turning it; Escape gives it back, the view still picked.
     #[test]
     fn a_view_is_picked_then_oriented_then_let_go() {
-        use egui::{Event, PointerButton::Primary};
+        use egui::Event;
         let mut h = skraft_model::History::new(skraft_model::Document::new());
         let (context, size) = (h.document().root(), DVec3::new(900.0, 300.0, 500.0));
         let primitive = skraft_model::Primitive::Box { origin: DVec3::ZERO, size };
@@ -1182,6 +1485,7 @@ mod tests {
                 crop: None,
                 transparent: false,
                 tangent_edges: Default::default(),
+                centre_lines: false,
                 explode: DVec3::ZERO,
                 margin: 2.0,
                 border: Some(0.25),
@@ -1190,22 +1494,9 @@ mod tests {
             e.apply(add).unwrap().unwrap().element.unwrap()
         };
         let (id, other) = (add(&mut e, DVec2::new(100.0, 150.0)), add(&mut e, DVec2::new(300.0, 150.0)));
-        let ctx = crate::kit::paper::tests::context();
         let mut st = SheetState { zoom: 2.0, pan: DVec2::new(210.0, 148.0), ..Default::default() };
         st.show_sheet(sheet);
-        let (theme, nav) = (Theme::default(), crate::prefs::Navigation::default());
-        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 800.0));
-        let mut lines = Default::default();
-        let mut time = 0.0;
-        let mut frame = |e: &mut Editor, st: &mut SheetState, events: Vec<Event>| {
-            time += 0.03;
-            let input = egui::RawInput { screen_rect: Some(rect), time: Some(time), events, ..Default::default() };
-            let run = |ui: &mut egui::Ui| {
-                super::ui(ui, rect, Some(rect), e, st, &mut lines, &theme, &HashMap::new(), "T", &nav);
-            };
-            ctx.run_ui(input, run).textures_delta.clear();
-        };
-        let button = |pos, pressed| Event::PointerButton { pos, button: Primary, pressed, modifiers: egui::Modifiers::NONE };
+        let mut frame = frames();
         for _ in 0..3 {
             frame(&mut e, &mut st, vec![]);
         }

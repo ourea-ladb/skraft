@@ -185,7 +185,7 @@ fn print_view(
     let d = e.document().drawing();
     let at = |p: DVec2| page_point(p, h);
     let Some(r) = d.resolve_as(shown.element.id, shown.projection) else { return };
-    let Some(p) = crate::workspaces::drawing::sheet::printed(e, shown.element.id, v.style, v.transparent, v.tangent_edges, &r, DPI) else {
+    let Some(p) = crate::workspaces::drawing::sheet::printed(e, shown.element.id, v, &r, DPI) else {
         return;
     };
     // Its picture under its lines, past its frame by its margin.
@@ -216,6 +216,8 @@ fn print_view(
             polylines(surface, lines, on_sheet, stroke(mm, look.grey(), dash));
         }
     }
+    let look = crate::workspaces::drawing::sheet::StrokeLook::of(skraft_tools::hidden_lines::Stroke::Thin);
+    polylines(surface, &p.axes, |q| at(*q), stroke(look.mm(), look.grey(), None));
     if let Some(width) = v.border {
         print_border(surface, p.frame, width, h);
     }
@@ -243,6 +245,9 @@ fn print_dimension(
     };
     let grey = if s.orphan { 0 } else { 25 };
     let lines: Vec<Vec<DVec2>> = s.lines.iter().map(|[a, b]| vec![*a, *b]).collect();
+    for ground in s.grounds() {
+        print_white(surface, &ground, h);
+    }
     polylines(surface, &lines, |q| at(*q), stroke(DIM_MM, grey, None));
     // The arrows filled.
     let mut pb = PathBuilder::new();
@@ -258,13 +263,47 @@ fn print_dimension(
         surface.set_fill(Some(krilla::paint::Fill::default()));
         surface.draw_path(&path);
     }
-    // The text about its middle, turned (the page's y down).
-    let size = (s.text_mm * PT) as f32;
-    let width = (text_width(&s.text, s.text_mm) * PT) as f32;
-    let c = at(s.text_at);
+    // The circles empty, over the lines.
+    for (c, radius) in &s.circles {
+        let round: Vec<DVec2> = (0..=32).map(|i| *c + DVec2::from_angle(i as f64 * std::f64::consts::TAU / 32.0) * *radius).collect();
+        print_white(surface, &round, h);
+        polylines(surface, &[round], |q| at(*q), stroke(DIM_MM, grey, None));
+    }
+    surface.set_stroke(None);
+    surface.set_fill(Some(krilla::paint::Fill::default()));
+    for t in s.texts() {
+        print_text_about(surface, &t, s.text_mm, at(t.at), font);
+    }
+}
+
+/// The shape of corners `points` filled in white, on a page `h` millimetres high.
+fn print_white(surface: &mut krilla::surface::Surface<'_>, points: &[DVec2], h: f64) {
+    let mut pb = PathBuilder::new();
+    for (i, q) in points.iter().map(|q| page_point(*q, h)).enumerate() {
+        if i == 0 { pb.move_to(q.x, q.y) } else { pb.line_to(q.x, q.y) }
+    }
+    pb.close();
+    if let Some(path) = pb.finish() {
+        surface.set_stroke(None);
+        surface.set_fill(Some(krilla::paint::Fill { paint: rgb::Color::white().into(), ..Default::default() }));
+        surface.draw_path(&path);
+    }
+}
+
+/// A dimension's text `t`, `text_mm` high, about its middle `c` on the page, turned (the page's y
+/// down).
+fn print_text_about(
+    surface: &mut krilla::surface::Surface<'_>,
+    t: &skraft_model::drawing::dims::DimText,
+    text_mm: f64,
+    c: Point,
+    font: &Font,
+) {
+    let size = (text_mm * PT) as f32;
+    let width = (text_width(&t.text, text_mm) * PT) as f32;
     surface.push_transform(&Transform::from_row(1.0, 0.0, 0.0, 1.0, c.x, c.y));
-    surface.push_transform(&Transform::from_rotate(-(s.text_angle.to_degrees() as f32)));
-    surface.draw_text(Point::from_xy(-width / 2.0, size * 0.35), font.clone(), size, &s.text, false, TextDirection::Auto);
+    surface.push_transform(&Transform::from_rotate(-(t.angle.to_degrees() as f32)));
+    surface.draw_text(Point::from_xy(-width / 2.0, size * 0.35), font.clone(), size, &t.text, false, TextDirection::Auto);
     surface.pop();
     surface.pop();
 }
@@ -385,6 +424,7 @@ mod tests {
                 crop: None,
                 transparent: false,
                 tangent_edges: Default::default(),
+                centre_lines: false,
                 explode: glam::DVec3::ZERO,
                 margin: 0.0,
                 border: None,
@@ -545,6 +585,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: glam::DVec3::ZERO,
             margin: 0.0,
             border: Some(0.5),
@@ -552,7 +593,8 @@ mod tests {
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());
         let r = e.document().drawing().resolve(id).unwrap();
-        let p = crate::workspaces::drawing::sheet::printed(&e, id, ViewStyle::Lines, false, Default::default(), &r, super::DPI).unwrap();
+        let ElementKind::View(v) = &e.document().drawing().element(id).unwrap().kind else { panic!("a view") };
+        let p = crate::workspaces::drawing::sheet::printed(&e, id, v, &r, super::DPI).unwrap();
         let lines = p.lines.as_ref().unwrap();
         let on_paper: Vec<DVec2> = lines.visible.iter().flatten().map(|q| r.at + (*q - p.centre) * p.to_paper).collect();
         assert!(on_paper.len() >= 9, "a box's seen edges");

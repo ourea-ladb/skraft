@@ -156,6 +156,10 @@ pub struct SheetState {
     sketch: Option<DVec2>,
     /// What a dimension's tool picked so far: the view, the anchors.
     picks: Vec<(Id, skraft_model::Anchor)>,
+    /// The run taken up again, as the points picked and the pointer make it.
+    taken: Option<(Id, Dimension)>,
+    /// Where the pointer last put the line of the run being made.
+    run_to: Option<DVec2>,
     /// The sheet's linear dimensions' lines a linear one being placed snaps on, taken once its
     /// points are picked.
     dim_lines: Option<Vec<(DVec2, DVec2)>>,
@@ -512,6 +516,10 @@ pub enum SheetTool {
     Diameter,
     Angle,
     Chamfer,
+    /// Several points from one origin on one line (an origin, points, then its line).
+    Run,
+    /// What is written of a vertex, of a centre, of an edge or of an outline (it, then its text).
+    Note,
 }
 
 impl SheetTool {
@@ -527,6 +535,8 @@ impl SheetTool {
             "drawing.dim_diameter" => Some(SheetTool::Diameter),
             "drawing.dim_angle" => Some(SheetTool::Angle),
             "drawing.dim_chamfer" => Some(SheetTool::Chamfer),
+            "drawing.dim_run" => Some(SheetTool::Run),
+            "drawing.dim_note" => Some(SheetTool::Note),
             _ => None,
         }
     }
@@ -560,7 +570,12 @@ impl SheetState {
     /// What a press at `p` (on screen) lands on: the topmost element right in the level open,
     /// by its frame drawn last frame.
     pub(super) fn frame_at(&self, p: egui::Pos2) -> Option<Id> {
-        self.frames.iter().rev().find(|(_, r)| r.contains(p)).map(|(id, _)| *id)
+        self.frames_at(p).next()
+    }
+
+    /// Every one there, the topmost first.
+    fn frames_at(&self, p: egui::Pos2) -> impl Iterator<Item = Id> {
+        self.frames.iter().rev().filter(move |(_, r)| r.contains(p)).map(|(id, _)| *id)
     }
 
     /// Element `id`'s box in the axes of the level open, as drawn last frame.
@@ -570,7 +585,11 @@ impl SheetState {
 
     /// An element as a gesture or a setting under way shows it, not in the document yet.
     pub fn tried(&self) -> Option<(Id, ElementKind)> {
-        self.framer.as_ref().and_then(|f| f.under_way()).or_else(|| self.trying.clone())
+        self.framer
+            .as_ref()
+            .and_then(|f| f.under_way())
+            .or_else(|| self.trying.clone())
+            .or_else(|| self.taken.clone().map(|(id, dim)| (id, ElementKind::Dimension(dim))))
     }
 
     /// The presentation shown: the sheet's, else the one last shown, else the first.
@@ -614,7 +633,7 @@ impl SheetState {
         if self.current != Some(id) {
             self.current = Some(id);
             self.amend = None;
-            self.picks.clear();
+            self.drop_picks();
             self.sketch = None;
             self.selected.clear();
             self.open.clear();
@@ -633,7 +652,7 @@ impl SheetState {
         self.open.push(id);
         self.selected.clear();
         self.amend = None;
-        self.picks.clear();
+        self.drop_picks();
         self.sketch = None;
     }
 
@@ -643,7 +662,7 @@ impl SheetState {
         if self.open.pop().is_some() {
             self.selected.clear();
             self.amend = None;
-            self.picks.clear();
+            self.drop_picks();
             self.sketch = None;
         }
     }
@@ -656,7 +675,7 @@ impl SheetState {
             self.open.truncate(k);
             self.selected.clear();
             self.amend = None;
-            self.picks.clear();
+            self.drop_picks();
             self.sketch = None;
         }
         for &id in &path[k..] {
@@ -775,6 +794,15 @@ impl SheetState {
                 0 => t!("drawing.hint.chamfer_pick"),
                 _ => format!("{} · {}", t!("drawing.hint.dim_place"), back()),
             },
+            SheetTool::Run => match self.picks.len() {
+                0 => t!("drawing.hint.run_origin"),
+                1 => format!("{} · {}", t!("drawing.hint.run_point"), back()),
+                _ => format!("{} · {}", t!("drawing.hint.run_place"), back()),
+            },
+            SheetTool::Note => match self.picks.len() {
+                0 => t!("drawing.hint.note_pick"),
+                _ => format!("{} · {}", t!("drawing.hint.note_place"), back()),
+            },
             SheetTool::Angle => match self.picks.len() {
                 0 => t!("drawing.hint.angle_first"),
                 1 => format!("{} · {}", t!("drawing.hint.angle_second"), back()),
@@ -788,11 +816,25 @@ impl SheetState {
         self.measure.clone()
     }
 
+    /// What a dimension's tool picked dropped, a run taken up left as it was.
+    fn drop_picks(&mut self) {
+        self.picks.clear();
+        self.taken = None;
+        self.run_to = None;
+        self.dim_lines = None;
+    }
+
+    /// How many parts view `id` shows.
+    pub fn parts_shown(&mut self, e: &Editor, id: Id) -> usize {
+        let d = e.document().drawing();
+        d.resolve(id).map_or(0, |r| self.views.get(e, id, &r).placed.len())
+    }
+
     /// `tool` started, what the last one was doing dropped.
     pub fn set_tool(&mut self, tool: SheetTool) {
         self.amend = None;
         self.tool = tool;
-        self.picks.clear();
+        self.drop_picks();
         self.sketch = None;
         self.placing = None;
     }
@@ -1189,6 +1231,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -1509,6 +1552,7 @@ mod tests {
             crop: Some(crop),
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -1675,6 +1719,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -1740,6 +1785,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -1752,6 +1798,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -1869,6 +1916,7 @@ mod tests {
                 crop: None,
                 transparent: false,
                 tangent_edges: Default::default(),
+                centre_lines: false,
                 explode: DVec3::ZERO,
                 margin: 0.0,
                 border: None,
@@ -1901,7 +1949,7 @@ mod tests {
         let mut views = ViewsCache::default();
         let mut lines = lines::LinesCache::default();
         let (view, anchor, _) = pick_at(e, d, &mut views, &mut lines, &mut false, &list, Projection::default(), tool, p, 1.0, None)?;
-        let dim = dimension_of(e, d, &mut views, tool, &[(view, anchor)], p + DVec2::splat(10.0), Projection::default())?;
+        let dim = dimension_of(e, d, &mut views, tool, &[(view, anchor)], None, p + DVec2::splat(10.0), Projection::default())?;
         let shape = dim_shape(e, &dim, Projection::default())?;
         Some((dim, shape))
     }
@@ -1937,6 +1985,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -2028,6 +2077,7 @@ mod tests {
             crop: None,
             transparent: false,
             tangent_edges: Default::default(),
+            centre_lines: false,
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
@@ -2052,7 +2102,8 @@ mod tests {
         assert_eq!((prism.1.entity, cylinder.1.entity, corner.1.entity), (Entity::Centre, Entity::Centre, Entity::Vertex));
         // Placed above them: horizontal, the centres' distance, then the polygon's radius.
         let made = |picks: &[(Id, skraft_model::Anchor)], above: DVec2| {
-            let dim = dimension_of(&e, d, &mut ViewsCache::default(), SheetTool::Linear, picks, above, Projection::default()).unwrap();
+            let dim =
+                dimension_of(&e, d, &mut ViewsCache::default(), SheetTool::Linear, picks, None, above, Projection::default()).unwrap();
             dim_shape(&e, &dim, Projection::default()).unwrap()
         };
         for (picks, value) in [([prism.clone(), cylinder], 150.0), ([prism, corner], 50.0)] {
@@ -2366,6 +2417,7 @@ mod tests {
 }
 
 mod board;
+mod centre_lines;
 mod compositions;
 mod dimensions;
 mod fields;

@@ -2,7 +2,8 @@
 //! three and their isometric one, their marks, their parts list beside or below them.
 
 use super::*;
-use crate::workspaces::common::lay_out::{LayOut, MarksAsked, SheetAsked, TableAsked, ViewsAsked};
+use crate::workspaces::common::lay_out::{DimsAsked, LayOut, MarksAsked, SheetAsked, TableAsked, ViewsAsked};
+use skraft_model::drawing::machinings::{Machinings, NotesPlaced, Places, Telling, notes_placed};
 use skraft_model::{DrawnSheet, Marks, PartsTable};
 
 /// The paper left clear at its edges, and between the title, the views and the table (millimetres).
@@ -69,12 +70,12 @@ impl Block {
         self.size + (self.iso.unwrap_or_default() / 2.0).max(DVec2::splat(self.depth))
     }
 
-    /// In the middle of `room`, `gap` between the views, at the largest standard scale that fits:
+    /// In the middle of `room`, `gap` between the views across and up, at the largest standard scale that fits:
     /// one at the right, one on the side `below` or above, the isometric one in the corner left.
-    fn place(&self, (lo, hi): Room, gap: f64, below: bool) -> Placed3 {
+    fn place(&self, (lo, hi): Room, gap: DVec2, below: bool) -> Placed3 {
         // The width of the second column and the height of the second row.
         let second = |s: f64, iso: f64| (self.iso.unwrap_or_default() * iso).max(DVec2::splat(self.depth * s));
-        let whole = |s: f64, iso: f64| self.size * s + DVec2::splat(gap) + second(s, iso);
+        let whole = |s: f64, iso: f64| self.size * s + gap + second(s, iso);
         let isos = |s: f64| SCALES.iter().copied().filter(move |i| *i <= s && *i >= LEAST_ISO * s);
         let fits = |(s, iso): &(f64, f64)| whole(*s, *iso).cmple(hi - lo).all();
         let smallest = SCALES[SCALES.len() - 1];
@@ -85,7 +86,7 @@ impl Block {
         // Of the two rows, the first view's and the isometric one's middles.
         let (y, iso_y) =
             if below { (end.y - first.y / 2.0, corner.y + cell.y / 2.0) } else { (corner.y + first.y / 2.0, end.y - cell.y / 2.0) };
-        let to = (first + DVec2::splat(self.depth * s)) / 2.0 + DVec2::splat(gap);
+        let to = (first + DVec2::splat(self.depth * s)) / 2.0 + gap;
         Placed3 {
             scale: s,
             at: DVec2::new(x, y),
@@ -129,9 +130,155 @@ pub fn lay_out(ctx: &egui::Context, e: &mut Editor, st: &mut SheetState, ask: La
     Ok(())
 }
 
+/// What a sheet leaves to its views and its table.
+struct Space {
+    page: DVec2,
+    room: Room,
+    /// The table's size, when there is one.
+    measured: Option<DVec2>,
+    /// What a view keeps around it.
+    around: f64,
+    /// The table at the bottom.
+    low: bool,
+}
+
+/// Three views, their isometric one after them, and their dimensions.
+struct ThreeViews {
+    kinds: Vec<(ViewKind, ViewStyle)>,
+    dimensions: Vec<Dimension>,
+    /// Their holes' axes drawn.
+    centred: bool,
+    /// Where the table goes.
+    at: DVec2,
+}
+
+/// `subject` seen three ways as `ask` tells, and from an isometric direction when it says so, their
+/// dimensions outside them; none when it has nothing to show.
+fn three_views(e: &Editor, ask: &LayOut, subject: &Subject, space: &Space) -> Option<ThreeViews> {
+    let LayOut { views, dims, marks, presentation, .. } = *ask;
+    let Space { page, room: (lo, hi), measured, around, low } = *space;
+    let marked = marks != MarksAsked::None;
+    let (first, iso) = (Id(0), Direction::Iso);
+    let seen = |d| seen_along(e, subject, d);
+    let mut dimensions = Vec::new();
+    let main = main_direction(e, subject);
+    let along = seen(main)?;
+    let with_iso = views == ViewsAsked::ThreeAndIso;
+    let block = Block { size: along.truncate(), depth: along.z, iso: if with_iso { Some(seen(iso)?.truncate()) } else { None } };
+    let (mut room, at) = arrange((lo, hi), block.proportions(), measured, around, low);
+    let d = e.document().drawing();
+    let below = presentation.and_then(|p| d.presentation(p)).map_or_else(Projection::default, |p| p.projection) == Projection::FirstAngle;
+    // The dimensions outside the views, not between them: across on the free side, up at the
+    // left; the depth's text may stand after its line.
+    let free = if below { Side::Above } else { Side::Below };
+    let across = if below { Side::Below } else { Side::Above };
+    let projection = if below { Projection::FirstAngle } else { Projection::ThirdAngle };
+    let (frame, perspective) = Look::Standard(main).frame();
+    let front = Resolved { subject, frame, perspective, scale: 1.0, at: DVec2::ZERO, crop: None, margin: 0.0, explode: DVec3::ZERO };
+    let turned = |side| Resolved { frame: frame.projected(side, projection), ..front.clone() };
+    let shown = [front.clone(), turned(Side::Right), turned(across)];
+    let placed = e.document().subject_parts(&front);
+    let centred = dims == DimsAsked::Machinings && placed.len() == 1;
+    // Past the marks, when they are around the first view.
+    let off = DIM_OFF_MM + if with_iso || !marked { 0.0 } else { around };
+    // A part's machinings, between each view and its overall dimensions: the first's and the
+    // right one's notes between them and the third, the third's past its lines.
+    let telling = [(free, None), (free, Some(0)), (across, Some(1))].map(|(across, edge)| Telling { across, below, edge });
+    let told: Vec<Machinings> = match placed.as_slice() {
+        [part] if dims == DimsAsked::Machinings => shown.iter().zip(telling).map(|(r, t)| e.document().machinings(r, part, t)).collect(),
+        _ => telling.iter().map(|_| Machinings::default()).collect(),
+    };
+    let text = d.dim_text.unwrap_or(skraft_model::DIM_TEXT_MM);
+    let past = |p: &Option<Places>, off: f64| p.as_ref().map_or(off, |p| p.past(off, text));
+    // How far off each view the lines past its machinings go: across, up.
+    let offs = [off, off, DIM_OFF_MM];
+    let ends: Vec<DVec2> = told.iter().zip(offs).map(|(m, o)| DVec2::new(past(&m.across, o), past(&m.up, o))).collect();
+    if dims != DimsAsked::None {
+        let free_room = ends[0].x.max(ends[1].x) - off + DIM_ROOM_MM;
+        room.0.x += ends[0].y.max(ends[2].y) - off + DIM_ROOM_MM;
+        room.1.x -= if with_iso { 0.0 } else { DIM_ROOM_MM };
+        if below { room.1.y -= free_room } else { room.0.y += free_room }
+    }
+    let far = if told[2].across.is_some() { ends[2].x } else { 0.0 };
+    // The notes' rows take the room they need between the views and past them, the views the
+    // scale it leaves.
+    let mut gap = DVec2::splat(GAP_MM + around);
+    if told[1].up.is_some() {
+        gap.x = gap.x.max(ends[1].y + around);
+    }
+    let middles = shown.each_ref().map(|r| subject_box(e, r).map_or(DVec2::ZERO, |(lo, hi)| (lo + hi) / 2.0));
+    let way = if below { -1.0 } else { 1.0 };
+    let centres = |p: &Placed3| [p.at, p.at + DVec2::X * p.right, p.at + DVec2::Y * way * p.across];
+    let notes_at = |p: &Placed3| -> [NotesPlaced; 2] {
+        let at = centres(p);
+        let of = |views: &[usize], edge: f64| {
+            let notes = views.iter().flat_map(|&i| {
+                let on_sheet = move |q: DVec2| at[i] + (q - middles[i]) * p.scale;
+                told[i].notes.iter().map(move |n| (Id(i as u64), n, on_sheet(n.at)))
+            });
+            notes_placed(notes.collect(), (EDGE_MM, page.x - EDGE_MM), (below, edge), text)
+        };
+        let third = at[2].y + way * (block.depth * p.scale / 2.0 + (ends[2].x - DIM_OFF_MM));
+        [of(&[0, 1], p.at.y + way * block.size.y * p.scale / 2.0), of(&[2], third)]
+    };
+    let (whole, mut taken) = (room, 0.0);
+    let mut place = |gap: DVec2, taken: f64| {
+        room = whole;
+        if below {
+            room.0.y += taken
+        } else {
+            room.1.y -= taken
+        }
+        block.place(room, gap, below)
+    };
+    let mut p = place(gap, taken);
+    let mut notes = notes_at(&p);
+    // Each time smaller, more rows may be needed.
+    for _ in 0..4 {
+        let between = (notes[0].room + around).max(GAP_MM + around);
+        let past = far.max(if notes[1].dimensions.is_empty() { 0.0 } else { ends[2].x - DIM_OFF_MM + notes[1].room });
+        if between <= gap.y && past <= taken {
+            break;
+        }
+        (gap.y, taken) = (gap.y.max(between), past.max(taken));
+        p = place(gap, taken);
+        notes = notes_at(&p);
+    }
+    let projected = |side, distance| ViewKind::Projected { base: first, side, distance };
+    let mut kinds = vec![
+        (base_view(subject, main, p.scale, p.at), ViewStyle::Lines),
+        (projected(Side::Right, p.right), ViewStyle::Lines),
+        (projected(across, p.across), ViewStyle::Lines),
+    ];
+    if dims != DimsAsked::None {
+        let at = centres(&p);
+        let [front, right, _] = shown;
+        let (front, right) = (Resolved { scale: p.scale, at: at[0], ..front }, Resolved { scale: p.scale, at: at[1], ..right });
+        for (r, view, side, off) in
+            [(&front, first, free, ends[0].x), (&front, first, Side::Left, ends[0].y), (&right, Id(1), free, ends[1].x)]
+        {
+            let Some((lo, hi)) = super::subject_box(e, r) else { continue };
+            let bounds = |s: &Arc<skraft_model::kernel::Solid>| e.scene().box_of(s);
+            dimensions.extend(e.document().overall_dimension(r, view, &placed, (lo, hi), (side, off), bounds));
+        }
+        for (i, (m, off)) in told.into_iter().zip(offs).enumerate() {
+            let places = [m.across, m.up].into_iter().flatten();
+            dimensions.extend(places.flat_map(|p| p.dimensions(Id(i as u64), off, text)));
+        }
+        dimensions.extend(notes.into_iter().flat_map(|n| n.dimensions));
+    }
+    kinds.extend(p.iso.map(|(scale, at)| (base_view(subject, iso, scale, at), ViewStyle::VisibleLines)));
+    Some(ThreeViews { kinds, dimensions, centred, at })
+}
+
+/// A view of `subject` from a standard direction.
+fn base_view(subject: &Subject, look: Direction, scale: f64, at: DVec2) -> ViewKind {
+    ViewKind::Base { subject: subject.clone(), look: Look::Standard(look), scale, at }
+}
+
 /// The sheet `of` drawn as `ask` tells; none when it has nothing to show.
 fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, of: &SheetAsked) -> Option<DrawnSheet> {
-    let LayOut { views, dims, marks, table, presentation, paper, titled, .. } = *ask;
+    let LayOut { views, marks, table, paper, titled, .. } = *ask;
     let SheetAsked { subject, name } = of;
     let seen = |d| seen_along(e, subject, d);
     let page = paper.size();
@@ -154,54 +301,18 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
     let low = matches!(subject, Subject::Component(_));
     let marked = marks != MarksAsked::None;
     let around = skraft_model::VIEW_MARGIN + if marked { MARKS_MM } else { 0.0 };
-    let base = |look, scale, at| ViewKind::Base { subject: subject.clone(), look: Look::Standard(look), scale, at };
     let iso = Direction::Iso;
     let mut dimensions = Vec::new();
+    let mut centred = false;
     let (kinds, at) = if views == ViewsAsked::Iso {
         let size = seen(iso)?.truncate();
         let ((lo, hi), at) = arrange((lo, hi), size, measured, around, low);
-        (vec![(base(iso, scale_to_fit(size, hi - lo), (lo + hi) / 2.0), ViewStyle::VisibleLines)], at)
+        (vec![(base_view(subject, iso, scale_to_fit(size, hi - lo), (lo + hi) / 2.0), ViewStyle::VisibleLines)], at)
     } else {
-        let main = main_direction(e, subject);
-        let along = seen(main)?;
-        let with_iso = views == ViewsAsked::ThreeAndIso;
-        let block = Block { size: along.truncate(), depth: along.z, iso: if with_iso { Some(seen(iso)?.truncate()) } else { None } };
-        let (mut room, at) = arrange((lo, hi), block.proportions(), measured, around, low);
-        let d = e.document().drawing();
-        let below =
-            presentation.and_then(|p| d.presentation(p)).map_or_else(Projection::default, |p| p.projection) == Projection::FirstAngle;
-        // The dimensions outside the views, not between them: across on the free side, up at the
-        // left; the depth's text may stand after its line.
-        let free = if below { Side::Above } else { Side::Below };
-        if dims {
-            room.0.x += DIM_ROOM_MM;
-            room.1.x -= if with_iso { 0.0 } else { DIM_ROOM_MM };
-            if below { room.1.y -= DIM_ROOM_MM } else { room.0.y += DIM_ROOM_MM }
-        }
-        let p = block.place(room, GAP_MM + around, below);
-        let across = if below { Side::Below } else { Side::Above };
-        let projected = |side, distance| ViewKind::Projected { base: first, side, distance };
-        let mut kinds = vec![
-            (base(main, p.scale, p.at), ViewStyle::Lines),
-            (projected(Side::Right, p.right), ViewStyle::Lines),
-            (projected(across, p.across), ViewStyle::Lines),
-        ];
-        if dims {
-            let (frame, perspective) = Look::Standard(main).frame();
-            let front = Resolved { subject, frame, perspective, scale: p.scale, at: p.at, crop: None, margin: 0.0, explode: DVec3::ZERO };
-            let projection = if below { Projection::FirstAngle } else { Projection::ThirdAngle };
-            let right = Resolved { frame: frame.projected(Side::Right, projection), at: p.at + DVec2::X * p.right, ..front.clone() };
-            let placed = e.document().subject_parts(&front);
-            // Past the marks, when they are around the first view.
-            let off = DIM_OFF_MM + if with_iso || !marked { 0.0 } else { around };
-            for (r, view, side) in [(&front, first, free), (&front, first, Side::Left), (&right, Id(1), free)] {
-                let Some((lo, hi)) = super::subject_box(e, r) else { continue };
-                let bounds = |s: &Arc<skraft_model::kernel::Solid>| e.scene().box_of(s);
-                dimensions.extend(e.document().overall_dimension(r, view, &placed, (lo, hi), (side, off), bounds));
-            }
-        }
-        kinds.extend(p.iso.map(|(scale, at)| (base(iso, scale, at), ViewStyle::VisibleLines)));
-        (kinds, at)
+        let space = Space { page, room: (lo, hi), measured, around, low };
+        let made = three_views(e, ask, subject, &space)?;
+        (dimensions, centred) = (made.dimensions, made.centred);
+        (made.kinds, made.at)
     };
     let mut elements: Vec<ElementKind> = kinds
         .into_iter()
@@ -214,6 +325,8 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
                 crop: None,
                 transparent: false,
                 tangent_edges: Default::default(),
+                // Where a part's holes are dimensioned to.
+                centre_lines: centred && i < 3,
                 explode: DVec3::ZERO,
                 margin: skraft_model::VIEW_MARGIN,
                 border: None,
@@ -232,7 +345,7 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     /// A paper within its edges.
@@ -271,7 +384,7 @@ mod tests {
             let iso = DVec2::new(size.x + depth, size.y + depth) * 0.75;
             for room in [page(210.0, 297.0), page(297.0, 210.0)] {
                 for below in [true, false] {
-                    let p = Block { size, depth, iso: Some(iso) }.place(room, GAP_MM, below);
+                    let p = Block { size, depth, iso: Some(iso) }.place(room, DVec2::splat(GAP_MM), below);
                     let around = |at: DVec2, size: DVec2| (at - size / 2.0, at + size / 2.0);
                     let (s, across) = (p.scale, if below { -p.across } else { p.across });
                     let (iso_scale, iso_at) = p.iso.unwrap();
@@ -316,11 +429,12 @@ mod tests {
         hold.settle(|| e.poll());
         let parts: Vec<Id> = [shelf, side].map(|o| e.document().resolve(&skraft_model::EntityPath::root(o)).unwrap().component).to_vec();
         let named = |p: Id| Some(e.document().component(p).unwrap().name.clone());
+        let dims = DimsAsked::Overall;
         let ask = LayOut {
             sheets: parts.iter().map(|p| SheetAsked { subject: Subject::Component(*p), name: named(*p) }).collect(),
             titled: true,
             views: ViewsAsked::ThreeAndIso,
-            dims: true,
+            dims,
             marks: MarksAsked::None,
             table: TableAsked::One,
             presentation: None,
@@ -362,5 +476,153 @@ mod tests {
         }
         e.undo();
         assert!(e.document().drawing().presentations.is_empty(), "undone at once");
+    }
+
+    /// A part less round holes (x, y, diameter, from where up) and boxes, alone in a document.
+    pub(in super::super) fn machined(
+        size: DVec3,
+        holes: &[(f64, f64, f64, f64)],
+        boxes: &[(DVec3, DVec3)],
+    ) -> (skraft_kernel::Held, Editor, Id) {
+        use glam::DAffine3;
+        use skraft_model::{Document, EntityPath, History, Primitive, Scope, Sign};
+        let mut h = History::new(Document::new());
+        let context = h.document().root();
+        let primitive = Primitive::Box { origin: DVec3::ZERO, size };
+        let add = Operation::AddPrimitive { context, primitive, placement: DAffine3::IDENTITY, material: None };
+        let target = EntityPath::root(h.apply(add).unwrap().created[0]);
+        let hold = skraft_kernel::Held::default();
+        let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
+        let round = |(x, y, d, z): &(f64, f64, f64, f64)| Primitive::Cylinder {
+            origin: DVec3::new(*x, *y, *z),
+            radius: d / 2.0,
+            height: size.z - z + 5.0,
+        };
+        let square = |(lo, hi): &(DVec3, DVec3)| Primitive::Box { origin: *lo, size: *hi - *lo };
+        for primitive in holes.iter().map(round).chain(boxes.iter().map(square)) {
+            let (target, placement) = (target.clone(), DAffine3::IDENTITY);
+            e.apply(Operation::AddBody { target, primitive, placement, sign: Sign::Negative, scope: Scope::All }).unwrap();
+            hold.settle(|| e.poll());
+        }
+        let part = e.document().resolve(&target).unwrap().component;
+        (hold, e, part)
+    }
+
+    /// Drills one more hole (as [`machined`]'s) in the only part placed.
+    fn drill(hold: &skraft_kernel::Held, e: &mut Editor, part: Id, (x, y, d, z): (f64, f64, f64, f64), top: f64) {
+        use skraft_model::{Primitive, Scope, Sign};
+        let primitive = Primitive::Cylinder { origin: DVec3::new(x, y, z), radius: d / 2.0, height: top - z + 5.0 };
+        let target = e.document().subject_parts(&Subject::Model).into_iter().find(|p| p.part == part).unwrap().path;
+        let placement = glam::DAffine3::IDENTITY;
+        e.apply(Operation::AddBody { target, primitive, placement, sign: Sign::Negative, scope: Scope::All }).unwrap();
+        hold.settle(|| e.poll());
+    }
+
+    /// Where a part's machinings are, from its corner, its series and its sorts told once.
+    #[test]
+    fn a_parts_machinings_are_told_from_its_corner() {
+        let row = |x: f64, y: f64, n: usize| (0..n).map(move |i| (x + 32.0 * i as f64, y, 5.0, 6.0));
+        let side: Vec<_> = row(200.0, 37.0, 8)
+            .chain(row(200.0, 240.0, 8))
+            .chain([(30.0, 80.0, 8.0, 4.0), (30.0, 200.0, 8.0, 4.0), (620.0, 140.0, 60.0, -5.0)])
+            .collect();
+        let upright: Vec<_> = (0..3).map(|i| (120.0 + 32.0 * i as f64, 140.0, 8.0, 7.0)).collect();
+        let slot = |x: f64| (DVec3::new(x, -1.0, 16.0), DVec3::new(x + 18.0, 281.0, 30.0));
+        let mortise = (DVec3::new(790.0, 100.0, 10.0), DVec3::new(850.0, 130.0, 30.0));
+        let parts = [
+            (
+                DVec3::new(720.0, 300.0, 18.0),
+                side,
+                vec![(DVec3::new(-1.0, 282.0, 9.0), DVec3::new(721.0, 290.0, 30.0))],
+                vec!["200|30|620", "7 × 32 = 224", "140|200|240|282|37|80"],
+                vec!["16 × Ø5 prof. 12", "2 × Ø8 prof. 14", "Rainure 8 prof. 9", "Ø60 traversant"],
+            ),
+            (
+                DVec3::new(900.0, 280.0, 22.0),
+                upright,
+                vec![slot(280.0), slot(480.0), slot(680.0), mortise],
+                vec!["120|280|480|680|790", "2 × 32 = 64", "100|140"],
+                vec!["3 rainures 18 prof. 6", "3 × Ø8 prof. 15", "Poche 60 × 30 prof. 12"],
+            ),
+        ];
+        let boxes = |l: &[([f64; 3], [f64; 3])]| l.iter().map(|(a, b)| (DVec3::from_array(*a), DVec3::from_array(*b))).collect::<Vec<_>>();
+        let shelf = (
+            DVec3::new(600.0, 300.0, 18.0),
+            vec![],
+            boxes(&[
+                ([-1.0, 40.0, 5.0], [20.0, 80.0, 13.0]),
+                ([-1.0, 220.0, 5.0], [20.0, 260.0, 13.0]),
+                ([580.0, 100.0, 5.0], [601.0, 140.0, 13.0]),
+                ([-1.0, 292.0, 7.0], [601.0, 301.0, 11.0]),
+                ([200.0, -1.0, -5.0], [260.0, 30.0, 30.0]),
+                ([500.0, -1.0, -5.0], [601.0, 50.0, 30.0]),
+                ([350.0, 150.0, -5.0], [420.0, 200.0, 30.0]),
+            ]),
+            vec!["100|220|40", "200|260|350|420|500", "150|200|30|50", "5", "7"],
+            vec!["2 poches 40 × 8 prof. 20", "Poche 40 × 8 prof. 20 (côté opposé)", "Rainure 4 prof. 8"],
+        );
+        for (i, (size, holes, boxes, runs, notes)) in parts.into_iter().chain([shelf]).enumerate() {
+            let (hold, mut e, part) = machined(size, &holes, &boxes);
+            let sheet = SheetAsked { subject: Subject::Component(part), name: Some("Côté".into()) };
+            for (paper, presentation) in [(Paper::A4, None), (Paper { width: 210.0, height: 297.0 }, None)] {
+                let ask = LayOut {
+                    sheets: vec![sheet.clone()],
+                    titled: true,
+                    views: ViewsAsked::ThreeAndIso,
+                    dims: DimsAsked::Machinings,
+                    marks: MarksAsked::None,
+                    table: TableAsked::One,
+                    presentation,
+                    paper,
+                };
+                let ctx = crate::kit::paper::tests::context();
+                lay_out(&ctx, &mut e, &mut SheetState::default(), ask).unwrap();
+                hold.settle(|| e.poll());
+                let d = e.document().drawing();
+                let drawn = d.presentations.last().unwrap();
+                let views = drawn.sheets[0].elements.iter().filter_map(|el| match &el.kind {
+                    ElementKind::View(v) => Some(v.centre_lines),
+                    _ => None,
+                });
+                assert_eq!(views.collect::<Vec<_>>(), [true, true, true, false], "the holes' axes but on the isometric view");
+                let (mut got_runs, mut got_notes) = (Vec::new(), Vec::new());
+                for el in &drawn.sheets[0].elements {
+                    let ElementKind::Dimension(dim) = &el.kind else { continue };
+                    let s = dim_shape(&e, dim, Projection::FirstAngle).unwrap();
+                    assert!(!s.orphan, "{s:?}");
+                    let mut texts: Vec<String> = s.texts().map(|t| t.text.trim_end_matches(" mm").to_owned()).collect();
+                    texts.sort();
+                    match dim.kind {
+                        DimKind::Run { .. } => got_runs.push(texts.join("|")),
+                        DimKind::Note { .. } => got_notes.extend(texts),
+                        _ => {}
+                    }
+                    let (lo, hi) = s.bounds();
+                    let page = paper.size();
+                    assert!(lo.min_element() > 2.0 && hi.cmplt(page - 2.0).all(), "{:?} out of {page}: {lo} {hi}", dim.kind);
+                }
+                if let Ok(out) = std::env::var("DRAW_OUT") {
+                    let bytes = crate::workspaces::drawing::pdf::drawing_pdf(&ctx, &e, "T", drawn.id, |_| None).unwrap();
+                    std::fs::write(std::path::Path::new(&out).join(format!("machined_{i}_{}.pdf", paper.width)), bytes).unwrap();
+                }
+                got_runs.sort();
+                got_notes.sort();
+                let (mut runs, mut notes) = (runs.clone(), notes.clone());
+                runs.sort_unstable();
+                notes.sort_unstable();
+                assert_eq!(got_notes, notes);
+                assert_eq!(got_runs, runs);
+            }
+            // One more drilled: counted where it is told, without laying out again.
+            if i == 0 {
+                drill(&hold, &mut e, part, (500.0, 100.0, 5.0, 6.0), size.z);
+                let d = e.document().drawing();
+                let texts = d.presentations[0].sheets[0].elements.iter().filter_map(|el| match &el.kind {
+                    ElementKind::Dimension(dim) => dim_shape(&e, dim, Projection::FirstAngle),
+                    _ => None,
+                });
+                assert!(texts.into_iter().any(|s| s.text.starts_with("17 × Ø5")));
+            }
+        }
     }
 }

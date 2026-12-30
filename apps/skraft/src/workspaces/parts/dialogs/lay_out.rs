@@ -1,15 +1,57 @@
 //! « Mettre en plan… » (docs/ui/parts-list.md#laying-out): the list's parts on a new sheet, or
 //! one each: their views, their marks and their parts list. An action box (decision 0067).
 
-use crate::workspaces::parts::table::Limit;
+use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 use skraft_model::{Document, Drawing, Id, Paper, Source, Subject, Units};
 
 use crate::docs::DocId;
 use crate::kit::style::Tip;
-use crate::kit::widgets::{ActionBox, BoxAnswer, FieldLook, Form, FormValue, Reset, Tick, form, live_field, tick};
-use crate::workspaces::common::lay_out::{LayOut, MarksAsked, SheetAsked, TableAsked, ViewsAsked};
+use crate::kit::widgets::{ActionBox, BoxAnswer, FieldLook, Form, FormValue, PresetMenu, Reset, Tick, form, live_field, tick};
+use crate::presets::{Preset, PresetEvent};
+use crate::workspaces::common::lay_out::{DimsAsked, LayOut, MarksAsked, SheetAsked, TableAsked, ViewsAsked};
 use crate::workspaces::common::paper;
+use crate::workspaces::parts::table::Limit;
+
+/// The box's settings, kept from a time to the next and in its presets: not what is the
+/// document's, the parts, the title and the presentation.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Settings {
+    /// Of a sheet holding several parts, and of one part's: what suits one does not suit the other.
+    together: Shown,
+    alone: Shown,
+    /// A sheet a part, asked.
+    each: bool,
+    /// Each of them titled by its part's name.
+    titled: bool,
+    /// The paper; none, the presentation's.
+    paper: Option<Paper>,
+}
+
+/// What a sheet shows of its parts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Shown {
+    views: ViewsAsked,
+    dims: DimsAsked,
+    marks: MarksAsked,
+    table: TableAsked,
+}
+
+impl Preset for Settings {
+    const DICTIONARY: &'static str = "lay_out";
+
+    /// One part has one number, its row in the parts list tells it: no mark.
+    fn origin(_units: &Units) -> Self {
+        let shown = |views, marks| Shown { views, dims: DimsAsked::Overall, marks, table: TableAsked::One };
+        Settings {
+            together: shown(ViewsAsked::Iso, MarksAsked::Occurrences),
+            alone: shown(ViewsAsked::ThreeAndIso, MarksAsked::None),
+            each: false,
+            titled: true,
+            paper: None,
+        }
+    }
+}
 
 /// The box open on a document's parts list.
 pub struct Dialog {
@@ -20,17 +62,11 @@ pub struct Dialog {
     limit: Limit,
     scopes: Vec<Scope>,
     scope: usize,
-    /// What was chosen by hand; else what suits the scope.
-    views: Option<ViewsAsked>,
-    dims: bool,
-    marks: Option<MarksAsked>,
-    table: Option<TableAsked>,
+    settings: Settings,
+    /// The title typed; else the scope's.
     title: Option<String>,
-    /// A sheet a part, asked.
-    each: bool,
-    /// Each of them titled by its part's name.
-    titled: bool,
     on_sheet: OnSheet,
+    menu: PresetMenu,
 }
 
 /// What may be laid out.
@@ -65,7 +101,7 @@ pub struct OnSheet {
     presentations: Vec<(Id, String, Paper)>,
     /// The one chosen, past the last a new one.
     chosen: usize,
-    /// The paper chosen by hand; else the presentation's.
+    /// The settings' or the one chosen by hand; else the presentation's.
     paper: Option<Paper>,
     units: Units,
 }
@@ -113,32 +149,44 @@ impl OnSheet {
 pub enum Answer {
     Open,
     Cancel,
-    Run(LayOut),
+    /// Laid out so, with these settings.
+    Run(LayOut, Settings),
+    /// The presets' menu decided this, on the box's settings.
+    Preset(PresetEvent, Settings),
 }
 
 impl Dialog {
-    /// On `scopes`, the one numbered `scope` chosen.
-    pub fn new(doc: DocId, scopes: Vec<Scope>, scope: usize, on_sheet: OnSheet) -> Dialog {
-        Dialog {
+    /// On `scopes`, the one numbered `scope` chosen, with `settings`.
+    pub fn new(doc: DocId, scopes: Vec<Scope>, scope: usize, on_sheet: OnSheet, settings: Settings) -> Dialog {
+        let mut dialog = Dialog {
             doc,
             on: t!("parts_list.title"),
             limit: Limit::None,
             scopes,
             scope,
-            views: None,
-            dims: true,
-            marks: None,
-            table: None,
+            settings: settings.clone(),
             title: None,
-            each: false,
-            titled: true,
             on_sheet,
-        }
+            menu: PresetMenu::default(),
+        };
+        dialog.fill(settings);
+        dialog
+    }
+
+    /// Shows `settings`.
+    pub fn fill(&mut self, settings: Settings) {
+        self.on_sheet.paper = settings.paper;
+        self.settings = settings;
+    }
+
+    /// Its settings as shown, the paper with them.
+    fn settings(&self) -> Settings {
+        Settings { paper: Some(self.on_sheet.paper()), ..self.settings.clone() }
     }
 
     /// On a group: `scope`, it or the parts `limit` leaves.
-    pub fn of_group(doc: DocId, scope: Scope, limit: Limit, on_sheet: OnSheet) -> Dialog {
-        Dialog { on: scope.label.clone(), limit, ..Dialog::new(doc, vec![scope], 0, on_sheet) }
+    pub fn of_group(doc: DocId, scope: Scope, limit: Limit, on_sheet: OnSheet, settings: Settings) -> Dialog {
+        Dialog { on: scope.label.clone(), limit, ..Dialog::new(doc, vec![scope], 0, on_sheet, settings) }
     }
 
     fn one_part(&self) -> bool {
@@ -147,27 +195,24 @@ impl Dialog {
 
     /// Is a sheet a part made: asked, and there are several?
     fn each(&self) -> bool {
-        self.each && self.scopes[self.scope].parts.len() > 1
+        self.settings.each && self.scopes[self.scope].parts.len() > 1
     }
 
-    fn views(&self) -> ViewsAsked {
-        self.views.unwrap_or(if self.one_part() || self.each() { ViewsAsked::ThreeAndIso } else { ViewsAsked::Iso })
+    /// What its sheets show: one part's settings, or several's.
+    fn shown(&self) -> Shown {
+        if self.one_part() || self.each() { self.settings.alone } else { self.settings.together }
     }
 
-    /// One part has one number, its row in the parts list tells it.
-    fn marks(&self) -> MarksAsked {
-        self.marks.unwrap_or(if self.one_part() || self.each() { MarksAsked::None } else { MarksAsked::Occurrences })
-    }
-
-    fn table(&self) -> TableAsked {
-        self.table.unwrap_or(TableAsked::One)
+    fn shown_mut(&mut self) -> &mut Shown {
+        if self.one_part() || self.each() { &mut self.settings.alone } else { &mut self.settings.together }
     }
 
     /// What it asks now: one part in its own axes, when several views show it.
     fn asked(&self) -> LayOut {
         let scope = &self.scopes[self.scope];
+        let Shown { views, dims, marks, table } = self.shown();
         let title = self.title.as_ref().unwrap_or(&scope.title).trim().to_owned();
-        let own = scope.part.filter(|_| self.views() != ViewsAsked::Iso).map(Subject::Component);
+        let own = scope.part.filter(|_| views != ViewsAsked::Iso).map(Subject::Component);
         let sheets = if self.each() {
             scope.parts.iter().map(|(p, name)| SheetAsked { subject: Subject::Component(*p), name: Some(name.clone()) }).collect()
         } else {
@@ -176,11 +221,11 @@ impl Dialog {
         };
         LayOut {
             sheets,
-            titled: self.titled || !self.each(),
-            views: self.views(),
-            dims: self.dims && self.views() != ViewsAsked::Iso,
-            marks: self.marks(),
-            table: self.table(),
+            titled: self.settings.titled || !self.each(),
+            views,
+            dims: if views == ViewsAsked::Iso { DimsAsked::None } else { dims },
+            marks,
+            table,
             presentation: self.on_sheet.presentation(),
             paper: self.on_sheet.paper(),
         }
@@ -197,17 +242,18 @@ impl Dialog {
             (false, v(t!("lay_out.sheets_one"), String::new())),
             (true, v(t!("lay_out.sheets_each", count = count), t!("lay_out.sheets_each_tip"))),
         ];
-        self.each = pick(f, &t!("lay_out.sheets"), values, self.each, "lay_out:sheets").unwrap_or(self.each);
+        let each = &mut self.settings.each;
+        *each = pick(f, &t!("lay_out.sheets"), values, *each, "lay_out:sheets").unwrap_or(*each);
     }
 
     /// The sheet's title: the scope's until one is typed; of a sheet a part, whether they have one.
     fn title_row(&mut self, f: &mut Form) {
         if self.each() {
             let (clicked, rect) = f.row(&t!("lay_out.sheet_title"), false, |ui| {
-                tick(ui, if self.titled { Tick::Yes } else { Tick::No }).tip(t!("lay_out.titled_tip")).clicked()
+                tick(ui, if self.settings.titled { Tick::Yes } else { Tick::No }).tip(t!("lay_out.titled_tip")).clicked()
             });
             crate::kit::handles::publish(|| "lay_out:titled".to_owned(), rect);
-            self.titled ^= clicked;
+            self.settings.titled ^= clicked;
             return;
         }
         let mut text = self.title.clone().unwrap_or_else(|| self.scopes[self.scope].title.clone());
@@ -231,12 +277,14 @@ impl Dialog {
         }
     }
 
-    pub fn show(&mut self, ctx: &egui::Context) -> Answer {
+    /// Draws the box; `names`, the named presets of its settings.
+    pub fn show(&mut self, ctx: &egui::Context, names: &[String]) -> Answer {
+        let mut menu = std::mem::take(&mut self.menu);
         let box_ = ActionBox::new("lay_out", t!("lay_out.title"), t!("lay_out.ok"))
             .subject(self.on.clone())
             .scope(super::limited_scope(|parts| t!("lay_out.scope", parts = parts), self.limit))
             .guide("parts");
-        let (answer, _) = box_.show(ctx, None, |ui, _| {
+        let (answer, event) = box_.show(ctx, Some((&mut menu, names)), |ui, _| {
             form(ui, |f| {
                 let v = |label: String, help: String| FormValue { label, help, enabled: true };
                 let scopes: Vec<FormValue> = self.scopes.iter().map(|s| v(s.label.clone(), String::new())).collect();
@@ -251,36 +299,42 @@ impl Dialog {
                     (ViewsAsked::Three, v(t!("lay_out.views_three"), t!("lay_out.views_three_tip"))),
                     (ViewsAsked::ThreeAndIso, v(t!("lay_out.views_three_iso"), t!("lay_out.views_three_iso_tip"))),
                 ];
-                self.views = pick(f, &t!("lay_out.views"), views, self.views(), "lay_out:views").or(self.views);
-                if self.views() != ViewsAsked::Iso {
+                let shown = self.shown_mut();
+                shown.views = pick(f, &t!("lay_out.views"), views, shown.views, "lay_out:views").unwrap_or(shown.views);
+                if shown.views != ViewsAsked::Iso {
                     let dims = [
-                        (true, v(t!("lay_out.dims_overall"), t!("lay_out.dims_overall_tip"))),
-                        (false, v(t!("lay_out.dims_none"), String::new())),
+                        (DimsAsked::Overall, v(t!("lay_out.dims_overall"), t!("lay_out.dims_overall_tip"))),
+                        (DimsAsked::Machinings, v(t!("lay_out.dims_machinings"), t!("lay_out.dims_machinings_tip"))),
+                        (DimsAsked::None, v(t!("lay_out.dims_none"), String::new())),
                     ];
-                    self.dims = pick(f, &t!("lay_out.dims"), dims, self.dims, "lay_out:dims").unwrap_or(self.dims);
+                    shown.dims = pick(f, &t!("lay_out.dims"), dims, shown.dims, "lay_out:dims").unwrap_or(shown.dims);
                 }
                 let marks = [
                     (MarksAsked::Occurrences, v(t!("lay_out.marks_occurrences"), t!("lay_out.marks_occurrences_tip"))),
                     (MarksAsked::Parts, v(t!("lay_out.marks_parts"), t!("lay_out.marks_parts_tip"))),
                     (MarksAsked::None, v(t!("lay_out.marks_none"), String::new())),
                 ];
-                self.marks = pick(f, &t!("lay_out.marks"), marks, self.marks(), "lay_out:marks").or(self.marks);
+                shown.marks = pick(f, &t!("lay_out.marks"), marks, shown.marks, "lay_out:marks").unwrap_or(shown.marks);
                 let tables = [
                     (TableAsked::One, v(t!("lay_out.table_one"), String::new())),
                     (TableAsked::ByGroup, v(t!("lay_out.table_by_group"), String::new())),
                     (TableAsked::None, v(t!("lay_out.table_none"), String::new())),
                 ];
-                self.table = pick(f, &t!("lay_out.table"), tables, self.table(), "lay_out:table").or(self.table);
+                shown.table = pick(f, &t!("lay_out.table"), tables, shown.table, "lay_out:table").unwrap_or(shown.table);
                 f.section(&t!("lay_out.sheet"));
                 self.sheets_row(f);
                 self.title_row(f);
                 self.on_sheet.rows(f);
             })
         });
+        self.menu = menu;
+        if let Some(event) = event {
+            return Answer::Preset(event, self.settings());
+        }
         match answer {
             BoxAnswer::Open | BoxAnswer::Side => Answer::Open,
             BoxAnswer::Cancel => Answer::Cancel,
-            BoxAnswer::Run => Answer::Run(self.asked()),
+            BoxAnswer::Run => Answer::Run(self.asked(), self.settings()),
         }
     }
 }
@@ -333,8 +387,8 @@ mod tests {
     }
 
     /// One part is asked in three views, in its own axes, without marks; several, a sheet
-    /// each when told, in the parts list's order; what is chosen
-    /// by hand stays when the scope changes.
+    /// each when told, in the parts list's order; what is chosen for one part is not for several,
+    /// and comes back the next time.
     #[test]
     fn what_is_asked_suits_the_scope() {
         use glam::{DAffine3, DVec3};
@@ -357,25 +411,49 @@ mod tests {
         ];
         let part = scopes[1].part.expect("one part");
         assert!(scopes[0].part.is_none());
-        let mut b = Dialog::new(DocId::default(), scopes, 0, OnSheet::new(&Drawing::default(), None, Units::default()));
+        let origin = Settings::origin(&Units::default());
+        let mut b = Dialog::new(DocId::default(), scopes, 0, OnSheet::new(&Drawing::default(), None, Units::default()), origin.clone());
         let all = b.asked();
         let sheet = |subject, name: Option<&str>| vec![SheetAsked { subject, name: name.map(str::to_owned) }];
         let name = |p| doc.component(p).unwrap().name.as_str();
         assert_eq!((all.views, all.marks, all.table), (ViewsAsked::Iso, MarksAsked::Occurrences, TableAsked::One));
-        assert!(!all.dims, "none on an isometric view");
+        assert_eq!(all.dims, DimsAsked::None, "none on an isometric view");
         assert_eq!(all.sheets, sheet(Subject::Model, Some("Caisson")));
-        (b.each, b.titled) = (true, false);
+        (b.settings.each, b.settings.titled) = (true, false);
         let each = b.asked();
         let parts = order.map(|p| sheet(Subject::Component(p), Some(name(p)))).concat();
         assert_eq!((each.sheets, each.titled), (parts, false));
         assert_eq!((each.views, each.marks, each.table), (ViewsAsked::ThreeAndIso, MarksAsked::None, TableAsked::One));
-        assert!(each.dims);
+        assert_eq!(each.dims, DimsAsked::Overall);
         b.scope = 1;
         let own = b.asked();
         assert_eq!((own.views, own.marks, own.table), (ViewsAsked::ThreeAndIso, MarksAsked::None, TableAsked::One));
         assert_eq!((own.sheets, own.titled), (sheet(Subject::Component(part), Some(name(part))), true), "one sheet, whatever was asked");
-        (b.views, b.table, b.title) = (Some(ViewsAsked::Iso), Some(TableAsked::None), Some("  ".into()));
+        (b.shown_mut().views, b.shown_mut().table, b.title) = (ViewsAsked::Iso, TableAsked::None, Some("  ".into()));
         let own = b.asked();
         assert_eq!((own.sheets, own.table), (sheet(alone, None), TableAsked::None), "where it stands, without a title");
+        b.on_sheet.paper = Some(Paper::A3);
+        let mut kept = crate::presets::Presets::default();
+        kept.set_last(&b.settings());
+        let mut next = Dialog::new(
+            DocId::default(),
+            vec![b.scopes.remove(0)],
+            0,
+            OnSheet::new(&Drawing::default(), None, Units::default()),
+            kept.last(&Units::default()),
+        );
+        assert_eq!(
+            (next.asked().views, next.asked().table, next.asked().paper),
+            (ViewsAsked::Iso, TableAsked::None, Paper::A3),
+            "a sheet each again"
+        );
+        next.settings.each = false;
+        assert_eq!(
+            (next.asked().views, next.asked().marks, next.asked().table),
+            (ViewsAsked::Iso, MarksAsked::Occurrences, TableAsked::One),
+            "several's own"
+        );
+        next.fill(origin);
+        assert_eq!(next.asked().paper, Paper::DEFAULT, "the presentation's again");
     }
 }

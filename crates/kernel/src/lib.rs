@@ -51,6 +51,7 @@ mod engine;
 mod export;
 mod fast_hash;
 pub mod flat_file;
+pub mod hollows;
 mod imprint;
 mod job;
 mod mesh_export;

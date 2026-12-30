@@ -1046,7 +1046,7 @@ impl Span {
         Span { lo: self.lo.min(x), hi: self.hi.max(x) }
     }
 
-    fn union(self, o: Span) -> Span {
+    pub(crate) fn union(self, o: Span) -> Span {
         Span { lo: self.lo.min(o.lo), hi: self.hi.max(o.hi) }
     }
 

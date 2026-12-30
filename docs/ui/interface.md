@@ -383,7 +383,9 @@ In `apps/skraft/src/kit/widgets.rs`:
   and types in it, nothing applied until a value is; none (`Reset::None`) where there is nothing
   to go back to: a count (the regular prism's sides), a colour's hex code. **Why** a default (decided 2026-12-07): an
   empty number means nothing, and a field's way back to where it started is what the « × » is
-  for. **`live_area`**, a
+  for. **`framed_area`** is
+  `framed_field` on several lines: it grows with its text, Enter starts a new line, and pressing the button elsewhere
+  applies it. **`live_area`**, a
   text of several lines (a material's description: Enter a new line, not the box's), and
   **`live_link`**, a web address (its « ↗ » opening it). **`badge_field`** (`badges.rs`), a text holding
   variables (a layer's name): each `Badge`'s key (`{depth}`, the same in every language) shows as one
