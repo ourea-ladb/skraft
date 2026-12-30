@@ -1,0 +1,829 @@
+{
+ "summary": "A drilled and grooved board laid out with its machinings dimensioned, then annotated by hand (guide/fr/parts.md, guide/fr/annotate.md).",
+ "steps": [
+  {
+   "call": "view.camera",
+   "params": {
+    "perspective": true,
+    "eye": [
+     900,
+     -800,
+     900
+    ],
+    "target": [
+     360,
+     150,
+     0
+    ]
+   }
+  },
+  {
+   "note": "A board, 720 × 300, 18 thick.",
+   "call": "tool.input",
+   "params": {
+    "inputs": [
+     {
+      "tool": "cuboid"
+     },
+     {
+      "click": {
+       "at": [
+        0,
+        0,
+        0
+       ]
+      }
+     },
+     {
+      "vcb": "720;300"
+     },
+     {
+      "vcb": "18"
+     },
+     {
+      "tool": "select"
+     }
+    ]
+   }
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   }
+  },
+  {
+   "note": "A shelf pin's hole, 5 across, 12 deep: a cylinder centred on the top face.",
+   "call": "tool.input",
+   "params": {
+    "inputs": [
+     {
+      "tool": "cylinder"
+     },
+     {
+      "option": {
+       "key": "pull_centered",
+       "value": {
+        "toggle": true
+       }
+      }
+     },
+     {
+      "click": {
+       "at": [
+        200,
+        40,
+        18
+       ]
+      }
+     },
+     {
+      "vcb": "2,5;24"
+     },
+     {
+      "tool": "select"
+     }
+    ]
+   }
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   }
+  },
+  {
+   "note": "Eight in a row, 32 apart.",
+   "call": "tool.input",
+   "params": {
+    "inputs": [
+     {
+      "tool": "move"
+     },
+     {
+      "click": {
+       "at": [
+        200,
+        40,
+        30
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        200,
+        40,
+        30
+       ]
+      }
+     },
+     {
+      "key": {
+       "name": "copy"
+      }
+     },
+     {
+      "vcb": "<32;0;0>"
+     },
+     {
+      "vcb": "x7"
+     },
+     {
+      "tool": "select"
+     }
+    ]
+   }
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   }
+  },
+  {
+   "note": "A cable hole through it.",
+   "call": "tool.input",
+   "params": {
+    "inputs": [
+     {
+      "tool": "cylinder"
+     },
+     {
+      "click": {
+       "at": [
+        620,
+        150,
+        18
+       ]
+      }
+     },
+     {
+      "vcb": "30;60"
+     },
+     {
+      "option": {
+       "key": "pull_centered",
+       "value": {
+        "toggle": false
+       }
+      }
+     },
+     {
+      "tool": "select"
+     }
+    ]
+   }
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   }
+  },
+  {
+   "note": "A groove, 8 wide, 9 deep, along the back.",
+   "call": "tool.input",
+   "params": {
+    "inputs": [
+     {
+      "tool": "cuboid"
+     },
+     {
+      "click": {
+       "at": [
+        0,
+        280,
+        9
+       ]
+      }
+     },
+     {
+      "vcb": "720;8"
+     },
+     {
+      "vcb": "20"
+     },
+     {
+      "tool": "select"
+     }
+    ]
+   }
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   }
+  },
+  {
+   "call": "model.geometry",
+   "params": {
+    "volume": false
+   },
+   "expect": {
+    "/total": 11
+   }
+  },
+  {
+   "call": "model.context.select",
+   "params": {
+    "ids": []
+   }
+  },
+  {
+   "note": "Taken off the board, one after the other.",
+   "call": "tool.input",
+   "params": {
+    "inputs": [
+     {
+      "tool": "difference"
+     },
+     {
+      "click": {
+       "at": [
+        50,
+        150,
+        18
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        200,
+        40,
+        30
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        50,
+        150,
+        18
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        232,
+        40,
+        30
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        50,
+        150,
+        18
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        264,
+        40,
+        30
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        50,
+        150,
+        18
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        296,
+        40,
+        30
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        50,
+        150,
+        18
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        328,
+        40,
+        30
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        50,
+        150,
+        18
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        360,
+        40,
+        30
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        50,
+        150,
+        18
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        392,
+        40,
+        30
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        50,
+        150,
+        18
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        424,
+        40,
+        30
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        50,
+        150,
+        18
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        620,
+        150,
+        48
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        50,
+        150,
+        18
+       ]
+      }
+     },
+     {
+      "click": {
+       "at": [
+        360,
+        284,
+        29
+       ]
+      }
+     },
+     {
+      "tool": "select"
+     }
+    ]
+   }
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   }
+  },
+  {
+   "call": "model.context.select",
+   "params": {
+    "ids": []
+   }
+  },
+  {
+   "call": "model.geometry",
+   "expect": {
+    "/total": 1
+   }
+  },
+  {
+   "note": "The « Liste des pièces » workspace, its « Mettre en plan… ».",
+   "call": "app.run",
+   "params": {
+    "id": "workspace.parts"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "parts_list:lay_out"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "lay_out:dims"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "lay_out:dims:1"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "shot": "machinings-01-box",
+   "around": "modal",
+   "mark": [
+    "lay_out:dims"
+   ]
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "lay_out.ok"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "shot": "machinings-02-sheet",
+   "around": "sheet_paper:46"
+  },
+  {
+   "note": "The run across taken up again, the board's right corner added to it.",
+   "call": "app.run",
+   "params": {
+    "id": "drawing.dim_run"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      134.9,
+      150.8
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      152.9,
+      135.8
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "note": "Its line placed where it was.",
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      166.5,
+      150.8
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "tool.select"
+   },
+   "window": true
+  },
+  {
+   "note": "Nothing picked.",
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      263,
+      20
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "shot": "machinings-03-run",
+   "around": [
+    "sheet_view:47",
+    "sheet_element:51",
+    "sheet_element:52",
+    "sheet_element:53"
+   ]
+  },
+  {
+   "note": "A note on the cable hole of the isometric view, its text written on two lines.",
+   "call": "app.run",
+   "params": {
+    "id": "drawing.dim_note"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      224.2,
+      55.9
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      263.4,
+      77.4
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "tool.select"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "drawing_note_text"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.text",
+   "params": {
+    "text": "Passe-câble"
+   },
+   "window": true,
+   "language": "fr"
+  },
+  {
+   "call": "ui.text",
+   "params": {
+    "text": "Cable grommet"
+   },
+   "window": true,
+   "language": "en"
+  },
+  {
+   "call": "ui.text",
+   "params": {
+    "text": "Kabeldurchlass"
+   },
+   "window": true,
+   "language": "de"
+  },
+  {
+   "call": "ui.key",
+   "params": {
+    "key": "Enter"
+   },
+   "window": true
+  },
+  {
+   "call": "ui.text",
+   "params": {
+    "text": "à poncer"
+   },
+   "window": true,
+   "language": "fr"
+  },
+  {
+   "call": "ui.text",
+   "params": {
+    "text": "to be sanded"
+   },
+   "window": true,
+   "language": "en"
+  },
+  {
+   "call": "ui.text",
+   "params": {
+    "text": "schleifen"
+   },
+   "window": true,
+   "language": "de"
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "shot": "machinings-04-note-text",
+   "around": "card:view.entity_info"
+  },
+  {
+   "note": "A click on the sheet writes it.",
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      263,
+      20
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "shot": "machinings-05-note",
+   "around": [
+    "sheet_view:50",
+    "sheet_element:62"
+   ]
+  }
+ ]
+}

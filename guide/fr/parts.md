@@ -371,7 +371,8 @@ liste. Le bouton « Mettre en plan » d'un groupe, à côté de son « Calepinag
 - « Pièces » : « Tout le modèle », les pièces affichées ou les pièces cochées. Ce choix n'apparaît que
   si la liste laisse des pièces de côté ou si des pièces sont cochées.
 - « Vues » : « Isométrique », « Trois vues », ou « Trois vues et isométrique ».
-- « Cotes », avec trois vues : « Encombrement » ou « Aucune ». La vue isométrique n'est pas cotée.
+- « Cotes », avec trois vues : « Encombrement », « Encombrement et usinages »
+  ([plus bas](#coter-les-usinages)) ou « Aucune ». La vue isométrique n'est pas cotée.
 - « Repères » : « Sur chaque exemplaire », « Un par pièce » ou « Aucun ».
 - « Nomenclature » : « Un tableau », « Un tableau par groupe » ou « Aucune ».
 
@@ -381,6 +382,9 @@ Sous « Feuille » :
 - « Titre » : le nom de la feuille, écrit en haut. Le vider pour ne pas avoir de titre.
 - « Présentation », si le document en a déjà une : celle où va la feuille, ou « Nouvelle présentation ».
 - « Format » et « Orientation » : le papier.
+
+La boîte retrouve ses derniers réglages, papier compris. Ceux d'une feuille de plusieurs pièces et ceux d'une
+feuille d'une seule pièce sont retenus à part. « Préréglages », en haut, en enregistre d'autres sous un nom.
 
 « Mettre en plan » crée la feuille et l'ouvre dans l'espace de travail « Mise en plan ». Les vues sont
 aussi grandes que possible, à une échelle normalisée, et les numéros sont ceux de la liste.
@@ -411,6 +415,31 @@ Une seule pièce, cochée ou sélectionnée dans la vue, donne la même feuille 
 Les cotes sont celles qu'on pose à la main : on peut les déplacer ou les supprimer, et elles suivent la
 pièce quand elle change. Celle d'une forme sans sommet ni arête circulaire à son extrémité, comme une
 sphère, n'est pas posée.
+
+### Coter les usinages
+
+Pour percer ou rainurer une pièce d'après sa feuille, choisir « Encombrement et usinages » dans « Cotes ».
+
+![« Encombrement et usinages » dans les réglages](../images/fr/machinings-01-box.png)
+
+![Un panneau percé et rainuré, ses usinages cotés](../images/fr/machinings-02-sheet.png)
+
+La feuille dit alors, en plus de la longueur, de la largeur et de l'épaisseur :
+
+- **où** sont les trous, les rainures, les poches et les encoches, en
+  [cotes cumulées](annotate.md#les-cotes-cumulées) depuis le coin en bas à gauche ;
+- **quels trous vont par série** : au moins trois trous alignés à pas égal sont cotés une fois, "7 × 32 = 224" ;
+- **ce que sont** ces usinages, une seule fois par sorte : "8 × Ø5 prof. 12".
+
+Les perçages dans les chants sont cotés sur les vues de côté. Une encoche ou une ouverture rectangulaire n'a pas de texte : ses
+côtés sont cotés.
+
+À savoir :
+
+- Seule une feuille d'une seule pièce a ces cotes. Pour en avoir une par pièce, choisir aussi « Une par pièce ».
+- Un trou ajouté plus tard change le nombre écrit, mais pas les cotes cumulées : les reprendre à la main, ou
+  refaire la feuille.
+- Une forme que Skraft ne reconnaît pas, comme une encoche arrondie, n'est pas cotée.
 
 ## Imprimer la liste
 
