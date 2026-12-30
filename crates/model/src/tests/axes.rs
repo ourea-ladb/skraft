@@ -143,6 +143,7 @@ fn a_view_of_the_component_keeps_its_image() {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            margin: 0.0,
             border: None,
         })
     };
@@ -198,6 +199,7 @@ fn a_dimension_follows_its_vertex_through_new_axes_and_a_stretch() {
         transparent: false,
         tangent_edges: Default::default(),
         explode: DVec3::ZERO,
+        margin: 0.0,
         border: None,
     });
     let view = h.apply(Operation::AddElement { to: Container::Sheet(sheet), element: base }).unwrap().element.unwrap();

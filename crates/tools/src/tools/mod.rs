@@ -1795,6 +1795,8 @@ cursors! {
     DimChamfer,
     PlaceView,
     ProjectView,
+    /// Over a view of a sheet oriented by the mouse.
+    Orbit,
     PartsTable,
     Text,
     /// Instruments: the shape tools' and the sheet's pencils, each with its tool's icon, Paint's

@@ -144,7 +144,7 @@ pub struct SheetState {
     pub picker: Option<ViewPicker>,
     /// The view being placed by [`SheetTool::Place`].
     placing: Option<Placing>,
-    /// The view active (« Cadrer la vue »): the gestures over it are its own.
+    /// The base view picked alone, or oriented by the mouse ([`SheetState::oriented`]).
     pub framer: Option<framer::ViewFramer>,
     /// What the entity info shows while nothing is picked.
     pub info: InfoOn,
@@ -729,10 +729,15 @@ impl SheetState {
         self.framing = Some(shown.map_or(Framing::Column(id), |s| Framing::Sheet(s.id)));
     }
 
+    /// The view the mouse orients ([`framer::open`]).
+    pub fn oriented(&self) -> Option<&framer::ViewFramer> {
+        self.framer.as_ref().filter(|f| f.active)
+    }
+
     /// The status bar's hint on the sheet (docs/ui/drawing.md#placing-views): what the tool
     /// does at its step.
     pub fn status(&self) -> String {
-        if let Some(f) = self.framer.as_ref().filter(|_| self.grip.is_none()) {
+        if let Some(f) = self.oriented().filter(|_| self.grip.is_none()) {
             return if f.turns() { t!("drawing.hint.frame_view") } else { t!("drawing.hint.frame_straight_view") };
         }
         let back = || t!("drawing.hint.back");
@@ -742,6 +747,7 @@ impl SheetState {
                 (Some(from), Some(p)) if p.x < from.x => t!("tool.select.hint.crossing"),
                 (Some(_), _) => t!("tool.select.hint.window"),
                 _ if self.moving.is_some() => t!("drawing.hint.moving"),
+                _ if self.framer.is_some() => t!("drawing.hint.select_view"),
                 _ if !self.open.is_empty() => t!("drawing.hint.select_open"),
                 _ => t!("drawing.hint.select"),
             },
@@ -891,7 +897,16 @@ pub fn picked(e: &mut Editor, st: &mut SheetState, purpose: Purpose, subject: Su
     match purpose {
         Purpose::New => {
             let (frame, perspective) = Look::Standard(Direction::Front).frame();
-            let probe = Resolved { subject: &subject, frame, perspective, scale: 1.0, at: DVec2::ZERO, crop: None, explode: DVec3::ZERO };
+            let probe = Resolved {
+                subject: &subject,
+                frame,
+                perspective,
+                scale: 1.0,
+                at: DVec2::ZERO,
+                crop: None,
+                margin: 0.0,
+                explode: DVec3::ZERO,
+            };
             let size = subject_box(e, &probe).map(|(lo, hi)| hi - lo);
             st.set_tool(SheetTool::Place);
             st.placing = Some(Placing { subject, size });
@@ -937,7 +952,8 @@ fn showing(e: &Editor, id: Id, view: View, subject: Subject) -> (View, DVec2) {
         let to = if let ViewKind::Base { at, .. } = &next.kind { *at } else { at };
         return (next, to - at);
     }
-    let resolved = |subject| Resolved { subject, frame, perspective, scale, at, crop: view.crop, explode: view.explode };
+    let resolved =
+        |subject| Resolved { subject, frame, perspective, scale, at, crop: view.crop, margin: view.margin, explode: view.explode };
     let (mut to, mut crop) = (at, view.crop);
     if let Some(c) = view.crop {
         // A component is seen in its own axes, the other subjects in the model's.
@@ -963,7 +979,7 @@ pub fn selected_view<'a>(e: &'a Editor, st: &SheetState) -> Option<(Id, &'a View
     })
 }
 
-/// « Cadrer la vue » on the view picked.
+/// « Orienter la vue » on the view picked.
 pub fn frame_view(e: &Editor, st: &mut SheetState) -> Result<(), String> {
     let id = selected_view(e, st).map(|(id, _)| id).ok_or_else(|| t!("drawing.no_view_selected"))?;
     framer::open(e, st, id)
@@ -1174,6 +1190,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            margin: 0.0,
             border: None,
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
@@ -1317,8 +1334,15 @@ mod tests {
             let d = e.document().drawing();
             let placed = d.placed(sheet);
             let (mut lines, mut views, mut wanted) = (Default::default(), ViewsCache::default(), Vec::new());
-            let level =
-                Level { open: &[], place: DAffine2::IDENTITY, printed: false, accent: egui::Color32::BLUE, hovered: None, tied: &[] };
+            let level = Level {
+                open: &[],
+                place: DAffine2::IDENTITY,
+                printed: false,
+                accent: egui::Color32::BLUE,
+                hovered: None,
+                tied: &[],
+                clear: None,
+            };
             out = draw_elements(
                 &painter,
                 &pv,
@@ -1429,7 +1453,7 @@ mod tests {
             let pv = Paperview::new(egui::Pos2::ZERO, DVec2::ZERO, 1.0);
             let placed = d.placed(sheet);
             let (mut lines, mut views, mut wanted) = (Default::default(), ViewsCache::default(), Vec::new());
-            let level = Level { open: &[i], place, printed: false, accent: egui::Color32::BLUE, hovered: None, tied: &[] };
+            let level = Level { open: &[i], place, printed: false, accent: egui::Color32::BLUE, hovered: None, tied: &[], clear: None };
             drawn = draw_elements(
                 &painter,
                 &pv,
@@ -1486,6 +1510,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            margin: 0.0,
             border: None,
         };
         let to = Container::Sheet(sheet);
@@ -1651,6 +1676,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            margin: 0.0,
             border: None,
         };
         let projected = view(ViewKind::Projected { base: Id(4), side: Side::Left, distance: 10.0 });
@@ -1715,6 +1741,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            margin: 0.0,
             border: None,
         };
         let base = e.apply(Operation::AddElement { to, element: ElementKind::View(base) }).unwrap().unwrap().element.unwrap();
@@ -1726,6 +1753,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            margin: 0.0,
             border: None,
         };
         let side = e.apply(Operation::AddElement { to, element: ElementKind::View(side) }).unwrap().unwrap().element.unwrap();
@@ -1842,6 +1870,7 @@ mod tests {
                 transparent: false,
                 tangent_edges: Default::default(),
                 explode: DVec3::ZERO,
+                margin: 0.0,
                 border: None,
             });
             views.push(e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap());
@@ -1909,6 +1938,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            margin: 0.0,
             border: None,
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
@@ -1999,6 +2029,7 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            margin: 0.0,
             border: None,
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();

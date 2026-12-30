@@ -296,7 +296,8 @@ pub fn subject_box(e: &Editor, r: &Resolved<'_>) -> Option<(DVec2, DVec2)> {
 }
 
 /// A view's frame on the sheet, in millimetres: its subject's box (`bx`, seen in its frame) at
-/// its scale, centred on where it is placed; a small square while the box is not known.
+/// its scale and its margin around, centred on where it is placed; a small square while the box is
+/// not known.
 pub fn frame_of(r: &Resolved<'_>, bx: Option<(DVec2, DVec2)>) -> (DVec2, DVec2) {
     if let Some(c) = r.crop {
         return (r.at + c.lo, r.at + c.hi);
@@ -305,7 +306,7 @@ pub fn frame_of(r: &Resolved<'_>, bx: Option<(DVec2, DVec2)>) -> (DVec2, DVec2) 
     if let Some(p) = r.perspective {
         return (r.at - p.size / 2.0, r.at + p.size / 2.0);
     }
-    let half = bx.map_or(DVec2::splat(10.0), |(lo, hi)| (hi - lo) * r.scale / 2.0);
+    let half = bx.map_or(DVec2::splat(10.0), |(lo, hi)| (hi - lo) * r.scale / 2.0) + r.margin;
     (r.at - half, r.at + half)
 }
 

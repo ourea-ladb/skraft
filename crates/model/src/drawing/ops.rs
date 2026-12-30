@@ -259,7 +259,9 @@ impl Document {
     fn check_element(&self, kind: &ElementKind, container: Container, own: Option<Id>) -> Result<()> {
         let finite = |v: DVec2| v.is_finite();
         let ok = match kind {
-            ElementKind::View(v) if v.border.is_some_and(|b| !b.is_valid()) => false,
+            ElementKind::View(v) if !(0.0..=100.0).contains(&v.margin) || v.border.is_some_and(|w| !super::BORDER_WIDTHS.contains(&w)) => {
+                false
+            }
             ElementKind::View(v) => match &v.kind {
                 ViewKind::Base { subject, look, scale, at } => {
                     let look_ok = match look {

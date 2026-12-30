@@ -154,7 +154,7 @@ menu:
     edit_composition: "Modifier la composition"
     add_view: "Nouvelle vue"
     project_view: "Vue projetée"
-    frame_view: "Cadrer la vue"
+    frame_view: "Orienter la vue"
     add_marks: "Repères"
     add_parts_table: "Nomenclature"
     tool_text: "Texte"
@@ -1206,7 +1206,8 @@ drawing:
   sheet_name: "Feuille %{n}"
   # The status bar on a sheet, per tool and step.
   hint:
-    select: "Cliquer pour sélectionner · Glisser : rectangle (→ contenu, ← touché), ou déplacer la sélection · Maj : ajouter/retirer · Bouton du milieu ou droit : déplacer la vue · Double-clic : régler une vue, cadrer la feuille"
+    select: "Cliquer pour sélectionner · Glisser : rectangle (→ contenu, ← touché), ou déplacer la sélection · Maj : ajouter/retirer · Bouton du milieu ou droit : déplacer la vue · Double-clic : orienter une vue, cadrer la feuille"
+    select_view: "Double-clic : orienter la vue · Glisser : la déplacer · Poignées : changer son cadre · Maj : ajouter/retirer"
     select_open: "Dans la composition : cliquer pour sélectionner · Glisser : rectangle ou déplacer · Clic hors du cadre ou Échap : en sortir"
     moving: "Relâcher pour poser la sélection · Échap : annuler"
     grip: "Relâcher pour finir · Maj : garder les proportions · Échap : annuler"
@@ -1312,6 +1313,9 @@ drawing:
   frame_free: "Libre"
   framer:
     empty: "Cette vue ne montre rien"
+    orient: "Orienter"
+    orient_tip: "Tourner et zoomer la vue à la souris, comme dans la vue 3D (double-clic sur la vue)"
+    orient_end: "Rendre la souris à la feuille (Échap, ou un clic à côté de la vue)"
     show_all: "Tout montrer"
     fit_frame: "Ajuster le cadre"
     has_projections: "Une vue dont d'autres sont projetées reste droite : de face, de dessus ou d'un autre côté"

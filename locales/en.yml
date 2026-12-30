@@ -129,7 +129,7 @@ menu:
     edit_composition: "Edit Composition"
     add_view: "New View"
     project_view: "Projected View"
-    frame_view: "Frame View"
+    frame_view: "Orient View"
     add_marks: "Part Marks"
     add_parts_table: "Parts List"
     tool_text: "Text"
@@ -1089,7 +1089,8 @@ drawing:
   sheet_name: "Sheet %{n}"
   # The status bar on a sheet, per tool and step.
   hint:
-    select: "Click to select · Drag: rectangle (→ inside, ← touching), or move the selection · Shift: add/remove · Middle or right button: pan the view · Double-click: adjust a view, fit the sheet"
+    select: "Click to select · Drag: rectangle (→ inside, ← touching), or move the selection · Shift: add/remove · Middle or right button: pan the view · Double-click: orient a view, fit the sheet"
+    select_view: "Double-click: orient the view · Drag: move it · Handles: change its frame · Shift: add/remove"
     select_open: "In the composition: click to select · Drag: rectangle or move · Click outside its box or press Esc: exit"
     moving: "Release to place the selection · Esc: cancel"
     grip: "Release to finish · Shift: keep the proportions · Esc: cancel"
@@ -1195,6 +1196,9 @@ drawing:
   frame_free: "Free"
   framer:
     empty: "There is nothing in this view"
+    orient: "Orient"
+    orient_tip: "Turn and zoom the view with the mouse, as in the 3D view (double-click the view)"
+    orient_end: "Give the mouse back to the sheet (Esc, or click outside the view)"
     show_all: "Show All"
     fit_frame: "Fit Frame"
     has_projections: "A view with projected views stays straight: front, top or another side"

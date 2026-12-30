@@ -30,10 +30,18 @@ pub struct View {
     /// ([`super::Shown`], docs/ui/drawing.md#exploded-views).
     #[serde(default, skip_serializing_if = "is_default")]
     pub explode: DVec3,
-    /// The line around it (docs/ui/drawing.md#view-borders).
+    /// What an automatic frame leaves around what it shows (paper millimetres,
+    /// docs/ui/drawing.md#adjusting-a-view); a `crop` has none.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub margin: f64,
+    /// The width of the line drawn on its frame, if any (paper millimetres,
+    /// docs/ui/drawing.md#view-borders).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub border: Option<super::Border>,
+    pub border: Option<f64>,
 }
+
+/// The margin of a new view's frame (paper millimetres).
+pub const VIEW_MARGIN: f64 = 2.0;
 
 /// A view's frame on the paper, in millimetres from the point of the sheet its subject hangs on
 /// (`ViewKind::Base::at`).
@@ -50,6 +58,11 @@ impl Crop {
 
     pub fn middle(self) -> DVec2 {
         (self.lo + self.hi) / 2.0
+    }
+
+    /// It with `margin` more on each side.
+    pub fn grown(self, margin: f64) -> Crop {
+        Crop { lo: self.lo - margin, hi: self.hi + margin }
     }
 
     /// The same part of the subject at `k` times the scale.

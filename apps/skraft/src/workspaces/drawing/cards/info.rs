@@ -629,16 +629,10 @@ fn view_rows(
         ViewKind::Base { .. } => base_view_rows(ui, cx, id, view, st, actions),
         ViewKind::Projected { .. } => projected_view_rows(ui, d, id, view),
     }
-    if let ViewKind::Base { look, .. } = &view.kind {
+    if let ViewKind::Base { .. } = &view.kind {
         explode_row(ui, cx, id, view, st, actions);
-        ui.label(t!("panel.entity_info.view_frame"));
-        let automatic = match look.frame().1 {
-            None => view.crop.is_none(),
-            Some(_) => crate::workspaces::drawing::sheet::framer::is_automatic(cx.editor, id),
-        };
-        ui.label(if automatic { t!("drawing.frame_auto") } else { t!("drawing.frame_free") });
-        ui.end_row();
     }
+    frame_rows(ui, cx, id, view, actions);
     field_label(ui, t!("panel.entity_info.style"));
     let label = |s: ViewStyle| match s {
         ViewStyle::Lines => t!("menu.drawing.style_lines"),
@@ -673,9 +667,38 @@ fn view_rows(
         actions.push(set(View { transparent: on, ..view.clone() }));
     }
     ui.end_row();
-    let label = (t!("panel.entity_info.border"), "drawing_view_border");
-    if let Some(border) = border_rows(ui, cx, id, label, view.border, Border { margin: 2.0, width: 0.25 }) {
-        actions.push(set(View { border, ..view.clone() }));
+    // The line on its frame.
+    if let Some(on) = border_check(ui, "drawing_view_border", view.border.is_some()) {
+        actions.push(set(View { border: on.then_some(BORDER_MM), ..view.clone() }));
+    }
+    if let Some(border) = view.border.and_then(|w| border_width_row(ui, cx, id, w)) {
+        actions.push(set(View { border: Some(border), ..view.clone() }));
+    }
+}
+
+/// Whether a view's frame follows what it shows, and the margin it then leaves around: a projected
+/// view's always does.
+fn frame_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, view: &View, actions: &mut Vec<Action>) {
+    use crate::workspaces::drawing::sheet::framer;
+    let DrawingCx { units, field, editor, .. } = cx;
+    let automatic = match &view.kind {
+        ViewKind::Base { look, .. } if look.frame().1.is_some() => framer::is_automatic(editor, id),
+        ViewKind::Base { .. } => view.crop.is_none(),
+        ViewKind::Projected { .. } => true,
+    };
+    ui.label(t!("panel.entity_info.view_frame"));
+    ui.label(if automatic { t!("drawing.frame_auto") } else { t!("drawing.frame_free") });
+    ui.end_row();
+    if !automatic {
+        return;
+    }
+    if let Some(Value::Length(margin)) = typed_row(ui, t!("panel.entity_info.margin"), (id, 16), &Value::Length(view.margin), units, field)
+    {
+        let next = match view.kind {
+            ViewKind::Base { .. } => framer::with_margin(editor, id, view, margin),
+            ViewKind::Projected { .. } => View { margin, ..view.clone() },
+        };
+        actions.push(Action::apply(Operation::SetElement { element: id, kind: ElementKind::View(next) }));
     }
 }
 
@@ -892,48 +915,43 @@ fn sheet_grid_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: 
     ui.end_row();
 }
 
-/// The sheet's frame.
+/// The width a border comes with (paper millimetres).
+const BORDER_MM: f64 = 0.25;
+
+/// The sheet's frame, drawn from its paper (docs/ui/drawing.md#compositions).
 fn sheet_border_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: &mut Vec<Action>) {
     let (id, paper) = (sheet.id, sheet.paper);
-    // Its frame, drawn from its paper (docs/ui/drawing.md#compositions).
-    let first = Border { margin: 10.0, width: 0.25 };
-    if let Some(border) = border_rows(ui, cx, id, (t!("panel.entity_info.border"), "drawing_border"), sheet.border, first) {
+    let mut set = |border| {
         actions.push(Action::apply(Operation::SetSheet { sheet: id, name: sheet.name.clone(), paper, grid: sheet.grid, border }));
+    };
+    if let Some(on) = border_check(ui, "drawing_border", sheet.border.is_some()) {
+        set(on.then_some(Border { margin: 10.0, width: BORDER_MM }));
+    }
+    let Some(b) = sheet.border else { return };
+    let margin = Value::Length(b.margin);
+    if let Some(Value::Length(margin)) = typed_row(ui, t!("panel.entity_info.margin"), (id, 16), &margin, cx.units, cx.field) {
+        set(Some(Border { margin, ..b }));
+    }
+    if let Some(width) = border_width_row(ui, cx, id, b.width) {
+        set(Some(Border { width, ..b }));
     }
 }
 
-/// The line around the sheet or the view `id` (`now`): whether it has one, `first` then, its
-/// margin and its width; its handle after its label. What it becomes, when it changes.
-fn border_rows(
-    ui: &mut egui::Ui,
-    cx: DrawingCx<'_>,
-    id: Id,
-    (label, handle): (String, &str),
-    now: Option<Border>,
-    first: Border,
-) -> Option<Option<Border>> {
-    let DrawingCx { units, field, .. } = cx;
-    let mut next = None;
-    field_label(ui, label);
-    let mut on = now.is_some();
+/// Whether the sheet or a view has a border, its box named `handle`. What it becomes.
+fn border_check(ui: &mut egui::Ui, handle: &str, mut on: bool) -> Option<bool> {
+    field_label(ui, t!("panel.entity_info.border"));
     let check = ui.checkbox(&mut on, "");
     crate::kit::handles::publish(|| handle.to_owned(), check.rect);
-    if check.changed() {
-        next = Some(on.then_some(first));
-    }
     ui.end_row();
-    if let Some(b) = now {
-        if let Some(Value::Length(margin)) = typed_row(ui, t!("panel.entity_info.margin"), (id, 16), &Value::Length(b.margin), units, field)
-        {
-            next = Some(Some(Border { margin, ..b }));
-        }
-        if let Some(Value::Length(width)) =
-            typed_row(ui, t!("panel.entity_info.border_width"), (id, 17), &Value::Length(b.width), units, field)
-        {
-            next = Some(Some(Border { width, ..b }));
-        }
+    check.changed().then_some(on)
+}
+
+/// How wide the border of `id` is. The width typed.
+fn border_width_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, width: f64) -> Option<f64> {
+    match typed_row(ui, t!("panel.entity_info.border_width"), (id, 17), &Value::Length(width), cx.units, cx.field) {
+        Some(Value::Length(width)) => Some(width),
+        _ => None,
     }
-    next
 }
 
 /// A row of the entity info holding a value of its kind (a length, an angle), shown and typed in

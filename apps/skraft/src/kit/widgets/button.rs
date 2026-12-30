@@ -278,6 +278,14 @@ impl TextButton {
     /// Laid out in `ui`.
     pub(crate) fn show(self, ui: &mut egui::Ui) -> egui::Response {
         let label = self.label.clone();
+        // Its fill faded with its card while it is translucent (`style::fill_alpha`), its ink not.
+        let (style, alpha) = (ui.style().clone(), crate::kit::style::fill_alpha(ui));
+        if alpha < 1.0 {
+            let w = &mut ui.visuals_mut().widgets;
+            for state in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.noninteractive] {
+                state.weak_bg_fill = state.weak_bg_fill.gamma_multiply(alpha);
+            }
+        }
         let (mut text, mut icon_size) = (egui::RichText::new(self.label), TEXT_ICON);
         if self.small {
             (text, icon_size) = (text.size(SMALL_TEXT), SMALL_ICON);
@@ -309,7 +317,6 @@ impl TextButton {
                 .right_text(egui::Image::new(crate::kit::icons::CHEVRON_DOWN).fit_to_exact_size(egui::Vec2::splat(icon_size)).tint(ink));
         }
         button = button.selected(self.lit);
-        let padding = ui.spacing().button_padding;
         let mut min_size = self.min_size;
         if self.small {
             // egui's takes off the margins above and below alone.
@@ -337,7 +344,7 @@ impl TextButton {
                 .inner
             }
         };
-        ui.spacing_mut().button_padding = padding;
+        ui.set_style(style);
         r
     }
 }

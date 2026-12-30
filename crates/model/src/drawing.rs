@@ -22,7 +22,9 @@ pub use explode::{EXPLODE_MAX, Shown};
 pub use marks::{MARK_TEXT_MM, Marks, MovedMark, PartMark};
 pub use ops::FieldOn;
 pub use parts::{PartsTable, TABLE_TEXT_MM, TableColumn};
-pub use view::{Crop, Direction, Frame, GroupPick, Look, PartsGroup, Perspective, Projection, Side, Subject, View, ViewKind, ViewStyle};
+pub use view::{
+    Crop, Direction, Frame, GroupPick, Look, PartsGroup, Perspective, Projection, Side, Subject, VIEW_MARGIN, View, ViewKind, ViewStyle,
+};
 
 use crate::{DimKind, Dimension, Id, Orient, Props};
 
@@ -103,8 +105,7 @@ pub struct Sheet {
     pub props: Props,
 }
 
-/// A line `width` millimetres wide around a sheet, `margin` inside its paper, or around a view,
-/// `margin` outside its frame.
+/// A line `width` millimetres wide around a sheet, `margin` inside its paper.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Border {
     pub margin: f64,
@@ -114,14 +115,12 @@ pub struct Border {
 impl Border {
     /// Well formed on `paper`: a line of 0.05 to 10 mm, leaving some paper inside.
     fn fits(self, paper: Paper) -> bool {
-        self.is_valid() && 2.0 * self.margin < paper.width.min(paper.height)
-    }
-
-    /// Well formed around a view.
-    fn is_valid(self) -> bool {
-        self.margin.is_finite() && self.margin >= 0.0 && (0.05..=10.0).contains(&self.width)
+        self.margin >= 0.0 && 2.0 * self.margin < paper.width.min(paper.height) && BORDER_WIDTHS.contains(&self.width)
     }
 }
+
+/// How wide a sheet's border or a view's may be (paper millimetres).
+const BORDER_WIDTHS: std::ops::RangeInclusive<f64> = 0.05..=10.0;
 
 /// A paper's size in millimetres, landscape when wider than high.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -399,6 +398,8 @@ pub struct Resolved<'a> {
     pub at: DVec2,
     /// Its frame around `at`, when it is not the whole subject (a base view's alone).
     pub crop: Option<Crop>,
+    /// What its frame leaves around its subject when it has no `crop`.
+    pub margin: f64,
     /// How far apart its base view moves its parts ([`Shown`]).
     pub explode: DVec3,
 }
@@ -528,7 +529,7 @@ impl Drawing {
     fn resolve_with(&self, id: Id, projection: impl FnOnce() -> Projection) -> Option<Resolved<'_>> {
         let mut chain = Vec::new();
         let mut view = self.view(id)?;
-        let crop = view.crop;
+        let (crop, margin) = (view.crop, view.margin);
         loop {
             match &view.kind {
                 ViewKind::Base { subject, look, scale, at } => {
@@ -542,7 +543,7 @@ impl Drawing {
                             at += Side::dir(side) * distance;
                         }
                     }
-                    return Some(Resolved { subject, frame, perspective, scale: *scale, at, crop, explode: view.explode });
+                    return Some(Resolved { subject, frame, perspective, scale: *scale, at, crop, margin, explode: view.explode });
                 }
                 ViewKind::Projected { base, side, distance } => {
                     if chain.len() >= MAX_CHAIN {

@@ -71,7 +71,7 @@ pub fn drawing_pdf(
         // Its frame, under what it holds.
         if let Some(b) = sheet.border {
             let m = DVec2::splat(b.margin);
-            print_border(&mut surface, (m, sheet.paper.size() - m), b, h);
+            print_border(&mut surface, (m, sheet.paper.size() - m), b.width, h);
         }
         for shown in &placed {
             if shown.hidden {
@@ -224,16 +224,15 @@ fn print_view(
             polylines(surface, lines, on_sheet, stroke(mm, look.grey(), dash));
         }
     }
-    if let Some(b) = v.border {
-        let m = DVec2::splat(b.margin);
-        print_border(surface, (p.frame.0 - m, p.frame.1 + m), b, h);
+    if let Some(width) = v.border {
+        print_border(surface, p.frame, width, h);
     }
 }
 
 /// The rectangle `lo`–`hi` of a sheet's border or a view's, on a page `h` millimetres high.
-fn print_border(surface: &mut krilla::surface::Surface<'_>, (lo, hi): (DVec2, DVec2), b: skraft_model::Border, h: f64) {
+fn print_border(surface: &mut krilla::surface::Surface<'_>, (lo, hi): (DVec2, DVec2), width: f64, h: f64) {
     let ring = vec![lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y), lo];
-    polylines(surface, &[ring], |q| page_point(*q, h), stroke(b.width, 30, None));
+    polylines(surface, &[ring], |q| page_point(*q, h), stroke(width, 30, None));
 }
 
 /// Dimension `dim`, placed as `shown`, on a page `h` millimetres high: its lines, its arrows
@@ -395,6 +394,7 @@ mod tests {
                 transparent: false,
                 tangent_edges: Default::default(),
                 explode: glam::DVec3::ZERO,
+                margin: 0.0,
                 border: None,
             })
         };
@@ -554,7 +554,8 @@ mod tests {
             transparent: false,
             tangent_edges: Default::default(),
             explode: glam::DVec3::ZERO,
-            border: Some(skraft_model::Border { margin: 5.0, width: 0.5 }),
+            margin: 0.0,
+            border: Some(0.5),
         });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());

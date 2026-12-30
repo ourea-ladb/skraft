@@ -33,6 +33,7 @@ fn base(look: Look) -> ElementKind {
         transparent: false,
         tangent_edges: Default::default(),
         explode: DVec3::ZERO,
+        margin: 0.0,
         border: None,
     })
 }
@@ -50,6 +51,7 @@ fn projected(base: Id, side: Side) -> ElementKind {
         transparent: false,
         tangent_edges: Default::default(),
         explode: DVec3::ZERO,
+        margin: 0.0,
         border: None,
     })
 }
@@ -228,6 +230,7 @@ fn views_refuse_loops_perspective_bases_and_bad_values() {
         transparent: false,
         tangent_edges: Default::default(),
         explode: DVec3::ZERO,
+        margin: 0.0,
         border: None,
     });
     assert!(matches!(add(&mut h, s, gone).unwrap_err(), Error::Invalid(Refusal::BadElement)));
@@ -735,6 +738,7 @@ fn a_drawing_goes_through_the_file() {
             transparent: false,
             tangent_edges: Default::default(),
             explode: DVec3::ZERO,
+            margin: 0.0,
             border: None,
         }),
     )
@@ -1264,12 +1268,16 @@ fn each_part_a_view_shows_has_its_mark() {
         let placed = doc.subject_parts(r.subject);
         // The whole seen from the front: 800 by 900, at 1:10.
         let half = DVec2::new(40.0, 45.0);
-        let border = doc.drawing().view(view).unwrap().border.map_or(0.0, |b| b.margin);
-        let frame = drawing::marks::MarkedFrame { lo: r.at - half, hi: r.at + half, border };
-        let mut out =
-            drawing::marks::marks(&r, DVec2::new(400.0, 450.0), &frame, &placed, &cutlist::kept(doc, &groups, &m.groups), m, |p| {
-                p.shape.vertex_bounds()
-            });
+        let half = half + r.margin;
+        let mut out = drawing::marks::marks(
+            &r,
+            DVec2::new(400.0, 450.0),
+            (r.at - half, r.at + half),
+            &placed,
+            &cutlist::kept(doc, &groups, &m.groups),
+            m,
+            |p| p.shape.vertex_bounds(),
+        );
         m.put(&mut out);
         out
     };
@@ -1281,19 +1289,17 @@ fn each_part_a_view_shows_has_its_mark() {
     assert_ne!(of(shelf).text, of(side).text);
     assert!(near(of(shelf).anchor, DVec2::new(0.0, -44.1)), "the middle of the part, from where the view stands: {:?}", of(shelf));
     assert!(all.iter().all(|x| x.at.x.abs() > 40.0 || x.at.y.abs() > 45.0), "off the view");
-    // A border around the view: they stand out of it, on the same parts.
-    let mut bordered = h.document().drawing().view(view).unwrap().clone();
-    let plain = bordered.clone();
-    let mut put_border = |h: &mut History, border| {
-        bordered.border = border;
-        h.apply(Operation::SetElement { element: view, kind: ElementKind::View(bordered.clone()) })
+    // A margin around what the view shows: they stand out of it, on the same parts.
+    let plain = h.document().drawing().view(view).unwrap().clone();
+    let framed = |h: &mut History, margin, border| {
+        h.apply(Operation::SetElement { element: view, kind: ElementKind::View(View { margin, border, ..plain.clone() }) })
     };
-    put_border(&mut h, Some(Border { margin: 20.0, width: 0.25 })).unwrap();
+    framed(&mut h, 20.0, Some(0.25)).unwrap();
     let out = marks(&h, &m);
-    assert!(out.iter().all(|x| x.at.x.abs() > 60.0 || x.at.y.abs() > 65.0), "off its border");
+    assert!(out.iter().all(|x| x.at.x.abs() > 60.0 || x.at.y.abs() > 65.0), "off its frame");
     assert!(all.iter().zip(&out).all(|(a, b)| near(a.anchor, b.anchor)));
-    for bad in [Border { margin: -1.0, width: 0.25 }, Border { margin: 2.0, width: 0.0 }, Border { margin: f64::NAN, width: 0.25 }] {
-        assert!(put_border(&mut h, Some(bad)).is_err());
+    for (margin, border) in [(-1.0, Some(0.25)), (2.0, Some(0.0)), (f64::NAN, None)] {
+        assert!(framed(&mut h, margin, border).is_err());
     }
     h.apply(Operation::SetElement { element: view, kind: ElementKind::View(plain) }).unwrap();
     assert_eq!(marks(&h, &Marks { one_per_part: true, ..m.clone() }).len(), 2);

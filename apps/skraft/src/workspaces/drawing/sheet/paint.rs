@@ -135,7 +135,8 @@ pub(super) fn draw_other_sheets(
             let on_paper = painter.with_clip_rect(clip.intersect(page));
             let placed = d.placed(s.id);
             let fields = fields_of(e, d, s.id, title, &placed);
-            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: true, accent: aids.paper, hovered: None, tied: &[] };
+            let level =
+                Level { open: &[], place: DAffine2::IDENTITY, printed: true, accent: aids.paper, hovered: None, tied: &[], clear: None };
             draw_elements(&on_paper, &pv, e, d, s.id, &placed, level, &[], ready, lines, views, wanted, &mut asked, fields.as_ref());
         }
     }
@@ -233,9 +234,9 @@ fn stroke_box(painter: &egui::Painter, pv: &Paperview, quad: [egui::Pos2; 4], st
     }
 }
 
-/// The line of a sheet's border or a view's, a point wide at least.
-fn border_stroke(pv: &Paperview, b: skraft_model::Border, ink: egui::Color32) -> egui::Stroke {
-    egui::Stroke::new((b.width * pv.zoom).max(1.0) as f32, ink)
+/// The line of a sheet's border or a view's, `width` millimetres wide, a point at least.
+fn border_stroke(pv: &Paperview, width: f64, ink: egui::Color32) -> egui::Stroke {
+    egui::Stroke::new((width * pv.zoom).max(1.0) as f32, ink)
 }
 
 /// The level edited: the occurrences entered, what takes their last composition's axes to the sheet.
@@ -251,6 +252,20 @@ pub(super) struct Level<'a> {
     pub(super) hovered: Option<Id>,
     /// What is tied to the elements picked ([`SheetState::tied`]), outlined as if hovered.
     pub(super) tied: &'a [Id],
+    /// What alone stays clear of the veil in the level, while a view is oriented.
+    pub(super) clear: Option<&'a [Id]>,
+}
+
+impl Level<'_> {
+    /// Is something under the veil?
+    fn veiled(&self) -> bool {
+        !self.open.is_empty() || self.clear.is_some()
+    }
+
+    /// Is `p` over it?
+    fn above(&self, p: &skraft_model::Placed<'_>) -> bool {
+        p.under(self.open).is_some_and(|id| self.clear.is_none_or(|c| c.contains(&id)))
+    }
 }
 
 /// What [`draw_elements`] leaves for the pointer.
@@ -269,7 +284,7 @@ const LEVEL_MARGIN: f64 = 2.0;
 
 /// What a sheet shows through its occurrences (docs/ui/drawing.md#compositions), bottom first: views as
 /// their frames, named; texts, lines, rectangles; images as their frames for now. With a composition
-/// entered, what lies outside it first, faded under a veil of the paper's white, then what it
+/// entered (or a view oriented: it and what follows it are inside), what lies outside it first, faded under a veil of the paper's white, then what it
 /// shows in its grey box. A press lands on what is right in the level, an occurrence whole by the
 /// box of what it shows.
 #[allow(clippy::too_many_arguments)]
@@ -302,18 +317,18 @@ pub(super) fn draw_elements(
     // Its frame, under what it holds.
     if let Some(b) = s.border {
         let m = DVec2::splat(b.margin);
-        let stroke = border_stroke(pv, b, paper_ink);
+        let stroke = border_stroke(pv, b.width, paper_ink);
         painter.rect_stroke(pv.rect(m, s.paper.size() - m), 0.0, stroke, egui::StrokeKind::Middle);
     }
     let list = d.opened(sheet, level.open).and_then(|(c, _)| d.elements_in(c)).unwrap_or(&[]);
     let tops: HashMap<Id, &skraft_model::Element> = list.iter().map(|el| (el.id, el)).collect();
     let to_level = level.place.inverse();
-    let (outside, inside): (Vec<_>, Vec<_>) = placed.iter().partition(|p| p.under(level.open).is_none());
+    let (outside, inside): (Vec<_>, Vec<_>) = placed.iter().partition(|p| !level.above(p));
     let mut boxes: Vec<(Id, egui::Rect)> = Vec::new();
     // What is outside, the veil (`None`), what is inside.
     for shown in outside.iter().map(|p| Some(*p)).chain([None]).chain(inside.iter().map(|p| Some(*p))) {
         let Some(shown) = shown else {
-            if !level.open.is_empty() {
+            if level.veiled() {
                 painter.rect_filled(pv.rect(DVec2::ZERO, s.paper.size()), 0.0, egui::Color32::from_white_alpha(190));
             }
             continue;
@@ -495,10 +510,9 @@ fn draw_view(
         let sight = skraft_model::drawing::dims::Sight::of(&r, centre);
         draw_lines(painter, pv, &sight, (lo, hi), l, v.style.hidden_lines(), v.tangent_edges);
     }
-    // Its border, around what it shows.
-    if let Some(b) = v.border.filter(|_| data.bx3.is_some()) {
-        let m = DVec2::splat(b.margin);
-        stroke_box(painter, pv, pv.quad(lo - m, hi + m), border_stroke(pv, b, k.paper_ink));
+    // Its border, on its frame.
+    if let Some(width) = v.border.filter(|_| data.bx3.is_some()) {
+        stroke_box(painter, pv, quad, border_stroke(pv, width, k.paper_ink));
     }
     if !level.printed {
         let empty = data.bx3.is_none();
@@ -512,9 +526,7 @@ fn draw_view(
         }
         if picked || hovered {
             let angle = pv.angle();
-            // Clear of its border.
-            let m = DVec2::splat(v.border.map_or(0.0, |b| b.margin));
-            let label = pv.quad(lo - m, hi + m)[0] + egui::emath::Rot2::from_angle(angle) * egui::vec2(0.0, -2.0);
+            let label = quad[0] + egui::emath::Rot2::from_angle(angle) * egui::vec2(0.0, -2.0);
             let name = if picked {
                 let shown_scale = if r.perspective.is_some() { t!("drawing.no_scale") } else { scale_label(r.scale) };
                 format!("{} · {}", v.name, shown_scale)

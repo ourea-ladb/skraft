@@ -99,7 +99,7 @@ impl Block {
 /// `subject`'s box seen along `d`; none when it shows nothing.
 fn seen_along(e: &Editor, subject: &Subject, d: Direction) -> Option<DVec3> {
     let (frame, perspective) = Look::Standard(d).frame();
-    let probe = Resolved { subject, frame, perspective, scale: 1.0, at: DVec2::ZERO, crop: None, explode: DVec3::ZERO };
+    let probe = Resolved { subject, frame, perspective, scale: 1.0, at: DVec2::ZERO, crop: None, margin: 0.0, explode: DVec3::ZERO };
     subject_box3(e, &probe).map(|(lo, hi)| hi - lo)
 }
 
@@ -152,7 +152,8 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
     });
     // One part's row at the same place on every sheet, whatever the part's shape.
     let low = matches!(subject, Subject::Component(_));
-    let around = if marks == MarksAsked::None { 0.0 } else { MARKS_MM };
+    let marked = marks != MarksAsked::None;
+    let around = skraft_model::VIEW_MARGIN + if marked { MARKS_MM } else { 0.0 };
     let base = |look, scale, at| ViewKind::Base { subject: subject.clone(), look: Look::Standard(look), scale, at };
     let iso = Direction::Iso;
     let mut dimensions = Vec::new();
@@ -187,12 +188,12 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
         ];
         if dims {
             let (frame, perspective) = Look::Standard(main).frame();
-            let front = Resolved { subject, frame, perspective, scale: p.scale, at: p.at, crop: None, explode: DVec3::ZERO };
+            let front = Resolved { subject, frame, perspective, scale: p.scale, at: p.at, crop: None, margin: 0.0, explode: DVec3::ZERO };
             let projection = if below { Projection::FirstAngle } else { Projection::ThirdAngle };
             let right = Resolved { frame: frame.projected(Side::Right, projection), at: p.at + DVec2::X * p.right, ..front.clone() };
             let placed = e.document().subject_parts(&front);
             // Past the marks, when they are around the first view.
-            let off = DIM_OFF_MM + if with_iso { 0.0 } else { around };
+            let off = DIM_OFF_MM + if with_iso || !marked { 0.0 } else { around };
             for (r, view, side) in [(&front, first, free), (&front, first, Side::Left), (&right, Id(1), free)] {
                 let Some((lo, hi)) = super::subject_box(e, r) else { continue };
                 let bounds = |s: &Arc<skraft_model::kernel::Solid>| e.scene().box_of(s);
@@ -214,6 +215,7 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
                 transparent: false,
                 tangent_edges: Default::default(),
                 explode: DVec3::ZERO,
+                margin: skraft_model::VIEW_MARGIN,
                 border: None,
             })
         })
