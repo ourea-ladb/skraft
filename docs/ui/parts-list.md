@@ -418,17 +418,20 @@ A group's own button, after « Calepinage… » (`parts_list_lay_out:<k>`), does
   the list shows, when a selection or a search leaves some out; the whole group. The first two are a fixed
   list, and a notice says so, as in the cutting diagram's box. The whole group is a rule
   (`Subject::Groups`), which follows the model.
-- **What suits the parts** is proposed until something is chosen by hand:
+- **It opens on the last settings used**, kept in the preferences, with the « Préréglages » menu
+  ([Presets](presets.md), dictionary `lay_out`). They include the paper but not what belongs to the document: the
+  parts, the title and the presentation. What the sheets show is kept **twice**, for several parts and for
+  one part's sheet, because what suits one does not suit the other. The app's values:
 
   | | Several parts | One part, or one sheet per part |
   |---|---|---|
   | « Vues » | isometric | three views and isometric |
-  | « Cotes » (with three views) | overall | overall |
+  | « Cotes » (with three views: none, overall, or overall and machinings) | overall | overall |
   | « Repères » | on each occurrence | none |
   | « Nomenclature » | one table | one table |
 
 - **The sheet**: its « Titre » (the document's or the part's name; empty, no title), its presentation (the
-  one shown, or a new one), its paper and orientation (those of the presentation's last sheet).
+  one shown, or a new one), its paper and orientation (the last ones used, else those of the presentation's last sheet).
 - **« Une par pièce »** makes a sheet for each part made, in the list's order, titled with its name.
   Components bought get none.
 
@@ -447,6 +450,8 @@ A group's own button, after « Calepinage… » (`parts_list_lay_out:<k>`), does
 - **The overall dimensions** ([Drawing](drawing.md#overall-dimensions)): length and width on the first
   view, thickness on the one at its right, outside the views, on the side where no view is projected. An
   isometric view has none.
+- **The machinings' dimensions** ([Drawing](drawing.md#machining-dimensions)), on a sheet of one part: closer
+  to the view than the overall ones, on the same sides, and the notes on the opposite side. The scale leaves room for them.
 - **The marks** go on the isometric view when there is one, because every part shows there.
 
 The box is the parts list's and the sheet the drawing's: `workspaces/common/lay_out.rs` holds what one asks
