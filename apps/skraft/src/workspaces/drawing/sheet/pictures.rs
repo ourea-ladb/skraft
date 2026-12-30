@@ -311,7 +311,7 @@ pub struct Printed {
     pub frame: (DVec2, DVec2),
     pub picture: Option<Wanted>,
     pub lines: Option<skraft_tools::hidden_lines::ViewLines>,
-    /// Its holes\' axes, on the sheet, their dashes cut.
+    /// Its holes' axes, on the sheet, their dashes cut.
     pub axes: Vec<[DVec2; 2]>,
     pub centre: DVec2,
     /// Paper millimetres per unit of its lines, from `centre`.

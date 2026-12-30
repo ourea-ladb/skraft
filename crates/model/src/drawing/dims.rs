@@ -920,8 +920,8 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
                 Some(text) => {
                     s.text = text.clone();
                     match find(on) {
-                        Some(Found::Edge(circle @ EdgeShape::Circle { centre, radius, a, b, .. }))
-                            if a.distance(b) <= radius * 1e-9 && !edge_on(&sight.frame, &circle) =>
+                        Some(Found::Edge(circle @ EdgeShape::Circle { centre, radius, .. }))
+                            if circle.is_whole_circle() && !edge_on(&sight.frame, &circle) =>
                         {
                             (centre, radius)
                         }

@@ -36,6 +36,11 @@ impl EdgeShape {
         }
     }
 
+    /// A circle all around, not an arc.
+    pub fn is_whole_circle(&self) -> bool {
+        matches!(self, EdgeShape::Circle { radius, a, b, .. } if a.distance(*b) <= radius * 1e-9)
+    }
+
     /// Its ends.
     pub fn ends(&self) -> (DVec3, DVec3) {
         match *self {

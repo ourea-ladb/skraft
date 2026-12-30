@@ -111,8 +111,8 @@ impl ViewData {
                 // centre.
                 let closes: Vec<DVec3> = (0..shape.edge_count() as u32)
                     .filter_map(|i| match shape.edge_shape(i)? {
-                        circle @ skraft_model::kernel::topo::EdgeShape::Circle { radius, a, b, .. }
-                            if a.distance(b) <= radius * 1e-9
+                        circle @ skraft_model::kernel::topo::EdgeShape::Circle { a, .. }
+                            if circle.is_whole_circle()
                                 && !skraft_model::drawing::dims::edge_on(&r.frame, &circle.placed(&p.transform)) =>
                         {
                             Some(a)
