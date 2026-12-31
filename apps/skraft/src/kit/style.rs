@@ -632,13 +632,13 @@ fn apply(s: &mut egui::Style, t: &UiTokens) {
     }
     s.spacing.item_spacing = t.item_spacing.into();
     s.spacing.button_padding = t.button_padding.into();
-    // Tips come quickly (egui waits 0.5 s), and once one is shown the next ones follow at once
-    // while the pointer goes from widget to widget.
-    s.interaction.tooltip_delay = 0.15;
-    s.interaction.tooltip_grace_time = 0.5;
+    // Tips come at once, the pointer still moving over the widget (egui waits 0.5 s once it is
+    // still), as OpenCutList's.
+    s.interaction.tooltip_delay = 0.0;
+    s.interaction.show_tooltips_only_when_still = false;
     // A tip's text wraps at this width (egui's 500 pt): a description reads better on a few
     // short lines than on a long one.
-    s.spacing.tooltip_width = 260.0;
+    s.spacing.tooltip_width = 220.0;
 
     let v = &mut s.visuals;
     let border = Stroke::new(1.0, color(t.border));
@@ -691,6 +691,9 @@ pub fn upper_first(text: &str) -> String {
     chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
 
+/// The room around a tip's text (points): tight, a tip covers little.
+const TIP_MARGIN: egui::Margin = egui::Margin::symmetric(6, 3);
+
 /// Tips (tooltips) centred under their widget (above it when there is no room below), where
 /// egui puts them at its left: `.tip(text)` in place of egui's `.on_hover_text(text)`,
 /// `.tip_ui(add)` of its `.on_hover_ui(add)` (docs/ui/interface.md#tips).
@@ -734,7 +737,8 @@ impl Tip for egui::Response {
 
     fn tip_ui(self, add: impl FnOnce(&mut egui::Ui)) -> Self {
         let mut tip = egui::Tooltip::for_enabled(&self);
-        tip.popup = tip.popup.align(egui::RectAlign::BOTTOM);
+        let frame = egui::Frame::popup(&self.ctx.global_style()).inner_margin(TIP_MARGIN);
+        tip.popup = tip.popup.align(egui::RectAlign::BOTTOM).frame(frame);
         if let Some(shown) = tip.show(add) {
             crate::kit::handles::publish(|| "tip".into(), shown.response.rect);
         }
