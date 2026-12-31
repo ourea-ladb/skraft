@@ -17,13 +17,13 @@ use crate::kit::widgets::{
     ActionBox, AttrEvent, AttrRow, AttrTexts, Badge, Band, BlockLook, BoxAnswer, ChoiceList, CommandHeaders, CommandRow, Corners, Face,
     Field, FieldLook, Fold, FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem,
     PinMenu, PinTexts, PresetMenu, RENAMING, Reset, SECTION_GAP, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts,
-    StdKey, TabStrip, TabsAlign, TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button, badge_field, band_block,
-    bar_menu, bar_menu_kept_open, card_slide, card_slides, card_title, choice_bar, choice_field, choice_item, command_header, command_item,
-    confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form, form_columns, framed_area, framed_field, icon_pill, info_mark,
-    info_separator, key_toggle, keycaps, keypad, link, link_mark, listed_field, live_area, live_field, live_link, locked_badge, mark_count,
-    modal_list, option_button, picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input,
-    size_list, sort_list, source_mark, source_rail, start_rename, std_attributes, tick, tile_outline, title_button, tree_line, tree_row,
-    unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
+    StdKey, SumBase, TabStrip, TabsAlign, TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button, badge_field,
+    band_block, bar_menu, bar_menu_kept_open, card_slide, card_slides, card_title, choice_bar, choice_field, choice_item, command_header,
+    command_item, confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form, form_columns, framed_area, framed_field, icon_pill,
+    info_mark, info_separator, key_toggle, keycaps, keypad, link, link_mark, listed_field, live_area, live_field, live_link, locked_badge,
+    mark_count, modal_list, option_button, picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented, segmented_sized,
+    size_input, size_list, sort_list, source_mark, source_rail, start_rename, std_attributes, tick, tile_outline, title_button, tree_line,
+    tree_row, unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -92,7 +92,7 @@ pub struct KitGallery {
     /// The lines and the link of `live_area` and `live_link`.
     area: String,
     link: String,
-    form: [String; 2],
+    form: [String; 4],
     form_choice: usize,
     form_list: usize,
     form_rows: Vec<[String; 2]>,
@@ -156,7 +156,7 @@ impl Default for KitGallery {
             badges: "A_{width}_B".to_owned(),
             area: "Chêne blanc, quartier\nséché à 12 %".to_owned(),
             link: "https://skraft.app".to_owned(),
-            form: ["600".to_owned(), "18".to_owned()],
+            form: ["600".to_owned(), "18".to_owned(), "2".to_owned(), "5".to_owned()],
             form_choice: 0,
             form_list: 0,
             form_rows: vec![["2500".to_owned(), "4".to_owned()], ["1200".to_owned(), String::new()]],
@@ -698,7 +698,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 2, "cut_label(ui, text, 140.0)", |ui| cut_label(ui, t!("gallery.sample.long"), width(2)));
         });
     });
-    entry(ui, "form · FormField · FormValue", |ui| {
+    entry(ui, "form · FormField · FormValue · SumBase", |ui| {
         block(ui, 4, |ui| form_specimen(ui, g));
     });
     entry(ui, "size_list", |ui| {
@@ -785,7 +785,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
     entry(ui, "size_input", |ui| {
         block(ui, 3, |ui| {
             let (length, across) = (t!("gallery.sample.length"), t!("gallery.sample.width"));
-            let [l, w] = &mut g.form;
+            let [l, w, ..] = &mut g.form;
             size_input(ui, "gallery:size", "mm", [&length, &across], vec![l, w], false);
         });
     });
@@ -831,7 +831,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
 fn form_specimen(ui: &mut egui::Ui, g: &mut KitGallery) {
     let names = [t!("gallery.sample.one"), t!("gallery.sample.two"), t!("gallery.sample.three")];
     let KitGallery { form: texts, form_choice: choice, form_list: list, .. } = g;
-    let [length, across] = texts;
+    let [length, across, count, added] = texts;
     let wrong = |text: &str| text.trim().parse::<f64>().is_err();
     form(ui, |f| {
         f.section(&t!("gallery.sample.section"));
@@ -851,6 +851,17 @@ fn form_specimen(ui: &mut egui::Ui, g: &mut KitGallery) {
         if *choice == 1 {
             f.under(|f| f.number(window_id().with("form_width"), across, field(&w, false, wrong(across), "gallery:form2:width")));
         }
+        f.divider();
+        let stages = t!("gallery.sample.stages");
+        let field_of = FormField { unit: "", ..field(&stages, false, wrong(count), "gallery:form2:count") };
+        f.count(icons::option("layers"), window_id().with("form_count"), count, None, field_of);
+        f.sum_titles([
+            (icons::option("allowance_material"), t!("gallery.sample.one")),
+            (icons::option("allowance_part"), t!("gallery.sample.two")),
+        ]);
+        let tip = t!("gallery.sample.tip");
+        let base = SumBase { text: "10", unit: "mm", edit: Some(&tip) };
+        f.sum(window_id().with("form_sum"), added, base, None, field(&w, false, wrong(added), "gallery:form2:sum"));
     });
 }
 
