@@ -153,6 +153,9 @@ fn skp(input: &Path, output: &Path) -> ExitCode {
     if report.hidden > 0 {
         println!("  occurrences hidden (as in the file): {}", report.hidden);
     }
+    if !report.layers_left.is_empty() {
+        println!("  layers left out (thickness not along the blue axis): {}", report.layers_left.join(", "));
+    }
     if report.dropped_instances > 0 {
         println!("  instances dropped (under excluded definitions): {}", report.dropped_instances);
     }

@@ -721,6 +721,19 @@ impl Editor {
                 Some(t!("notice.import_excluded_detail")),
             );
         }
+        let layers_left = imported.layers_left();
+        if !layers_left.is_empty() {
+            const NAMED: usize = 5;
+            let mut names = layers_left[..layers_left.len().min(NAMED)].join(", ");
+            if layers_left.len() > NAMED {
+                names.push('…');
+            }
+            self.notify(
+                NoticeKind::Warning,
+                skraft_i18n::tp!("notice.import_layers_left", layers_left.len()),
+                Some(t!("notice.import_layers_left_detail", names = names)),
+            );
+        }
     }
 
     /// Are meshes asked of the kernel still on their way (or meshes missing, not asked yet), or
