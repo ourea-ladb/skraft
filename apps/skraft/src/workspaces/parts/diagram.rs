@@ -532,7 +532,7 @@ impl Ctx<'_> {
     /// The shape of row `row`, when it has places hatched or borders dashed.
     fn hatched(&self, row: usize) -> Option<&FlatPart> {
         let flat = self.shapes.flat.get(row)?.as_deref()?;
-        let drawn = flat.shaped.iter().any(|s| s.through || self.group.rows[row].layers == 1);
+        let drawn = flat.shaped_on(self.group.rows[row].layers > 1).next().is_some();
         (drawn || !flat.borders.is_empty()).then_some(flat)
     }
 
@@ -543,7 +543,7 @@ impl Ctx<'_> {
         if let Some(flat) = self.hatched(row) {
             out.push(if flat.laid_flat { t!("parts_list.diagram.shaped_bent") } else { t!("parts_list.diagram.shaped") });
             let mut depths: Vec<String> = Vec::new();
-            for s in flat.shaped.iter().filter(|s| !s.steep && (s.through || self.group.rows[row].layers == 1)) {
+            for s in flat.shaped_on(self.group.rows[row].layers > 1).filter(|s| !s.steep) {
                 let [lo, hi] = s.depths.map(|d| self.units.format((d * 10.0).round() / 10.0));
                 let told = match (s.through, lo == hi) {
                     (true, _) => t!("parts_list.diagram.shaped_through"),

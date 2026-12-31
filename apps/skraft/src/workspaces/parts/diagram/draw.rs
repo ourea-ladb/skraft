@@ -286,7 +286,7 @@ pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32
         if *askew { c.dashed(&points, stroke, DASH, GAP) } else { c.line(&points, stroke) }
     }
     if shape.floors {
-        for s in shape.flat.shaped.iter().filter(|s| s.through || shape.depths) {
+        for s in shape.flat.shaped_on(!shape.depths) {
             let points = on(&s.area.points);
             let rings: Vec<Vec<Pos2>> = s.area.rings.iter().map(|r| points[r.clone()].to_vec()).collect();
             hatches(c, &rings, HATCH, Stroke::new(line * 0.6, outline.gamma_multiply(HATCHED)));

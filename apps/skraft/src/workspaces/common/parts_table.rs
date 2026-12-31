@@ -237,8 +237,9 @@ pub(crate) fn made_marks(r: &Row) -> impl Iterator<Item = Mark> {
 }
 
 /// A table of `rows`, each with its group, under the columns `cols`: a part's number in bold, a
-/// mirrored part's mark and what it is made by ([`made_marks`]) at its name's end, a cutting dimension larger than its own in bold, marked when the
-/// part has an allowance of its own, the name's column taking the room left.
+/// mirrored part's mark and how it is made ([`made_marks`]) at its name's end; a cutting dimension
+/// larger than the part's own in bold, marked when the part has an allowance of its own; the name's
+/// column taking the room left.
 pub(crate) fn table_of<'a>(rows: impl Iterator<Item = (&'a Group, &'a Row)>, cols: &[Column], units: &Units) -> Table {
     let cell = |g: &Group, r: &Row, c: Column| {
         let text = c.cell(g, r, units);

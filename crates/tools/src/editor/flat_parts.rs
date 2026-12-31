@@ -94,6 +94,12 @@ impl FlatArea {
 }
 
 impl FlatPart {
+    /// What is hatched in it; for one layer of a part in several (`layer`), what runs through alone:
+    /// no depth in the part is one layer's.
+    pub fn shaped_on(&self, layer: bool) -> impl Iterator<Item = &FlatShaped> {
+        self.shaped.iter().filter(move |s| s.through || !layer)
+    }
+
     /// Has it machinings that do not run through?
     pub fn has_depths(&self) -> bool {
         self.machined || !self.floors.is_empty() || self.shaped.iter().any(|s| !s.through)
