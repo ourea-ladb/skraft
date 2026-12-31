@@ -102,6 +102,8 @@ Traps met so far:
 - Debug a scenario in the app: `scripts/guide-shots.sh <scenario> --show`.
 - Check what does not change with the language: ids and signs, not names (`Groupe#1` is
   `Group#1` in English).
+- A box reopens on the page or tab last chosen, in the scenarios played after it too: click the
+  page a shot needs (`component_box:page:general`) before taking it.
 - A button with an icon only (`+`) has no label to quote: write it as code.
 
 Play them: `cargo run --bin skraft-guide -- check [scenario…]` (the tests do the same); see
