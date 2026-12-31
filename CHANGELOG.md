@@ -7,6 +7,56 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/sk-changelog` in Claude Code, from
 `scripts/changelog.sh`). The release workflow publishes it as the text of the GitHub Release.
 
+## [0.0.24] - 2026-12-31
+
+### Added
+- **Lay Out**, in the parts list: create a drawing sheet from the whole model, a group, or the parts you checked. The sheet comes with its views, dimensions, part marks, parts list and title. You can also get one sheet per part. Skraft remembers your last settings, and you can save them as presets.
+- Drawings: **Part Marks** labels each part of a view with its number from the parts list, and **Parts List** places a table of these parts on the sheet.
+- Drawings: **exploded views**. Move the parts of a view away from each other with a slider, along all three axes together or each one separately.
+- Drawings: the holes, grooves, rabbets, pockets and notches of a part can be dimensioned automatically when you lay it out. Two new tools do it by hand: **Running Dimensions** measures several points from one origin, and **Note** describes a machining and stays up to date with the model.
+- Drawings: a view can show the center lines of its holes, and can have a border.
+- Materials: sheets and solid wood can show what is inside where they are cut. Choose particleboard, MDF, plywood, growth rings, or your own color or image.
+- Parts list: a part **bent** from a sheet is now listed with the dimensions of the flat sheet to cut. Cutting diagrams and **Reorient** show it laid flat too, with its cutouts.
+- Parts list: a part can have its own cutting allowances, added to those of its material. It can also be glued up from several layers, and the list then counts the pieces to cut.
+- Parts list: in the options, **Numbering** lets you mark parts with letters or numbers, by group or in one continuous sequence. These options are saved in the document.
+- **Shadows**: light the model from the sun, with the shadows it casts. This view option is off by default.
+- **Round** and **Chamfer**: one click now selects all the edges that smoothly continue the one you click. Hold Shift to select only one edge.
+- **Stretch**: you can now pull the end of a part from any point, such as a shoulder or a hole, and not only from its end face. Hold Shift to choose the point.
+- **Export as DXF** and **Export as SVG**: **Outline shape** lets you choose between the part before machining, with each machining that cuts into the edge on its own line, and the finished part, as for laser cutting.
+- SketchUp import: parts keep the cutting allowances, layers and symmetric setting made in OpenCutList.
+- User guide: a new page presents the preferences.
+
+### Changed
+- Drawings: you now adjust a view directly on the sheet instead of on a separate screen. Double-click it, or click **Orient**, then turn, zoom and pan as in the 3D view, with the gestures of your navigation style. You can type any scale.
+- Drawings: to choose what a view shows, you now combine two lists: the model's tree and the groups of the parts list.
+- Drawings: projected views can only be made from a straight view, not from an isometric or turned one. The focal length setting is gone: perspective views look the same as in the 3D view.
+- Files saved with this version may not open in older test versions. Older files still open.
+- To make several copies, type the sign first: `x5`, `*5` or `/5`. `5x` no longer works for this, because it is an offset in the shape tools.
+- When you edit a round, chamfer, taper, slicing, trimming or paneling, every tool now ends the same way: click outside the part or press Enter to confirm, or press Esc to cancel.
+- SketchUp import: parts take the length, width and thickness that OpenCutList gives them.
+- The ribbon is reorganized. Drawings have three tabs, **Export as DXF** and **Export as SVG** are in a new **Export** tab, and **Imprint** is in a new **Joints** group.
+- The command palette also lists the commands that are not available right now, and tells you why.
+- Cutting diagrams: hatching marks what a straight cut from above cannot make, such as slopes. A mark tells you when a drawing is incomplete. In the exported files, these areas have a layer of their own.
+- **Stretch**: pause on a handle to change the axis. Passing over it is no longer enough.
+- **Imprint**: when a part is let in flush with an edge, the depth clearance is no longer added to the length of the housing.
+- In an open part, blanks are shown in neutral gray, so that a red or green material is no longer mistaken for a machining or an intersection.
+- **Scope** is grayed out instead of hidden when a part is placed only once.
+- **Show All** and **Select All** are now in the menus of the view bar and the ribbon.
+- Tooltips appear immediately and take up less space.
+
+### Fixed
+- **Round** and **Chamfer** no longer pick edges where the faces already meet smoothly, which could not be rounded and hid the sharp edge next to them. Seen from above, they pick the nearest edge, not the one below it.
+- Black lines no longer appear at a corner where three rounds meet.
+- **Panel**: a panel between two chamfers that meet no longer fails.
+- Drawings: a view no longer becomes empty when you group its parts into a module, ungroup them or move them to another module. Views that are already empty are not repaired.
+- Drawings: parts with free-form surfaces are drawn correctly. Some faces were missing, and visible edges were dashed.
+- Cutting diagrams and flat exports: rounds along a free-form curve are no longer missing from the outline.
+- Drawings: text you were typing in the entity info is no longer lost when you click the sheet.
+- Drawings: when you dimension a small hole, the tool no longer picks a point on its circle instead of its center.
+- Part thumbnails are no longer black when a file opens on a drawing sheet.
+- Making a part unique, or giving one of its instances another material, no longer loses its symmetric setting.
+- The dashed edges of linked bodies no longer slide when you turn the view.
+
 ## [0.0.23] - 2026-12-26
 
 ### Added
