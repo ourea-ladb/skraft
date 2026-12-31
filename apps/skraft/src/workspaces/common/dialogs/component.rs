@@ -55,6 +55,7 @@ pub struct Dialog {
     /// The document as the box has changed it, and how.
     draft: DraftOps,
     texts: Texts,
+    /// The page asked for: « Générales » is shown where there is no such page.
     page: Page,
     /// The name's field has been given the focus (once, as the box opens).
     focused: bool,
@@ -99,8 +100,9 @@ enum View {
 }
 
 /// A page of the box, OpenCutList's tabs.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Page {
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Page {
+    #[default]
     General,
     Cutting,
     Properties,
@@ -214,6 +216,15 @@ impl Dialog {
         Some(d)
     }
 
+    /// Opened on `page`, the one last chosen in such a box.
+    pub fn at_page(self, page: Page) -> Dialog {
+        Dialog { page, ..self }
+    }
+
+    pub fn page(&self) -> Page {
+        self.page
+    }
+
     /// Every component it edits: its own, then the others.
     fn all(&self) -> Vec<Id> {
         std::iter::once(self.component).chain(self.others.iter().copied()).collect()
@@ -308,9 +319,7 @@ impl Dialog {
         if many == 1 && props::any(self.draft.document(), &target) {
             pages.push(Page::Properties);
         }
-        if !pages.contains(&self.page) {
-            self.page = Page::General;
-        }
+        let page = if pages.contains(&self.page) { self.page } else { Page::General };
         let (bad_name, bad_cutting) = (self.bad_name(), self.bad_allowance() || self.bad_layers());
         let bad = bad_name || bad_cutting;
         let mut picked = None;
@@ -323,10 +332,10 @@ impl Dialog {
                 };
                 let labels: Vec<String> = pages.iter().map(|p| of(p).0).collect();
                 let wrong: Vec<bool> = pages.iter().map(|p| of(p).2).collect();
-                let shown = pages.iter().position(|p| *p == self.page).unwrap_or(0);
+                let shown = pages.iter().position(|p| *p == page).unwrap_or(0);
                 picked = parts.tabs(&labels, shown, &wrong, |k| format!("{ID}:page:{}", of(&pages[k]).1));
             }
-            match self.page {
+            match page {
                 Page::General if many > 1 => parts.body(|ui| {
                     scope_notice(ui, many);
                     self.general_many(ui, &mut actions);
