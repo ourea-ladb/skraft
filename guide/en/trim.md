@@ -107,7 +107,7 @@ the tool.
 <!-- src: f727f17f62bf -->
 The alternate key is Cmd on a Mac and Alt on other systems.
 
-<!-- src: 2f4a92335dcd -->
+<!-- src: bed7160fa46e -->
 | Step | Key | Effect |
 |---|---|---|
 | Selecting parts | Click | Select a part, or all the parts of a module |
@@ -125,6 +125,7 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 | Any | Tab | Switch to the other “Reference” |
 | Any | Esc | Go back to the previous step |
 | Editing the trimming | Enter, click outside the frame | Apply the changes |
+| Editing the trimming | Esc | Drop the plane being placed, or else discard the changes |
 
 <!-- src: af1b7967e28a -->
 ## Good to know

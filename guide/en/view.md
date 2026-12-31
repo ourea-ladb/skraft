@@ -1,9 +1,10 @@
 <!-- src: c5c9205c85a9 -->
 # The view
 
-<!-- src: ee229a7f241f -->
+<!-- src: fba0aadc9421 -->
 The view shows the model in 3D. You can orbit, zoom and pan with the mouse or the trackpad. The
-gestures depend on the navigation style you choose in the “Preferences”.
+gestures depend on the navigation style you choose in the
+[“Preferences”](preferences.md#navigation).
 
 <!-- src: 3100d593f6b8 -->
 ## Orbiting, zooming and panning
@@ -157,10 +158,10 @@ visible.
 <!-- src: 2d44fa87c923 -->
 ## Show Combined Result
 
-<!-- src: 132bacbc9e03 -->
-When you open a part, its [bodies](bodies.md) are transparent: blanks are very light and machinings
-are red. This makes them easy to select, but it is hard to see what the finished part looks like. In
-this example, a board has a pocket and a groove.
+<!-- src: 700954170e7c -->
+When you open a part, its [bodies](bodies.md) are transparent: blanks are light gray and machinings
+are red, whatever the material of the part. This makes them easy to select, but it is hard to see
+what the finished part looks like. In this example, a board has a pocket and a groove.
 
 <!-- src: 7dcb542ae75f -->
 ![The bodies of the open board](../images/en/view-09-bodies.png)
@@ -185,11 +186,12 @@ setting is saved with the document.
 <!-- src: 2eed4ef13c92 -->
 The following commands are in the ▾ list of the view bar and in the [“Command Palette”](palette.md):
 
-<!-- src: 4b17a6cfed1b -->
+<!-- src: 8288d7f79166 -->
 - “Grid” shows a grid on the ground.
 - “Axes” shows or hides the axes.
 - “Guides” shows or hides the guides.
 - “Silhouettes” draws the visible outline of curved faces, such as the side of a cylinder.
+- “Shadows” lights the model like the sun, with the shadows it casts.
 
 <!-- src: 5f4c60a784f6 -->
 **Tangent edges** are edges between two faces that meet smoothly, without an angle, such as a round
@@ -204,6 +206,18 @@ To change how they look, open the “Preferences” and set “Tangent edges”,
 “Visible” (like the other edges), “Softened” (the default) or “Hidden”. Even with “Hidden”, they
 stay softened on anything transparent, such as the bodies of an open part or the model in “X-Ray”.
 Otherwise, you could no longer see the shape of a round. The setting is saved with the document.
+
+<!-- src: dd05b882a3a4 -->
+**Shadows** give depth to an open cabinet: you can see at a glance how deep a compartment is or how
+far a top sticks out. The sun is fixed, in front of the model, high up and slightly to the right, so
+the shadows do not move when you orbit. Edges then take a darker shade of the color of their part.
+
+<!-- src: b0ee3559da5f -->
+![An open cabinet with “Shadows” turned on](../images/en/shadows-01-cabinet.png)
+
+<!-- src: 06ed1bb0146a -->
+Anything removed by a section cut no longer casts a shadow. Neither does anything you see through,
+such as parts in “X-Ray” or the bodies of an open part. The setting is saved with the document.
 
 <!-- src: 7b7f67863420 -->
 **The grid** lies on the ground of whatever you are editing, around the area you are looking at, and
@@ -244,10 +258,14 @@ like any other part.
 <!-- src: b2b3e521cfae -->
 ![The hidden cylinder, now transparent](../images/en/view-06-show-hidden.png)
 
-<!-- src: a26aaaa9fa36 -->
+<!-- src: 534e2dbb985e -->
 To show a hidden part again, hold Shift and click it with “Erase”. While you hold Shift and hover
 over the part, it already looks the way it will once it is back. “Show All” makes all the parts
-visible again.
+visible again. You can find it in the ▾ menu of the view bar or in the [“Command
+Palette”](palette.md). When nothing is hidden, it is grayed out.
+
+<!-- src: efd63486c3e3 -->
+![“Show All” in the ▾ menu of the view bar](../images/en/view-15-show-all.png)
 
 <!-- src: 1b6dbf5dae1a -->
 ## A part's menu

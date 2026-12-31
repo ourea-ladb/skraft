@@ -112,8 +112,9 @@ in the model's settings.
 <!-- src: 5f52e69e3c74 -->
 ### Cutting options
 
-<!-- src: d2d324ff7c12 -->
-**Allowances** are the extra material added to each dimension of a part when you cut it.
+<!-- src: 8050d574d403 -->
+**Allowances** are the extra material added to each dimension of a part when you cut it. A part can
+also have [an allowance of its own](parts.md#adding-an-allowance-to-a-part), on top of this one.
 
 <!-- src: b0abb0b21385 -->
 ## Appearance
@@ -129,6 +130,48 @@ way, and another removes it. If the material has a **Grain direction**, an arrow
 shows how the grain runs on the parts, along their length. Rotate the image so that its own grain
 follows the arrow. The **Actual size** (width x height) is the area that the image covers on the
 parts.
+
+<!-- src: 1156a3d89de8 -->
+### Where the material is cut
+
+<!-- src: 838280bf6a5c -->
+Sheet goods and solid wood can look different where they are cut. By default, they do not: a cut
+looks like the rest of the part.
+
+<!-- src: 0eb251bde31b -->
+![Melamine-faced particleboard, plywood and solid wood](../images/en/materials-04-cuts.png)
+
+<!-- src: c3f1180d4f6d -->
+- The “Core” of a sheet is visible on its edges and in its grooves, pockets and drilled holes.
+  Choose “Particleboard”, “MDF” or “Plywood”. Edge banding hides the core, so you can see at a
+  glance which edges still need banding.
+- The “End grain” of solid wood is visible where the grain is cut: at the ends, on a miter or in a
+  drilled hole. Choose “Growth rings” to show the rings.
+
+<!-- src: 84bf675ee50f -->
+“Other” starts with a plain color, which you can change or replace with your own image. You set the
+color, the texture and the “Actual size” in the same way as for the surface. The image repeats at
+that size.
+
+<!-- src: a06077aa8bb8 -->
+![The core of a sheet, below its appearance](../images/en/materials-03-core.png)
+
+<!-- src: ffea171e3e68 -->
+When there is an image, one more setting appears:
+
+<!-- src: e6b1846a69ae -->
+- **Pocket bottoms**, for sheet goods: “Texture” also shows the image at the bottom of pockets and
+  grooves, which suits a uniform core such as particleboard. “Average color” shows a plain color
+  there, which suits the layers of plywood.
+- **Tint**, for solid wood: with “From the surface”, the rings take the color of the wood, slightly
+  darker, and follow it if it changes. “From the image” keeps the image as it is, for a real photo.
+
+<!-- src: b7a7d79a2d37 -->
+A bent sheet also shows its core, on its edges and in its cutouts. The layers of bent plywood are
+not drawn: its edges have the average color of the core.
+
+<!-- src: 0faa31d06725 -->
+### A coat
 
 <!-- src: e63fd43d5bb6 -->
 A coat also has a **Mode** (“Covering” or “Tinting”) and an **Intensity**.

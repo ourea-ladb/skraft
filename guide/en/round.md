@@ -17,9 +17,9 @@ Where: “Build” tab, “Reshape” group. No default shortcut.
 <!-- src: 67afbde02475 -->
    ![“Round” in the ribbon's “Reshape” group](../images/en/round-01-tool.png)
 
-<!-- src: 1d7a0aea0520 -->
-2. Click the edges to round, here the two long edges on top of a tabletop. Double-click an edge to
-   select the whole chain of edges that continue smoothly from it.
+<!-- src: 8c01c5275ebc -->
+2. Click the edges to round, here the two long edges on top of a tabletop. A click also selects the
+   edges that continue smoothly from the one you click.
 3. Type the radius, `6`, then press Enter. A preview of the result appears before you apply it.
 
 <!-- src: f8cbd581bac9 -->
@@ -31,11 +31,21 @@ Where: “Build” tab, “Reshape” group. No default shortcut.
 <!-- src: 011a85f97a85 -->
    ![The tabletop with rounded edges](../images/en/round-03-rounded.png)
 
-<!-- src: a4d9354c79d5 -->
+<!-- src: 5b5b4c78171c -->
+On a tabletop with rounded corners, a single click therefore selects the whole top outline. When you
+hover over an edge, all the edges that a click would select are highlighted. To select or deselect
+only one edge, hold Shift while you click.
+
+<!-- src: 127467dd935a -->
+![The whole outline is highlighted when you hover over one of its edges](../images/en/round-05-tangent.png)
+
+<!-- src: 0ed191c370a4 -->
 All the edges you select must belong to the same part, or to the same body inside the part you have
 opened. You can edit the round later. Open the part to find it, then change its radius in the entity
 info, or click “Edit” there to change the selected edges. You can also double-click the round and
-choose “Edit the Round”, or “Edit the Body” to get to the body it rounds.
+choose “Edit the Round”, or “Edit the Body” to get to the body it rounds. While you edit the round,
+click outside the dashed frame or press Enter to apply the changes and close it. Press Esc to
+discard them.
 
 <!-- src: e3dc5f58c997 -->
 To restore the sharp edges, open the part, right-click the round and choose “Remove the Round”. The
@@ -65,8 +75,8 @@ the tool.
    other instances are highlighted while you select edges.
 3. **“Scope”: “This One”**: only the instance you click changes. It becomes a separate part.
 
-<!-- src: cd8a6e484f82 -->
-“Scope” does not appear if the part has only one instance. When a part is open, the tool uses the
+<!-- src: 57504a587714 -->
+“Scope” is grayed out if the part has only one instance. When a part is open, the tool uses the
 scope of that part, which is in the card on the left.
 
 <!-- src: 033ee144f2c9 -->
@@ -75,14 +85,16 @@ scope of that part, which is in the card on the left.
 <!-- src: f727f17f62bf -->
 The alternate key is Cmd on a Mac and Alt on other systems.
 
-<!-- src: 230f15bd925e -->
+<!-- src: e5ff17cc03fe -->
 | Step | Key | Effect |
 |---|---|---|
-| Selecting edges | Click | Add an edge, or remove an edge that is already selected |
-| Selecting edges | Double-click | Select the whole chain of edges that continue smoothly from this one |
+| Selecting edges | Click | Add an edge and those that continue smoothly from it, or remove them if they are already selected |
+| Selecting edges | Shift + click | Add or remove a single edge |
 | Selecting edges | Tap Cmd | Switch the “Scope” to or from “This One” |
 | Selecting edges | Enter | Apply the round |
 | Selecting edges | Esc | Deselect all the edges |
+| Editing the round | Enter, click outside the frame | Apply the changes |
+| Editing the round | Esc | Discard the changes |
 
 <!-- src: af1b7967e28a -->
 ## Good to know

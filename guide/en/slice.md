@@ -130,7 +130,7 @@ the tool.
 <!-- src: f727f17f62bf -->
 The alternate key is Cmd on a Mac and Alt on other systems.
 
-<!-- src: 84e2c5810784 -->
+<!-- src: 4602c4ef25db -->
 | Step | Key | Effect |
 |---|---|---|
 | Selecting parts | Click | Select a part, or all the parts of a module |
@@ -147,6 +147,7 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 | Any | Tab | Switch to the other “Reference” |
 | Any | Esc | Go back to the previous step |
 | Editing the slicing | Enter, click outside the frame | Apply the changes |
+| Editing the slicing | Esc | Drop the plane being placed, or else discard the changes |
 
 <!-- src: af1b7967e28a -->
 ## Good to know

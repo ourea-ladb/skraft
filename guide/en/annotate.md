@@ -8,9 +8,9 @@ paper. You can select, move and erase them all in the same way as views.
 <!-- src: e27a0ba4e310 -->
 ## Dimensions
 
-<!-- src: 158d99149f77 -->
-The “Dimension” group has five tools. With each of them, press Space when you have finished, or Esc
-to go back one step.
+<!-- src: 579988f4923a -->
+The “Dimension” group, in the “Annotate” tab, has seven tools. With each of them, press Space when
+you have finished, or Esc to go back one step.
 
 <!-- src: 104d58ca9ed5 -->
 - “Dimension”: click two vertices in a view (a dotted line connects the first one to the pointer),
@@ -52,8 +52,9 @@ to go back one step.
   chamfer has two distances and its angle is not a whole number of degrees, both distances are shown
   instead, “7 × 4”.
 
-<!-- src: 2cdff3c2f2a3 -->
+<!-- src: 9873cdb44fa9 -->
   ![Dimensions of a round and a chamfer, in the front and top views](../images/en/annotate-08-blends.png)
+- “Running Dimensions” and “Note”: see [below](#running-dimensions).
 
 <!-- src: fab771f5b66a -->
 You can only pick what the view shows. In a “Visible and hidden edges” view, this includes the
@@ -110,6 +111,54 @@ grip is on the text, and on an angle dimension, it is in the middle of the arc: 
 text or the arc. When you place or drag a dimension, its line snaps to the line of a nearby parallel
 dimension, so that the two line up. Otherwise, it snaps to the grid of the sheet.
 
+<!-- src: 3b236635ecb5 -->
+### Running dimensions
+
+<!-- src: 17230a11dcdb -->
+“Running Dimensions” measures several points from the same origin, on a single line. This is handy
+for marking out or drilling, because errors do not add up.
+
+<!-- src: 87b0302c6701 -->
+1. Click the origin, which is a vertex or a center in a view. A small circle marks it.
+2. Click the points to dimension. Click a point again to remove it.
+3. Click away from the points to place the line. It is horizontal or vertical, depending on where
+   the pointer is, and it snaps to the line of a nearby dimension.
+
+<!-- src: 45cbffb7ba67 -->
+To change running dimensions you have already placed, choose the tool and click their line. You can
+then add or remove points, and place the line again. Press Esc to leave them as they were.
+
+<!-- src: 113129a17fc0 -->
+![Running dimensions being changed to add the right edge of the panel, at 720](../images/en/machinings-03-run.png)
+
+<!-- src: 2718f5e351c2 -->
+The values have no sign, unless there are points on both sides of the origin. In that case, the
+values on the left or at the bottom are negative. This tool does not work in isometric or
+perspective views.
+
+<!-- src: a7a4c22f8239 -->
+### Notes
+
+<!-- src: ef3382659361 -->
+“Note” writes a text at the end of an arrow. Click what the note is about (a vertex, a center, an
+edge or an outline), then click where you want the text.
+
+<!-- src: f939462005ae -->
+- On a drilled hole, a groove, a rabbet or a pocket, the note tells you what it is and how many the
+  part has, for example "8 × Ø5, 12 deep". It is updated when the model changes.
+- Anywhere else, type the “Text” in the entity info. Press Enter to start a new line, and click
+  elsewhere to confirm.
+
+<!-- src: b6e344dac4fe -->
+![The text of a note, on two lines](../images/en/machinings-04-note-text.png)
+
+<!-- src: 80df83d0dccc -->
+![The note on the sheet](../images/en/machinings-05-note.png)
+
+<!-- src: b74780a7eb90 -->
+If you replace the text of a machining with your own, it is no longer updated with the model. Clear
+the field to restore the text of the machining.
+
 <!-- src: 0f785763846c -->
 ## Shapes and text
 
@@ -119,7 +168,7 @@ point on the circle) and “Line” (two ends). Either click each point or draw 
 drag. You can also type the dimensions, which appear in the “Measurements”. With “Text”, click to
 place a text, then enter its content and size in the entity info.
 
-<!-- src: ad0e7679b0b5 -->
+<!-- src: e17b4450b77c -->
 The pointer snaps to the corners, centers, ends and midpoints of elements and to the vertices of
 views. It also snaps to the sheet itself: its corners, the midpoints of its sides and its center,
 and the same points on its border. If none of these is close enough, the pointer aligns with them,
@@ -140,6 +189,10 @@ example. Type its value under “Values” in the entity info of the document, a
 or an instance of a composition. If the field has a value at several of these levels, the one
 closest to the text is used.
 
+<!-- src: 578e36706e0a -->
+Select “Centered” in the entity info of a text to keep the middle of the text in place when its
+content changes. This is useful for a title made from a field.
+
 <!-- src: 59dfeeaf8672 -->
 ![A text, with its settings in the entity info](../images/en/annotate-02-text.png)
 
@@ -149,14 +202,14 @@ closest to the text is used.
 <!-- src: 680f5828dd1d -->
 ## Compositions
 
-<!-- src: 973af71759c5 -->
+<!-- src: 880ac4bdeab4 -->
 A composition groups elements so that you can reuse them elsewhere, such as a title block that
 appears on every sheet. Select the elements, for example by dragging a rectangle around them from
-left to right, then choose “Group” (“Arrange” group, shortcut G). The composition appears in the
-“Library”, and you can drag it from there onto another sheet. To put it in the same position as its
-first instance, such as a title block in its corner, choose “Place on the Sheet” in its menu. To put
-another copy next to an existing instance, choose “Place a Copy” in the menu of that instance in the
-“Navigator”.
+left to right, then choose “Group” (“Compose” tab, “Arrange” group, shortcut G). The composition
+appears in the “Library”, and you can drag it from there onto another sheet. To put it in the same
+position as its first instance, such as a title block in its corner, choose “Place on the Sheet” in
+its menu. To put another copy next to an existing instance, choose “Place a Copy” in the menu of
+that instance in the “Navigator”.
 
 <!-- src: bbaa860ad6d6 -->
 In the entity info of an instance, “Anchor” attaches it to a corner of the paper (“Bottom right”…).

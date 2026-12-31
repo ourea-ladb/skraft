@@ -18,20 +18,26 @@ Where: “Build” tab, “Reshape” group. No default shortcut.
 <!-- src: e01b6cb062a1 -->
    ![“Chamfer” in the ribbon's “Reshape” group](../images/en/chamfer-01-tool.png)
 
-<!-- src: b1864628e8a3 -->
-2. Click the edges to chamfer. Double-click an edge to select the whole chain of edges that continue
-   smoothly from it.
+<!-- src: 80184cadaefb -->
+2. Click the edges to chamfer. A click also selects the edges that continue smoothly from the one
+   you click.
 3. Type the distance, `10`, then press Enter. A preview of the result appears before you apply it.
 4. Press Enter to apply the chamfer.
 
 <!-- src: 51c195b40641 -->
    ![The tabletop with chamfered ends](../images/en/chamfer-02-chamfered.png)
 
-<!-- src: 336891a4c843 -->
+<!-- src: 7448a814a18c -->
+When you hover over an edge, all the edges that a click would select are highlighted. To select or
+deselect only one edge, hold Shift while you click.
+
+<!-- src: d047d7620dc6 -->
 All the edges you select must belong to the same part, or to the same body inside the part you have
 opened. You can edit the chamfer later. Open the part to find it, then change its distance in the
 entity info, or click “Edit” there to change the selected edges. You can also double-click the
-chamfer and choose “Edit the Chamfer”, or “Edit the Body” to get to the body it chamfers.
+chamfer and choose “Edit the Chamfer”, or “Edit the Body” to get to the body it chamfers. While you
+edit the chamfer, click outside the dashed frame or press Enter to apply the changes and close it.
+Press Esc to discard them.
 
 <!-- src: 6ee82696f5f4 -->
 To restore the sharp edges, open the part, right-click the chamfer and choose “Remove the Chamfer”.
@@ -62,8 +68,8 @@ the tool.
    other instances are highlighted while you select edges.
 3. **“Scope”: “This One”**: only the instance you click changes. It becomes a separate part.
 
-<!-- src: cd8a6e484f82 -->
-“Scope” does not appear if the part has only one instance. When a part is open, the tool uses the
+<!-- src: 57504a587714 -->
+“Scope” is grayed out if the part has only one instance. When a part is open, the tool uses the
 scope of that part, which is in the card on the left.
 
 <!-- src: 033ee144f2c9 -->
@@ -72,14 +78,16 @@ scope of that part, which is in the card on the left.
 <!-- src: f727f17f62bf -->
 The alternate key is Cmd on a Mac and Alt on other systems.
 
-<!-- src: 04eaa003366d -->
+<!-- src: a6b6a98809dd -->
 | Step | Key | Effect |
 |---|---|---|
-| Selecting edges | Click | Add an edge, or remove an edge that is already selected |
-| Selecting edges | Double-click | Select the whole chain of edges that continue smoothly from this one |
+| Selecting edges | Click | Add an edge and those that continue smoothly from it, or remove them if they are already selected |
+| Selecting edges | Shift + click | Add or remove a single edge |
 | Selecting edges | Tap Cmd | Switch the “Scope” to or from “This One” |
 | Selecting edges | Enter | Apply the chamfer |
 | Selecting edges | Esc | Deselect all the edges |
+| Editing the chamfer | Enter, click outside the frame | Apply the changes |
+| Editing the chamfer | Esc | Discard the changes |
 
 <!-- src: af1b7967e28a -->
 ## Good to know

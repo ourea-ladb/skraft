@@ -66,10 +66,10 @@ use the tool.
    its instances. Hover over a part that has copies to see how many instances there are.
 4. **“Scope”: “This One”**: only the instances you paint change. They become a separate part.
 
-<!-- src: 54916a7de2e7 -->
-With a “Finish”, there is one more option, “Paint”, which you can set to “Part” or “Face”. The
-“Scope” is not available when you paint faces, because a face is always painted on every instance of
-its part.
+<!-- src: 1df5b7058b3c -->
+With a “Finish”, there is one more option, “Paint”, which you can set to “Part” or “Face”. “Scope”
+is grayed out if the part has only one instance. It is also grayed out when you paint faces, because
+a face is always painted on every instance of its part.
 
 <!-- src: 033ee144f2c9 -->
 ## Keys
