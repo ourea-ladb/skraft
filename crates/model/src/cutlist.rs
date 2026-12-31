@@ -260,7 +260,7 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
                 _ => None,
             };
             let bent = shape.and_then(|s| s.known_bent()).zip(stands);
-            let laid = bent.and_then(|(b, stands)| laid_flat(&b, stands));
+            let laid = bent.and_then(|(b, _)| b.size());
             let dims = laid.or(stands);
             let suspect = !article && dims.is_some_and(|d| d[2] > d[1] + PRECISION);
             out.push(Row {
@@ -292,17 +292,9 @@ fn in_sheet(doc: &Document, material: Option<Id>) -> bool {
     matches!(spec, Some(Spec::Material { kind: MaterialSpec::Sheet { .. }, .. }))
 }
 
-/// Is `part` cut from a sheet, then bent: seen laid flat on the cutting diagrams?
-pub fn cut_flat(doc: &Document, part: &crate::Part) -> bool {
-    part.shape().known_bent().is_some_and(|b| b.flat.is_some()) && in_sheet(doc, part.material)
-}
-
-/// The length, width and thickness of the sheet `bent` is made from, the part's box being
-/// `stands` ([`length_along_bend`](skraft_kernel::Flat::length_along_bend)).
-fn laid_flat(bent: &Bent, stands: [f64; 3]) -> Option<[f64; 3]> {
-    let f = bent.flat?;
-    let [l, w] = if f.length_along_bend(stands) { [f.along, f.developed] } else { [f.developed, f.along] };
-    Some([l, w, bent.thickness])
+/// The sheet `part` is cut from, then bent: what tells of it reads it laid flat.
+pub fn cut_flat(doc: &Document, part: &crate::Part) -> Option<Bent> {
+    part.shape().known_bent().filter(|b| b.flat.is_some() && in_sheet(doc, part.material))
 }
 
 /// Below it, two sizes of a part are equal (mm): its thickness larger than its width only past it.
@@ -930,10 +922,10 @@ mod tests {
         assert_eq!((row(&sheet).dims, row(&sheet).pending), (Some(stands), true), "its display not come");
         assert!(!row(&solid).pending);
         let shape = sheet.parts_below(root)[0].shape.clone();
-        // Standing on its edge: developed along the longer side of its foot.
+        // Standing on its edge: what runs along red is the developed size, shorter or not.
         shape.keep_bent(Some(Bent {
             thickness: 19.0,
-            flat: Some(skraft_kernel::Flat { axis: DVec3::NEG_Z, developed: 450.0, along: 500.0 }),
+            flat: Some(skraft_kernel::Flat { axis: DVec3::NEG_Z, normal: DVec3::Y, developed: 450.0, along: 500.0 }),
         }));
         let r = row(&sheet);
         assert_eq!(r.dims, Some([450.0, 500.0, 19.0]));
@@ -941,10 +933,12 @@ mod tests {
         let r = row(&solid);
         assert_eq!((r.dims, r.bent), (Some(stands), None), "cut out of its box");
 
-        let laid =
-            |axis| laid_flat(&Bent { thickness: 19.0, flat: Some(skraft_kernel::Flat { axis, developed: 450.0, along: 500.0 }) }, stands);
+        let laid = |axis| {
+            Bent { thickness: 19.0, flat: Some(skraft_kernel::Flat { axis, normal: DVec3::Y, developed: 450.0, along: 500.0 }) }.size()
+        };
         assert_eq!(laid(DVec3::X), Some([500.0, 450.0, 19.0]), "bent across its length");
         assert_eq!(laid(DVec3::Y), Some([450.0, 500.0, 19.0]), "bent along it");
-        assert_eq!(laid_flat(&Bent { thickness: 19.0, flat: None }, stands), None);
+        assert_eq!(laid(DVec3::Z), Some([450.0, 500.0, 19.0]), "on its edge: red alone decides");
+        assert_eq!(Bent { thickness: 19.0, flat: None }.size(), None);
     }
 }

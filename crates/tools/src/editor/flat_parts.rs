@@ -123,7 +123,7 @@ type Key = (usize, PartShapes, bool);
 
 fn asked_of(doc: &Document, component: Id, side: PartShapes) -> Option<Asked> {
     let part = doc.part(component).ok()?;
-    Some((part.shape().clone(), side, cut_flat(doc, part)))
+    Some((part.shape().clone(), side, cut_flat(doc, part).is_some()))
 }
 
 fn key((shape, side, laid_flat): &Asked) -> Key {
@@ -257,7 +257,7 @@ impl Editor {
                 }
                 let doc = self.history.document();
                 let Ok(part) = doc.part(*id) else { continue };
-                let laid_flat = cut_flat(doc, part);
+                let laid_flat = cut_flat(doc, part).is_some();
                 files.components.push(*id);
                 let mut front = ProjectionPreview::of(part, from(normal), overflow, one_outline);
                 front.task.reach = Some(spacing);

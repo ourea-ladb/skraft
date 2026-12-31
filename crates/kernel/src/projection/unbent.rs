@@ -176,26 +176,17 @@ fn way(v: DVec3, ways: [DVec3; 3]) -> f64 {
     ways.iter().map(|w| v.dot(*w)).find(|d| d.abs() > least).map_or(1.0, f64::signum)
 }
 
-/// What is seen of the bent sheet `solid` laid flat, from the Z of `frame`: the side the most turned to
-/// it, or for one standing on its edge to its Y, then its X.
+/// What is seen of the bent sheet `solid` laid flat, from the Z of `frame`: its front
+/// ([`Flat::lie`](crate::Flat::lie)), or its back from under.
 pub(super) fn seen(solid: &Solid, frame: &DAffine3) -> Result<Seen> {
     let mesh = solid.display_at(Quality::Tier(TIER))?.mesh;
     let skins = mesh.skins().ok_or_else(no_place)?;
     let section = mesh.section(&skins).ok_or_else(no_place)?;
-    // Its mesh's box: the exact one takes a second on a sheet cut all over.
-    let corners = mesh.positions.iter().map(|p| DVec3::from_array(p.map(f64::from)));
-    let (lo, hi) = corners.fold((DVec3::INFINITY, DVec3::NEG_INFINITY), |(lo, hi), p| (lo.min(p), hi.max(p)));
-
-    let mut outward = DVec3::ZERO;
-    for (t, f) in mesh.tri_face.iter().enumerate() {
-        if skins.side.get(f) == Some(&true) {
-            let [(a, _), (b, _), (c, _)] = mesh.corners(t);
-            outward += (b - a).cross(c - a);
-        }
-    }
-    let [x, y, z] = [frame.matrix3.x_axis, frame.matrix3.y_axis, frame.matrix3.z_axis];
-    let outer_up = way(outward, [z, y, x * z.element_sum().signum()]) > 0.0;
-    let length_along_bend = crate::Flat { axis: section.axis, developed: 0.0, along: 0.0 }.length_along_bend((hi - lo).to_array());
+    let (x, z) = (frame.matrix3.x_axis, frame.matrix3.z_axis);
+    let lying = crate::Flat { axis: section.axis, normal: mesh.facing(&skins), developed: 0.0, along: 0.0 };
+    // Its front, or its back when seen from behind.
+    let outer_up = (lying.normal[lying.lie().thickness] < 0.0) == (z.element_sum() < 0.0);
+    let length_along_bend = lying.length_along_bend();
 
     // Every point once: what two faces share goes to one place.
     let mut places: HashMap<[u32; 3], Option<Place>> = HashMap::new();
