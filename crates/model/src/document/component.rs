@@ -400,11 +400,13 @@ impl Document {
     /// Adds a copy of the component `src` (its recipe or its occurrences, its guides — ids
     /// kept —, its behavior and its properties), under a name of its own.
     pub(crate) fn copy_component(&mut self, src: Id) -> Result<Id> {
-        let src = self.component(src)?.clone();
-        let copy = self.insert_component(&src.name, src.named, src.kind);
+        // Every field named: a new one is not forgotten here.
+        let Component { id: _, name, named, kind, guides, behavior, props, source, description, url, symmetric } =
+            self.component(src)?.clone();
+        let copy = self.insert_component(&name, named, kind);
         let c = self.component_mut(copy)?;
-        (c.guides, c.behavior, c.props, c.source) = (src.guides, src.behavior, src.props, src.source);
-        (c.description, c.url) = (src.description, src.url);
+        (c.guides, c.behavior, c.props, c.source) = (guides, behavior, props, source);
+        (c.description, c.url, c.symmetric) = (description, url, symmetric);
         Ok(copy)
     }
 
