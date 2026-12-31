@@ -291,7 +291,7 @@ Trois lignes s'ajoutent à celles des pièces :
 | « Coupes » | Les traits de scie, une ligne en leur milieu | `COUPE` |
 
 « Chutes », « Coupes » et « Texte » sont décochés au départ. Le texte d'une pièce est ici son repère,
-celle du calepinage.
+celui du calepinage.
 
 - **La face écrite** est celle des [formes des pièces](#les-formes-des-pièces). Avec « Rectangle », les
   pièces sont écrites sans leur forme ni leurs usinages.
