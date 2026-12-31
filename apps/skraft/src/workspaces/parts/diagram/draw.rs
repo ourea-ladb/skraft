@@ -72,6 +72,8 @@ pub(super) struct Look {
     /// A cutting dimension that is not the part's (its allowances added).
     pub error: Color32,
     pub accent: Color32,
+    /// A bent part's mark: the information's colour, on paper the ink.
+    pub info: Color32,
     pub ground: Color32,
     /// Printed in black and white: the parts not filled, outlined in the ink.
     pub mono: bool,
@@ -99,6 +101,7 @@ impl Look {
             strong: v.strong_text_color(),
             error: v.error_fg_color,
             accent: v.selection.stroke.color,
+            info: crate::kit::widgets::info_ink(ui),
             ground: v.faint_bg_color,
             mono: false,
             line: 1.0,
@@ -118,6 +121,7 @@ impl Look {
             strong: Color32::BLACK,
             error: Color32::from_rgb(0xd0, 0x20, 0x20),
             accent: Color32::from_rgb(0x20, 0x60, 0xd0),
+            info: ink.ink,
             ground: Color32::WHITE,
             mono: !colours,
             // Finer than the screen's pixels: a point is a third of a millimetre on paper.
@@ -293,15 +297,39 @@ pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32
     }
 }
 
-/// The mark of a part something of which is not drawn, in its corner across from the origin's.
-pub(super) fn untold(c: &mut dyn Canvas, look: &Look, r: Rect, origin: Origin) {
+/// The marks of a part in its corner across from the origin's: something of it is not drawn
+/// (`untold`), then beside it, it is bent from a sheet (`bent`, the parts list's mark).
+pub(super) fn marks(c: &mut dyn Canvas, look: &Look, r: Rect, origin: Origin, untold: bool, bent: bool) {
     if r.width() < 24.0 || r.height() < 16.0 {
         return;
     }
-    let half = vec2(5.0, 4.5);
+    let mut r = r;
+    if untold {
+        self::untold(c, look, r, origin);
+        let taken = UNTOLD.x + 3.0;
+        if origin.right() { r.min.x += taken } else { r.max.x -= taken }
+    }
+    if bent && r.width() >= 24.0 {
+        let half = Vec2::splat(BENT / 2.0);
+        let at = Rect::from_center_size(across_corner(r, half, origin), half * 2.0);
+        crate::kit::paper::mark(c, crate::kit::paper::Mark::Bent, at, look.info);
+    }
+}
+
+/// The size of the marks (points).
+const UNTOLD: Vec2 = vec2(10.0, 9.0);
+const BENT: f32 = 12.0;
+
+/// Where a mark of half size `half` stands in the corner of `r` across from the origin's: its middle.
+fn across_corner(r: Rect, half: Vec2, origin: Origin) -> Pos2 {
     let x = if origin.right() { r.left() + PAD + half.x } else { r.right() - PAD - half.x };
     let y = if origin.bottom() { r.top() + PAD + half.y } else { r.bottom() - PAD - half.y };
-    let at = pos2(x, y);
+    pos2(x, y)
+}
+
+fn untold(c: &mut dyn Canvas, look: &Look, r: Rect, origin: Origin) {
+    let half = UNTOLD / 2.0;
+    let at = across_corner(r, half, origin);
     let ring = [at + vec2(0.0, -half.y), at + vec2(half.x, half.y), at + vec2(-half.x, half.y)];
     c.area(ring.to_vec(), std::slice::from_ref(&(0..ring.len())), &[[0, 1, 2]], look.ground, Stroke::new(1.2, look.error));
     c.line(&[at + vec2(0.0, -1.5), at + vec2(0.0, 1.2)], Stroke::new(1.2, look.error));

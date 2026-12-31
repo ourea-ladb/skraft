@@ -1258,10 +1258,15 @@ fn mirrored(ui: &mut egui::Ui) {
     }
 }
 
-/// The mark of a part bent from a sheet, its tip saying what its dimensions are.
-fn bent(ui: &mut egui::Ui, b: &BentRow, units: &Units) {
+/// What the mark of a part bent from a sheet says: what its dimensions are, and its box in place.
+pub(super) fn bent_told(b: &BentRow, units: &Units) -> String {
     let stands = b.stands.map(|d| units.format(d)).join(" x ");
-    let tip = if b.flat { t!("parts_list.bent_tip", dims = stands) } else { t!("parts_list.bent_box_tip", dims = stands) };
+    if b.flat { t!("parts_list.bent_tip", dims = stands) } else { t!("parts_list.bent_box_tip", dims = stands) }
+}
+
+/// The mark of a part bent from a sheet.
+fn bent(ui: &mut egui::Ui, b: &BentRow, units: &Units) {
+    let tip = bent_told(b, units);
     if let Some(icon) = crate::kit::icons::option("bent") {
         crate::kit::widgets::info_mark(ui, icon, tip);
     }

@@ -59,7 +59,7 @@ largeur.
 La longueur est prise au milieu de l'épaisseur, pour une pièce faite d'une seule feuille : à corriger
 si on la cintre autrement, par des rainures au dos ou en collant plusieurs plis sur un moule.
 
-Le calepinage la dessine à plat, avec ses découpes, et ses fichiers [DXF et
+Le calepinage la marque de la même icône et la dessine à plat, avec ses découpes, et ses fichiers [DXF et
 SVG](#exporter-le-calepinage-en-dxf-ou-en-svg) aussi :
 
 - **En trait plein**, ce qui peut se faire dans la feuille à plat, avant le cintrage : un perçage

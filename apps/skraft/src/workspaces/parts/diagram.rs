@@ -522,7 +522,7 @@ impl Ctx<'_> {
     /// What its drawing says that a glance does not: what its hatches are, and how deep; what is
     /// not drawn.
     fn notes(&self, row: usize) -> Vec<String> {
-        let mut out = Vec::new();
+        let mut out: Vec<String> = self.group.rows[row].bent.iter().map(|b| super::table::bent_told(b, self.units)).collect();
         if let Some(flat) = self.hatched(row) {
             out.push(if flat.laid_flat { t!("parts_list.diagram.shaped_bent") } else { t!("parts_list.diagram.shaped") });
             let mut depths: Vec<String> = Vec::new();
@@ -1375,9 +1375,7 @@ impl Bins for Sheets {
             if p.turned {
                 draw::turned(c, look, r, origin);
             }
-            if ctx.untold(self.rows[p.item]) {
-                draw::untold(c, look, r, origin);
-            }
+            draw::marks(c, look, r, origin, ctx.untold(self.rows[p.item]), row.bent.is_some());
         }
         // The saw's cuts, over the parts: a guillotine solution's.
         if let Some(kerfs) = self.kerfs(k, ctx.settings) {
