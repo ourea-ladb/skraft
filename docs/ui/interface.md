@@ -679,6 +679,10 @@ the caller adds none (`add_space`).
 - **A choice among values** is a list (`list`, their help in its note; `list_icons`, each value its icon, the chosen one's in the field: a material's types; `list_mixed`, several things whose values differ: « Plusieurs valeurs » in the field, none marked). A check box goes in the
   fields' column (`row`). A list's menu is as wide as its field, its frame included
   (`style::menu_under`).
+- **A number with a value to go back to** (`count`): its « × » puts that value back.
+- **A sum** (`sum`, under `sum_titles`, a title and its icon over each half): a value set elsewhere, greyed
+  (`fixed_field`), its pencil opening where it is set, then « + » and the field of what is added here.
+- **A row whose value has a mark elsewhere**, in a table or on a drawing, has the mark's icon before its label.
 - **What the values make** (`note`): a small faint line in the fields' column.
 - **A list of rows** has one mould (`list_frame`): each row exactly as wide, then the same room
   and its « − » (none on a default row: its « ? » there); « + » under the rows' right end, the
@@ -897,9 +901,9 @@ puts it under its left edge: `.tip(text)` / `.tip_ui(add)` (`style::Tip`) in pla
 `on_hover_text` / `on_hover_ui`, the text also the widget's accessible description as egui's.
 A tip of a name and what it does (`.tip_more(text, more)`) puts the second smaller, on a line of
 its own, no separator: an option drawn as an icon (its name, then its tip). The ribbon's tips
-are a command's name and shortcut alone: its options and steps are the option bar's. Its text wraps at 260 pt (egui's
-500), a description on a few short lines. It comes after 0.15 s, the next ones at once while
-the pointer goes from widget to widget. The tips egui shows by itself (a label cut short, whole
+are a command's name and shortcut alone: its options and steps are the option bar's. Its text wraps at 220 pt (egui's
+500), a description on a few short lines, with little room around it (`TIP_MARGIN`). It comes at
+once, the pointer still moving over the widget, as OpenCutList's. The tips egui shows by itself (a label cut short, whole
 in its tip) keep egui's place; the view's tip by the pointer keeps off the cursor
 ([Cursors](cursors.md)). egui shows none on a disabled widget: `.tip_off(text)` does, saying why
 it is, beside it (a menu's row, not over the next ones) — a command the model refuses

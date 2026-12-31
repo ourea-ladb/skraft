@@ -637,6 +637,15 @@ component_box:
   scope_parts_plural: "aux %{count} pièces cochées"
   mixed: "Plusieurs valeurs"
   bad_name: "Le nom est vide ou déjà pris par un autre composant"
+  # The two columns of the allowances: its material's, set there, then its own.
+  allowance_material: "Matière"
+  allowance_part: "Pièce"
+  allowance_edit: "Modifier la surcote dans la matière"
+  # How many layers over one another the part is glued up from.
+  layers: "Nombre de couches"
+  layers_tip: "La pièce est débitée en autant de morceaux, superposés dans son épaisseur puis collés. Les surcotes s'ajoutent à chacun"
+  allowance_tip: "Ajoutée à la pièce pour la débiter, en plus de la surcote de sa matière"
+  allowance_thickness_tip: "Ajoutée à l'épaisseur de la pièce, en plus de la surcote de sa matière, avant de choisir l'épaisseur brute"
   view:
     iso: "Vue isométrique"
     top: "Vue de dessus"
@@ -1436,8 +1445,13 @@ parts_list:
   column:
     number: "N°"
     name: "Nom"
-    cut_length: "Long. débit"
-    cut_width: "Larg. débit"
+    # Titles over the dimensions, what is cut and what the part measures, when both are there;
+    # the headers under them, short.
+    cut: "Débit"
+    own: "Capable"
+    length_short: "Long."
+    width_short: "Larg."
+    thickness_short: "Épais."
     length: "Longueur"
     width: "Largeur"
     thickness: "Épaisseur"
@@ -1470,13 +1484,17 @@ parts_list:
     flat_behind_plural: "%{count} pièces ont des usinages sur l'autre face, absents des fichiers"
     flat_missed: "%{count} pièce a des faces qui n'ont pas pu être lues : ses usinages peuvent manquer dans les fichiers"
     flat_missed_plural: "%{count} pièces ont des faces qui n'ont pas pu être lues : leurs usinages peuvent manquer dans les fichiers"
+    flat_glued: "%{count} pièce est en plusieurs couches : ses usinages à faire après le collage sont absents des fichiers"
+    flat_glued_plural: "%{count} pièces sont en plusieurs couches : leurs usinages à faire après le collage sont absents des fichiers"
     # What a part's dashed and hatched places are, in its tip.
     shaped: "Hachuré : sans profondeur unique, ou caché de ce côté"
     shaped_bent: "Hachuré ou en tirets : à usiner ou à reprendre après le cintrage"
     behind: "Aussi usinée sur l'autre face, non dessinée ici"
+    glued: "Dessin incomplet : le reste de ses usinages est à faire une fois ses couches collées"
     # The same on paper, at a sheet's foot.
     legend_behind: "Autre face usinée aussi : %{parts}"
     legend_shaped: "Hachures, tirets : sans profondeur unique, caché, ou à reprendre après le cintrage"
+    legend_glued: "Triangle : usinages à faire après le collage des couches, non dessinés"
     legend_untold: "Triangle : dessin incomplet, forme en partie illisible"
     shaped_depths: "Profondeurs"
     shaped_range: "%{from} à %{to}"
@@ -1536,15 +1554,27 @@ parts_list:
   summary_total: "Total"
   summary_column:
     group: "Matériau / Dimensions"
+    # Over the totals: they include the allowances.
+    cut: "Σ Débit"
     area: "Surface (%{unit})"
     volume: "Volume (%{unit})"
     length: "Longueur (%{unit})"
     mass: "Masse (kg)"
     cost: "Coût (%{currency})"
+  # On a cutting dimension the part has an allowance of its own for.
+  allowance_both_tip: "Surcotes : matière %{material} + pièce %{part}"
+  allowance_part_tip: "Surcote de la pièce : %{part}"
   suspect_tip: "Son épaisseur dépasse sa largeur : vérifier les axes de la pièce (Réorienter)"
   # A row of a part bent from a sheet; %{dims}: its box as it stands, « 435 x 81 x 500 ».
   bent_tip: "Pièce cintrée : ses dimensions sont celles du panneau à plat, déroulé au milieu de son épaisseur. En place, elle tient dans %{dims}"
+  bent_layered_tip: "Pièce cintrée. En place, elle tient dans %{dims}"
   bent_box_tip: "Pièce cintrée que Skraft ne sait pas dérouler : ses dimensions sont celles de la boîte qui la contient, %{dims}"
+  # A row of a part glued up in layers; each of its layers when bent; its quantity.
+  layers_tip: "Pièce collée en %{count} couches de %{thickness} d'épaisseur"
+  layers_bent_tip: "Chaque couche a la longueur de la plus longue, à l'extérieur du cintrage"
+  quantity_layers_tip: "%{count} pièce x %{layers} couches = %{total}"
+  quantity_layers_tip_plural: "%{count} pièces x %{layers} couches = %{total}"
+  quantity_layers_more_tip: "La quantité est ici le nombre de morceaux à débiter pour obtenir toutes les couches"
   # A row of occurrences placed mirrored (OpenCutList's flipped part).
   mirrored_tip: "Cette pièce est en miroir par rapport à sa définition"
   print_tip: "Imprimer la liste des pièces"
@@ -3114,6 +3144,8 @@ operation:
   set_source: "Provenance"
   # A part or a module declared its own mirror image (docs/ui/parts-list.md#rows).
   set_symmetric: "Symétrie"
+  set_allowances: "Surcotes de la pièce"
+  set_layers: "Couches de la pièce"
   set_component_notes: "Description"
   set_profile: "Modifier le profil"
   round: "Arrondir"
@@ -3320,6 +3352,8 @@ error:
     no_such_face: "pas de telle face"
     material_layer: "cette matière ne se pose pas là"
     bad_material_spec: "une dimension standard doit être positive, une surcote ne peut pas être négative"
+    bad_allowance: "une surcote ne peut pas être négative"
+    bad_layers: "une pièce a de 1 à %{max} couches"
     finish_texture: "une finition n'a pas de texture, seulement une couleur"
     no_core: "seuls un panneau et un bois massif montrent autre chose là où ils sont coupés"
     no_bodies: "aucun corps désigné"

@@ -13,7 +13,7 @@ use skraft_packing::sheet::guillotine::SawCut;
 use skraft_theme::{Mode, part_colors, to_srgba8};
 use skraft_tools::{FlatArea, FlatPart};
 
-use crate::kit::paper::{Canvas, ink_of};
+use crate::kit::paper::{Canvas, Mark, ink_of};
 
 /// The solver's lengths (tenths of a millimetre) in mm.
 pub(super) fn mm(x: i64) -> f64 {
@@ -198,8 +198,8 @@ fn overlap(a: Rect, b: Rect) -> bool {
     a.intersect(b).is_positive()
 }
 
-/// A rectangle's dimensions, `texts` along x and y with whether each is a cutting dimension
-/// (in the error's colour), within `r`, kept clear of `label` (the part's letter). Dropped
+/// A rectangle's dimensions, `texts` along x and y with whether each is larger than the
+/// part's own (in bold), within `r`, kept clear of `label` (the part's letter). Dropped
 /// when they do not fit.
 pub(super) fn dimensions(
     c: &mut dyn Canvas,
@@ -211,12 +211,11 @@ pub(super) fn dimensions(
     origin: Origin,
 ) {
     let [(x_text, x_cut), (y_text, y_cut)] = texts;
-    let x_font = FontId::proportional(fit(x_text, r.width() - 2.0 * PAD, r.height() - 2.0 * PAD, DIM_MAX * look.dims, DIM_MIN * look.dims));
-    let y_font = FontId::proportional(fit(y_text, r.height() - 2.0 * PAD, r.width() - 2.0 * PAD, DIM_MAX * look.dims, DIM_MIN * look.dims));
-    let x_color = if x_cut { look.error } else { ink };
-    let y_color = if y_cut { look.error } else { ink };
-    let gx = c.layout(x_text.to_owned(), x_font, x_color);
-    let gy = c.layout(y_text.to_owned(), y_font, y_color);
+    let font = |size: f32, cut: bool| if cut { crate::kit::style::semibold(size) } else { FontId::proportional(size) };
+    let x_font = fit(x_text, r.width() - 2.0 * PAD, r.height() - 2.0 * PAD, DIM_MAX * look.dims, DIM_MIN * look.dims);
+    let y_font = fit(y_text, r.height() - 2.0 * PAD, r.width() - 2.0 * PAD, DIM_MAX * look.dims, DIM_MIN * look.dims);
+    let gx = c.layout(x_text.to_owned(), font(x_font, x_cut), ink);
+    let gy = c.layout(y_text.to_owned(), font(y_font, y_cut), ink);
     // Placed by their ink, not their line's box: as far from both edges of their corner.
     let (ix, iy) = (ink_of(&gx), ink_of(&gy));
     let (bx, by) = dim_spots(r, ix.size(), iy.size(), origin);
@@ -224,13 +223,13 @@ pub(super) fn dimensions(
     let show_x = within(bx, r) && clear(bx);
     let show_y = within(by, r) && clear(by) && !(show_x && overlap(bx, by));
     if show_x {
-        c.galley(bx.min - ix.min.to_vec2(), gx, x_color, 0.0);
+        c.galley(bx.min - ix.min.to_vec2(), gx, ink, 0.0);
     }
     if show_y {
         // Turned a quarter, read upwards: a point (u, v) of the text goes to (v, −u) from where
         // it is drawn, its ink's start at the spot's bottom.
         let at = pos2(by.left() - iy.top(), by.bottom() + iy.left());
-        c.galley(at, gy, y_color, -std::f32::consts::FRAC_PI_2);
+        c.galley(at, gy, ink, -std::f32::consts::FRAC_PI_2);
     }
 }
 
@@ -253,6 +252,8 @@ pub(super) struct Shape<'a> {
     pub mirrored: bool,
     /// Its machinings drawn too.
     pub floors: bool,
+    /// Those that do not run through too: not on one layer of a part in several.
+    pub depths: bool,
 }
 
 /// How much of its colours the rectangle around a shape keeps.
@@ -275,7 +276,7 @@ pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32
     let mut area = |a: &FlatArea, fill, stroke| c.area(on(&a.points), &a.rings, &a.triangles, fill, stroke);
     let borders = &shape.flat.borders;
     area(&shape.flat.outline, fill, if borders.is_empty() { Stroke::new(line, outline) } else { Stroke::NONE });
-    if shape.floors {
+    if shape.floors && shape.depths {
         for floor in &shape.flat.floors {
             area(floor, outline.gamma_multiply(FLOOR), Stroke::new(line * 0.6, outline));
         }
@@ -285,7 +286,7 @@ pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32
         if *askew { c.dashed(&points, stroke, DASH, GAP) } else { c.line(&points, stroke) }
     }
     if shape.floors {
-        for s in &shape.flat.shaped {
+        for s in shape.flat.shaped_on(!shape.depths) {
             let points = on(&s.area.points);
             let rings: Vec<Vec<Pos2>> = s.area.rings.iter().map(|r| points[r.clone()].to_vec()).collect();
             hatches(c, &rings, HATCH, Stroke::new(line * 0.6, outline.gamma_multiply(HATCHED)));
@@ -298,27 +299,31 @@ pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32
 }
 
 /// The marks of a part in its corner across from the origin's: something of it is not drawn
-/// (`untold`), then beside it, it is bent from a sheet (`bent`, the parts list's mark).
-pub(super) fn marks(c: &mut dyn Canvas, look: &Look, r: Rect, origin: Origin, untold: bool, bent: bool) {
+/// (`untold`), then beside it, how it is made (`made`, the parts list's marks).
+pub(super) fn marks(c: &mut dyn Canvas, look: &Look, r: Rect, origin: Origin, untold: bool, made: impl Iterator<Item = Mark>) {
     if r.width() < 24.0 || r.height() < 16.0 {
         return;
     }
     let mut r = r;
+    let take = |r: &mut Rect, width: f32| if origin.right() { r.min.x += width + 3.0 } else { r.max.x -= width + 3.0 };
     if untold {
         self::untold(c, look, r, origin);
-        let taken = UNTOLD.x + 3.0;
-        if origin.right() { r.min.x += taken } else { r.max.x -= taken }
+        take(&mut r, UNTOLD.x);
     }
-    if bent && r.width() >= 24.0 {
-        let half = Vec2::splat(BENT / 2.0);
+    for mark in made {
+        if r.width() < 24.0 {
+            return;
+        }
+        let half = Vec2::splat(MADE / 2.0);
         let at = Rect::from_center_size(across_corner(r, half, origin), half * 2.0);
-        crate::kit::paper::mark(c, crate::kit::paper::Mark::Bent, at, look.info);
+        crate::kit::paper::mark(c, mark, at, look.info);
+        take(&mut r, MADE);
     }
 }
 
 /// The size of the marks (points).
 const UNTOLD: Vec2 = vec2(10.0, 9.0);
-const BENT: f32 = 12.0;
+const MADE: f32 = 12.0;
 
 /// Where a mark of half size `half` stands in the corner of `r` across from the origin's: its middle.
 fn across_corner(r: Rect, half: Vec2, origin: Origin) -> Pos2 {

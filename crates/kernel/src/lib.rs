@@ -70,7 +70,7 @@ mod skins;
 mod skp;
 mod skp_export;
 mod slab;
-pub use bent::{Bent, Flat};
+pub use bent::{Bent, Flat, Lie};
 pub use ray::{ray_box_entry, ray_triangle};
 mod snaps;
 mod step;

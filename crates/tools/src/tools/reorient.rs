@@ -8,6 +8,7 @@
 
 use glam::{DAffine3, DMat3, DQuat, DVec2, DVec3};
 use skraft_i18n::t;
+use skraft_kernel::{Bent, Lie};
 use skraft_model::{Behavior, EntityPath, Id, Operation, Subject};
 
 use super::kit::face::Face;
@@ -59,6 +60,67 @@ struct Target {
     bounds: Option<(DVec3, DVec3)>,
     /// How many times it is placed in the model.
     count: u64,
+    /// The sheet it is cut from, bent: it is then read laid flat, as the parts list has it.
+    bent: Option<Bent>,
+}
+
+impl Target {
+    /// How it lies in the axes the current ones go to by `into`.
+    fn lie(&self, into: DMat3) -> Lie {
+        self.bent.and_then(|b| b.flat).map_or(Lie::STRAIGHT, |f| f.seen_in(into).lie())
+    }
+
+    /// Its length, width and thickness: the parts list's.
+    fn size(&self) -> Option<DVec3> {
+        self.bent.and_then(|b| b.size()).map(DVec3::from).or_else(|| self.bounds.map(|(lo, hi)| hi - lo))
+    }
+}
+
+/// A box with the way what is in it lies: the unit axes of its length, width and thickness, and
+/// its sizes along them.
+struct Lying {
+    lo: DVec3,
+    hi: DVec3,
+    axes: [DVec3; 3],
+    size: DVec3,
+}
+
+impl Lying {
+    fn new((lo, hi): (DVec3, DVec3), lie: Lie) -> Lying {
+        let along = [lie.length, lie.width, lie.thickness];
+        Lying { lo, hi, axes: along.map(|k| DVec3::AXES[k]), size: along.map(|k| (hi - lo)[k]).into() }
+    }
+
+    /// The point at these shares of its length, width and thickness.
+    fn at(&self, l: f64, w: f64, t: f64) -> DVec3 {
+        let [x, y, z] = self.axes;
+        self.lo + x * (l * self.size.x) + y * (w * self.size.y) + z * (t * self.size.z)
+    }
+
+    /// The parallelogram of an arrow along its length, on its back (0) or its front (1).
+    fn arrow(&self, side: f64) -> [DVec3; 3] {
+        [self.at(0.0, 0.0, side), self.axes[0] * self.size.x, self.axes[1] * self.size.y]
+    }
+}
+
+/// The axes a swap of length and width gives: red goes along the width, clockwise seen from the
+/// front, or the other way `reversed`. About blue, unless it is a bent part's width.
+fn swapped(lie: Lie, reversed: bool) -> DMat3 {
+    let about = if lie.width == 1 { 2 } else { 1 };
+    let (x, k) = (DVec3::X, DVec3::AXES[about]);
+    let red = if reversed { k.cross(x) } else { -k.cross(x) };
+    let mut cols = [k; 3];
+    cols[0] = red;
+    // The third is where the turn takes the width's axis.
+    cols[lie.width] = if reversed { k.cross(DVec3::AXES[lie.width]) } else { -k.cross(DVec3::AXES[lie.width]) };
+    DMat3::from_cols(cols[0], cols[1], cols[2])
+}
+
+/// The axes a swap of front and back gives: a half turn about the length.
+fn turned_over(lie: Lie) -> DMat3 {
+    let mut ways = DVec3::NEG_ONE;
+    ways[lie.length] = 1.0;
+    DMat3::from_diagonal(ways)
 }
 
 /// What the cursor aims at, and what a click would do.
@@ -146,13 +208,15 @@ fn bounds_in(component: Id, axes: &DAffine3, cx: &Cx<'_>) -> Option<(DVec3, DVec
 fn target_of(component: Id, known: Option<&Target>, cx: &Cx<'_>) -> Option<Target> {
     let c = cx.doc.component(component).ok()?;
     let key = (std::ptr::from_ref(c) as usize, cx.doc.next_id());
+    // Known once the part's last display has come, and by its material: read every time.
+    let bent = c.as_part().and_then(|p| skraft_model::cutlist::cut_flat(cx.doc, p));
     if let Some(t) = known.filter(|t| t.key == key) {
-        return Some(t.clone());
+        return Some(Target { bent, ..t.clone() });
     }
     let exact = c.as_part().and_then(|p| cx.scene.bounds_of(p.shape()));
     let bounds = exact.or_else(|| bounds_in(component, &DAffine3::IDENTITY, cx));
     let count = cx.doc.counts_in_model().get(&component).copied().unwrap_or(1);
-    Some(Target { key, bounds, count })
+    Some(Target { key, bounds, count, bent })
 }
 
 /// The side of `face` red is taken from: the one nearest the cursor, else its longest (the
@@ -205,9 +269,8 @@ fn aim(px: DVec2, mode: &'static str, known: Option<&Aim>, cx: &Cx<'_>) -> Optio
     let target = target_of(component, known.filter(|k| k.component == component).map(|k| &k.target), cx)?;
     let (mut face_axes, mut inference) = (None, None);
     let axes = match mode {
-        SWAP_LENGTH_WIDTH if reversed => DAffine3::from_mat3(DMat3::from_cols(DVec3::Y, -DVec3::X, DVec3::Z)),
-        SWAP_LENGTH_WIDTH => DAffine3::from_mat3(DMat3::from_cols(-DVec3::Y, DVec3::X, DVec3::Z)),
-        SWAP_FRONT_BACK => DAffine3::from_mat3(DMat3::from_cols(DVec3::X, -DVec3::Y, -DVec3::Z)),
+        SWAP_LENGTH_WIDTH => DAffine3::from_mat3(swapped(target.lie(DMat3::IDENTITY), reversed)),
+        SWAP_FRONT_BACK => DAffine3::from_mat3(turned_over(target.lie(DMat3::IDENTITY))),
         ADAPT => {
             let face = Face::at(cx.scene, hit.as_ref()?)?;
             let (a, b) = side_aimed(&face, px, &to_world, cx)?;
@@ -260,20 +323,20 @@ fn axes_helper(d: &mut Drawer<'_>) {
 
 /// The part as it is (SmartTool's `_preview_part`): an arrow along its length on its back,
 /// dashed, and on its front, and its box dotted.
-fn draw_current(d: &mut Drawer<'_>, (lo, hi): (DVec3, DVec3)) {
-    let (u, v) = (DVec3::X * (hi.x - lo.x), DVec3::Y * (hi.y - lo.y));
-    d.pen(Pen::new(ARROW).width(ARROW_WIDTH).stipple(Stipple::ShortDashes)).arrow(lo, u, v);
-    d.pen(Pen::new(ARROW).width(ARROW_WIDTH)).arrow(DVec3::new(lo.x, lo.y, hi.z), u, v);
-    d.pen(Pen::new(INK).stipple(Stipple::Dotted)).box_(lo, hi);
+fn draw_current(d: &mut Drawer<'_>, b: &Lying) {
+    let ([back, u, v], [front, ..]) = (b.arrow(0.0), b.arrow(1.0));
+    d.pen(Pen::new(ARROW).width(ARROW_WIDTH).stipple(Stipple::ShortDashes)).arrow(back, u, v);
+    d.pen(Pen::new(ARROW).width(ARROW_WIDTH)).arrow(front, u, v);
+    d.pen(Pen::new(INK).stipple(Stipple::Dotted)).box_(b.lo, b.hi);
 }
 
 /// What « Adapter » would give (`SmartAxesAdaptAxesActionHandler`): the front arrow filled, its
 /// box dashed, in magenta.
-fn draw_adapted(d: &mut Drawer<'_>, (lo, hi): (DVec3, DVec3)) {
-    let (front, u, v) = (DVec3::new(lo.x, lo.y, hi.z), DVec3::X * (hi.x - lo.x), DVec3::Y * (hi.y - lo.y));
+fn draw_adapted(d: &mut Drawer<'_>, b: &Lying) {
+    let [front, u, v] = b.arrow(1.0);
     d.brush(Brush::new(translucent(MAGENTA, 0.35)).over()).fill_arrow(front, u, v);
     d.pen(Pen::new(MAGENTA).width(ARROW_WIDTH).over()).arrow(front, u, v);
-    d.pen(Pen::new(MAGENTA).stipple(Stipple::ShortDashes)).box_(lo, hi);
+    d.pen(Pen::new(MAGENTA).stipple(Stipple::ShortDashes)).box_(b.lo, b.hi);
 }
 
 /// The rotation tilting the plane of `normal` (facing `eye`) just enough to be seen open.
@@ -295,33 +358,36 @@ fn turn(d: &mut Drawer<'_>, center: DVec3, axis: DVec3, from: DVec3, angle: f64,
 }
 
 /// The turn a swap gives, in the component's axes, on the side of the box facing the eye. A
-/// quarter turn: an arc in the corner red sweeps past, from the arrow's tip to the side it will
-/// point at. A half turn has no direction: a ring with two heads about red, at the arrow's tip.
-fn draw_turn(d: &mut Drawer<'_>, a: &Aim, (lo, hi): (DVec3, DVec3), cx: &Cx<'_>) {
+/// quarter turn: an arc in the corner the length sweeps past, from the arrow's tip to the side it
+/// will point at. A half turn has no direction: a ring with two heads about the length, at the
+/// arrow's tip.
+fn draw_turn(d: &mut Drawer<'_>, a: &Aim, b: &Lying, cx: &Cx<'_>) {
     let eye = -a.to_world.inverse().transform_vector3(cx.camera.forward()).normalize_or_zero();
-    let z = if eye.z >= 0.0 { hi.z } else { lo.z };
+    let [l, w, t] = b.axes;
+    let side = if eye.dot(t) >= 0.0 { 1.0 } else { 0.0 };
     let wpp_at = |p: DVec3| cx.camera.world_per_pixel(cx.size, a.to_world.transform_point3(p));
     match a.mode {
         SWAP_LENGTH_WIDTH => {
-            let way = if a.reversed { 1.0 } else { -1.0 };
-            let corner = DVec3::new(hi.x, if a.reversed { hi.y } else { lo.y }, z);
+            // Where red goes along the width: the side the arrow will point at.
+            let way = a.axes.matrix3.x_axis.dot(w).signum();
+            let corner = b.at(1.0, if way > 0.0 { 1.0 } else { 0.0 }, side);
             let wpp = wpp_at(corner);
-            let radius = TURN_RADIUS_PX.min((hi.x - lo.x).min(hi.y - lo.y) / wpp - TURN_INSET_PX);
+            let radius = TURN_RADIUS_PX.min(b.size.x.min(b.size.y) / wpp - TURN_INSET_PX);
             if radius < TURN_MIN_PX {
                 return;
             }
             let off = (TURN_INSET_PX + radius) * wpp;
-            let center = corner + DVec3::new(-off, -way * off, 0.0);
-            let tilt = opened(if eye.z >= 0.0 { DVec3::Z } else { -DVec3::Z }, eye);
-            turn(d, center, tilt * DVec3::Z, tilt * DVec3::X * radius * wpp, way * std::f64::consts::FRAC_PI_2, Ends::End);
+            let center = corner - (l + w * way) * off;
+            let tilt = opened(if eye.dot(t) >= 0.0 { t } else { -t }, eye);
+            turn(d, center, tilt * l.cross(w), tilt * l * radius * wpp, way * std::f64::consts::FRAC_PI_2, Ends::End);
         }
         SWAP_FRONT_BACK => {
-            let center = DVec3::new(lo.x + RING_ALONG * (hi.x - lo.x), (lo.y + hi.y) / 2.0, z);
+            let center = b.at(RING_ALONG, 0.5, side);
             let wpp = wpp_at(center);
-            let tilt = opened(if eye.x >= 0.0 { DVec3::X } else { -DVec3::X }, eye);
-            let axis = tilt * DVec3::X;
-            // The opening at the back of red: the ring's two heads on either side of it.
-            let back = (-eye).reject_from_normalized(axis).normalize_or(tilt * DVec3::Y);
+            let tilt = opened(if eye.dot(l) >= 0.0 { l } else { -l }, eye);
+            let axis = tilt * l;
+            // The opening at the back of the length: the ring's two heads on either side of it.
+            let back = (-eye).reject_from_normalized(axis).normalize_or(tilt * w);
             let from = DQuat::from_axis_angle(axis, RING_GAP / 2.0) * back * RING_RADIUS_PX * wpp;
             turn(d, center, axis, from, std::f64::consts::TAU - RING_GAP, Ends::Both);
         }
@@ -337,9 +403,8 @@ fn tip(a: &Aim, cx: &Cx<'_>) -> Option<String> {
     if let Some(m) = cx.part_material(&a.path).and_then(|m| cx.doc.material(m).ok()) {
         lines.push(m.name.clone());
     }
-    if let (true, Some((lo, hi))) = (c.is_part(), a.target.bounds) {
-        let (s, units) = (hi - lo, cx.units());
-        lines.push(units.size3(s));
+    if let (true, Some(size)) = (c.is_part(), a.target.size()) {
+        lines.push(cx.units().size3(size));
     }
     if a.target.count > 1 {
         lines.push(t!("tool.reorient.more_occurrences", count = a.target.count));
@@ -433,8 +498,9 @@ impl Tool for ReorientTool {
                 axes_helper(d);
             }
             if let Some(b) = a.target.bounds {
-                draw_current(d, b);
-                draw_turn(d, &a, b, cx);
+                let b = Lying::new(b, a.target.lie(DMat3::IDENTITY));
+                draw_current(d, &b);
+                draw_turn(d, &a, &b, cx);
             }
         }
         // What a click would give.
@@ -454,7 +520,7 @@ impl Tool for ReorientTool {
                 }
                 let d = &mut cx.drawer(&mut drawing).with_frame(a.to_world * a.axes);
                 if let Some(b) = adapted.bounds {
-                    draw_adapted(d, b);
+                    draw_adapted(d, &Lying::new(b, a.target.lie(a.axes.matrix3.transpose())));
                 }
                 axes_helper(d);
             }

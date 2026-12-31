@@ -94,6 +94,23 @@ impl FlatArea {
 }
 
 impl FlatPart {
+    /// What is hatched in it; for one layer of a part in several (`layer`), what runs through alone:
+    /// no depth in the part is one layer's.
+    pub fn shaped_on(&self, layer: bool) -> impl Iterator<Item = &FlatShaped> {
+        self.shaped.iter().filter(move |s| s.through || !layer)
+    }
+
+    /// Has it machinings that do not run through?
+    pub fn has_depths(&self) -> bool {
+        self.machined || !self.floors.is_empty() || self.shaped.iter().any(|s| !s.through)
+    }
+
+    /// Does it fill its length by its width, no corner cut nor hole through?
+    pub fn is_rectangle(&self) -> bool {
+        let corner = |p: &Vec2| (p.abs().as_dvec2() * 2.0).abs_diff_eq(self.size, 1e-2);
+        self.outline.rings.len() == 1 && self.outline.points.iter().all(corner)
+    }
+
     /// None when it covers nothing that can be drawn.
     fn of(p: &Projection, laid_flat: bool) -> Option<FlatPart> {
         let bounds = p.outline.iter().flat_map(Region2::loops).map(loop_bounds);
@@ -123,7 +140,7 @@ type Key = (usize, PartShapes, bool);
 
 fn asked_of(doc: &Document, component: Id, side: PartShapes) -> Option<Asked> {
     let part = doc.part(component).ok()?;
-    Some((part.shape().clone(), side, cut_flat(doc, part)))
+    Some((part.shape().clone(), side, cut_flat(doc, part).is_some()))
 }
 
 fn key((shape, side, laid_flat): &Asked) -> Key {
@@ -257,7 +274,7 @@ impl Editor {
                 }
                 let doc = self.history.document();
                 let Ok(part) = doc.part(*id) else { continue };
-                let laid_flat = cut_flat(doc, part);
+                let laid_flat = cut_flat(doc, part).is_some();
                 files.components.push(*id);
                 let mut front = ProjectionPreview::of(part, from(normal), overflow, one_outline);
                 front.task.reach = Some(spacing);

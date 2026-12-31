@@ -41,7 +41,7 @@ placed, in which material, of which size, how many.
   the box of the part's final B-rep along its red, green and blue axes (the scene's
   exact bounds, else the shape's vertices; « — » while the kernel computes it), a module's
   the box of its parts' boxes in its axes —, quantity (its
-  occurrences). Lengths in the document's units; their
+  occurrences, or the pieces to cut of a part in [layers](#layers)). Lengths in the document's units; their
   symbol, when the document shows it, is in the column's header (« Longueur (mm) »), not in each
   cell. The columns are as wide as a number at the document's decimals.
 - **Grouped by material and standard dimension**
@@ -77,10 +77,10 @@ placed, in which material, of which size, how many.
 - **Its columns, its category's** (`Group::columns`, OpenCutList's per type): name, quantity,
   then a sheet's length and width (its thickness in the title), solid wood's length, width and
   thickness, a profile's length (its section in the title), a generic material's or none's three,
-  a bought item none. When the material has allowances, the cutting dimensions (« Long.
-  débit », « Larg. débit »: the part's plus its allowances, in bold) come before the part's. At
+  a bought item none. When a part of the group is cut larger than it is, the cutting dimensions
+  come before the parts', under titles of their own ([Allowances](#allowances)). At
   the name's right end, what the row is — mirrored (the info mark), bent
-  ([Bent parts](#bent-parts)), its thickness larger than
+  ([Bent parts](#bent-parts)), in [layers](#layers), its thickness larger than
   its width (a warning mark in the warning's colour: its axes to check, « Réorienter ») —, a
   short line, then a pencil (`parts_list_row_edit:<component>`) opens
   [the part's box](#a-parts-box), as a click on the row does, and last its check box
@@ -106,7 +106,7 @@ placed, in which material, of which size, how many.
   « Volume », « Longueur », each shown when a group has one, its unit in its header: m², m³ at
   three decimals, m — ft², ft³, ft in inches or feet; a sheet's area, solid wood's volume at its
   rough thickness, a profile's length — all at the cutting dimensions, the parts and their
-  allowances, as OpenCutList's cutting totals), its mass (« Masse (kg) ») and cost (« Coût (€) »,
+  allowances, as OpenCutList's cutting totals, under « Σ Débit »), its mass (« Masse (kg) ») and cost (« Coût (€) »,
   the document's currency), each shown when a group has one: its stock's volume times its
   material's density and price at its standard (`share_of`, docs/decisions/0064); a last row
   « Total » sums the masses and the costs. A click on a row, but on a mini-tool, does as its
@@ -138,10 +138,12 @@ paper. Its tip also gives the box of the part as it stands. Decision record:
   millimeter. A free curve is close, not exact.
 - **What is cut in it does not change its size**: a groove across the whole sheet splits a skin in two,
   and the other skin puts the pieces back in place.
-- **Length and width keep the part's axes** (`laid_flat`), so the grain keeps its direction: the
-  developed size replaces the one across the bend. A part bent about its blue axis stands on its edge;
-  the developed size then replaces the longer of the two others. When the bend is askew to the
-  part's axes, the nearest axis decides: the size is right, but the grain is not.
+- **Length, width and thickness follow the part's axes, and them alone** (`Flat::lie`,
+  [0106](../decisions/0106-a-bent-part-lies-by-its-axes-alone.md)), so the grain keeps its direction and
+  « Réorienter » changes them as it does a flat part's. The bend runs along one of the axes. The thickness is
+  along the one of the two others that the sheet faces (blue first, then green, when it faces both alike).
+  The length is along the bend when the bend is along red, and the developed size otherwise. When the bend is
+  askew to the part's axes, the nearest axis decides: the size is right, but the grain is not.
 - **Bent, but not laid flat** (`flat` is none): a cone, a tube closed on itself, a shell curved both
   ways. The row keeps the dimensions of the box, and the tip says so.
 - **Everything the row feeds follows**: groups, totals, mass, cost and cutting diagrams. A diagram draws
@@ -149,6 +151,46 @@ paper. Its tip also gives the box of the part as it stands. Decision record:
 - **When it is known**: with the part's final display mesh, in the kernel's thread (`Display::bent`,
   kept by the solid, `Solid::known_bent`). Until then the row is `pending`: it shows the box, and the
   list is built again as displays arrive.
+
+### Allowances
+
+What is added to a part to cut it: its material's allowances, then its own (`Part::allowances`,
+`Operation::SetAllowances`), as in OpenCutList
+([0107](../decisions/0107-a-part-s-own-cutting-options.md)). The model stays as drawn.
+
+- **Where they count** is the material's to say (`MaterialSpec::takes_allowance`): the three dimensions of
+  solid wood, a sheet's length and width, a profile's length. Elsewhere a part's allowance is kept but has no
+  effect. Solid wood's thickness allowances come before its rough thickness is chosen (`MaterialSpec::standard`).
+- **`Row::cut`** holds what is added in all, `Row::own_cut` the part's share of it. The groups, the totals
+  and the cutting diagrams read the cutting dimensions from `Row::cut_size`.
+- **Two title rows** (`parts_table::spans`, as OpenCutList's) once a part of the group is cut larger: « Débit » over
+  the cutting dimensions, « Capable » over the part's own, the short « Long. », « Larg. », « Épais. » under them.
+- **In bold, only where it differs** from the part's own dimension (`Row::cut_larger`), in the list, on
+  paper and on the diagrams. **Why** not in red, as OpenCutList: red is for errors here.
+- **A mark** at the left of the cell tells an allowance of the part's own (`own_allowance`): a dashed square in a
+  plain one, a full square inside when the material adds one too. Its tip gives both values. The column does not
+  grow for it, unless the number would no longer fit.
+
+### Layers
+
+A part drawn whole and glued up from several pieces over one another in its thickness (`Part::layers`,
+`Operation::SetLayers`, from 1 to `MAX_LAYERS`), for sheets and solid wood (`MaterialSpec::takes_layers`), as
+OpenCutList's ([0107](../decisions/0107-a-part-s-own-cutting-options.md)).
+
+- **A row gives one layer's dimensions**: the part's length and width, and its thickness divided by the number
+  of layers. The part joins the group of that thickness. The allowances are each layer's.
+- **The quantity counts the pieces to cut** (`Row::quantity`: the occurrences, `Row::placed`, times the
+  layers), and so do the totals and the diagrams. A blue asterisk before it says that it is computed, and its
+  tip gives the sum (« 2 pièces x 3 couches = 6 »).
+- **A mark** (`layers`, two sheets over one another) at the end of the name, on the screen, on paper and on the
+  diagrams (`parts_table::made_marks`, with the bent parts' mark).
+- **A bent part's layers all have the outermost one's length** (`Bent::layer_size`): the length at the middle of
+  the part, plus the angle it turns by (`Flat::turn`) times the distance from there to the middle of that
+  layer. An S that turns back as much as it turned has layers of equal length.
+- **On a diagram, only what runs through the part is drawn on its layers.** A layer of a bent part is a plain
+  rectangle, unless the part turns by nothing. The warning mark tells what is left out, and the tip says that
+  it is to be made once the layers are glued up. The copies of a row are dealt layer by layer
+  (`Row::occurrence_of`): all the layers of a part light up the same occurrence.
 
 ## Sorting
 
@@ -336,7 +378,7 @@ bar's two ends). On it:
   ends — from the top left, the length at the top right, the width turned a quarter at the
   bottom left —, placed by their figures' ink so as to stand as far from both edges of their
   corner (`dim_spots`), sized to the room, dropped when they do not fit or touch the number, in
-  the error's colour when an allowance makes them differ from the part's; a turned part marked
+  bold when an [allowance](#allowances) makes them differ from the part's; a turned part marked
   « ↻ » in its origin's corner. A bar's lengths are written under it. The kept offcuts are
   hatched lightly, their sizes over them as a part's, in the faint ink;
 - **the saw's cuts** (a guillotine's or a bar's; none laid freely), at their kerf, one point at
@@ -377,9 +419,10 @@ solvers lay rectangles whatever it is.
   after bending. A stretch of the outline whose walls lean is dashed too. The part's tip says what the
   hatches mean and how deep they go (`Ctx::notes`), and that the part is also machined from its other side.
 - **A warning mark** (`draw::marks`), in the corner opposite the origin's, tells that something is not
-  drawn: a face could not be read, or the whole shape, and the rectangle stands in for it.
-- **A bent part** has the list's mark in that same corner, beside the warning mark when it has both
-  (`draw::marks`), in color on the screen and in ink on paper. Its tip says what the list's does.
+  drawn: a face could not be read, or the whole shape, and the rectangle stands in for it. It also tells what
+  is to be made on a part in [layers](#layers) once they are glued up.
+- **How a part is made**, bent or in layers, is marked as in the list in that same corner, beside the warning
+  mark (`draw::marks`), in color on the screen and in ink on paper. Its tip says what the list's does.
 - **Its hand is kept**: turned with the part, it is mirrored for a part's other hand alone
   (`Row::mirrored`), never to the diagram's origin (`draw::laid`). « Contre-face » turns the part over
   in its width, its length kept along X, as the flat export's tools do (`along_part`).
@@ -539,6 +582,14 @@ info's « Modifier… » (`info:component_edit`) and the library (a double click
   OpenCutList's list; no « Créer… ») and finish, its source, « Symétrique » (a check box,
   `Operation::SetSymmetric`: its mirrored occurrences counted with the others, [Rows](#rows)),
   its description and URL (optional, `Operation::SetComponentNotes`). A page « Propriétés » when it has some.
+- **« Options de débit »**, for a part made from a material that takes some: « Nombre de couches »
+  ([Layers](#layers)), then its [allowances](#allowances). Each is a sum (`Form::sum`): the material's, greyed,
+  its pencil opening the material's box over this one, then the part's. The two columns have the icons of the
+  list's marks as titles. A dimension that takes no allowance has no row, and a part that takes none at all has
+  no such page. Once the material is validated, the changes made here are done again on the new document
+  (`Dialog::rebase`).
+- **It opens on the page last chosen** (`App::component_page`, until the app closes), as OpenCutList's; on
+  « Générales » when the component has no such page.
 - **Edited on a draft** as the material's box: « Valider » applies what was done in one step
   (`Operation::Batch`), « Annuler », Esc, nothing.
 - **Several parts at once** (`Dialog::edit_many`, the parts checked: [Checked parts](#checked-parts)):

@@ -36,6 +36,14 @@ impl DraftOps {
         true
     }
 
+    /// The same changes on another state of the document; one it no longer takes is dropped.
+    pub fn rebase(&mut self, document: Document) {
+        self.document = document;
+        for op in std::mem::take(&mut self.ops) {
+            self.apply(op, |_, _| false);
+        }
+    }
+
     /// What validating applies to the document, in one step: none when nothing was done.
     pub fn operation(&mut self) -> Option<Operation> {
         match self.ops.len() {
@@ -86,6 +94,11 @@ mod tests {
         assert!(matches!(d.operation(), Some(Operation::AddMaterial { .. })), "one addition");
         assert!(d.apply(add("C"), |_, _| false));
         assert!(d.apply(add("D"), |_, _| false));
+        // On another state of the document: done again there.
+        let mut other = DraftOps::new(Document::new(), Vec::new());
+        other.apply(add("E"), same);
+        d.rebase(other.document().clone());
+        assert_eq!(d.document().materials().count(), 3);
         assert!(matches!(d.operation(), Some(Operation::Batch(ops)) if ops.len() == 2));
     }
 }

@@ -168,6 +168,13 @@ impl Dialog {
         }
     }
 
+    /// Opened on « Options de débit », when its type has them.
+    pub fn at_cutting(mut self) -> Dialog {
+        self.shown_tabs = self.tabs();
+        self.tab = Tab::Cutting;
+        self
+    }
+
     /// Does its item take a texture (all but a finish), an image dropped on the window then
     /// its texture?
     pub fn takes_texture(&self) -> bool {

@@ -531,6 +531,11 @@ pub enum Mark {
     Mirror,
     /// A bent strip (a part bent from a sheet).
     Bent,
+    /// Two sheets over one another (a part glued up in layers).
+    Layers,
+    /// A dashed square in a plain one (a dimension cut larger by the part's own allowance), a
+    /// full one within when its `material` adds one too.
+    Allowance { material: bool },
 }
 
 const MARK: f32 = 9.0;
@@ -565,6 +570,28 @@ pub fn mark(c: &mut dyn Canvas, mark: Mark, r: Rect, ink: Color32) {
             line.extend([at(3.0, 9.5), at(3.0, 4.0), at(11.0, 4.0)]);
             c.line(&line, stroke);
         }
+        Mark::Layers => {
+            // assets/icons/options/layers.svg.
+            c.line(&[at(12.0, 3.0), at(21.5, 9.25), at(12.0, 15.5), at(2.5, 9.25), at(12.0, 3.0), at(21.5, 9.25)], stroke);
+            c.line(&[at(5.6, 12.7), at(2.5, 14.75), at(12.0, 21.0), at(21.5, 14.75), at(18.4, 12.7)], stroke);
+        }
+        Mark::Allowance { material } => {
+            // assets/icons/options/allowance_part.svg and allowance_both.svg.
+            c.rect(Rect::from_min_max(at(2.5, 2.5), at(21.5, 21.5)), Color32::TRANSPARENT, stroke);
+            if material {
+                c.rect(Rect::from_min_max(at(9.0, 9.0), at(15.0, 15.0)), ink, Stroke::NONE);
+            }
+            for turn in 0..4 {
+                let on = |x: f32, y: f32| match turn {
+                    0 => at(x, y),
+                    1 => at(24.0 - y, x),
+                    2 => at(24.0 - x, 24.0 - y),
+                    _ => at(y, 24.0 - x),
+                };
+                c.line(&[on(6.0, 8.5), on(6.0, 6.0), on(8.5, 6.0)], stroke);
+                c.line(&[on(10.75, 6.0), on(13.25, 6.0)], stroke);
+            }
+        }
     }
 }
 
@@ -589,6 +616,8 @@ const CHIP_GAP: f32 = 5.0;
 pub struct Table {
     pub title: Option<Title>,
     pub headers: Vec<String>,
+    /// The headers sharing a title above them, each the columns under it: a header row more.
+    pub spans: Vec<(std::ops::Range<usize>, String)>,
     pub rows: Vec<Vec<TableCell>>,
     /// Each column's alignment: left (a name), centred (a letter), right (a number).
     pub align: Vec<egui::Align>,
@@ -628,7 +657,7 @@ impl Title {
 }
 
 /// A cell of a [`Table`]: its text, faint or bold or bold from a byte on, a material's chip
-/// before it, marks at its right end.
+/// before it, marks at its right end (a number's before it).
 #[derive(Clone, Debug, Default)]
 pub struct TableCell {
     pub text: String,
@@ -716,10 +745,14 @@ impl Table {
         !self.headers.iter().all(String::is_empty)
     }
 
+    fn header_height(&self) -> f32 {
+        if self.spans.is_empty() { TABLE_ROW } else { 2.0 * TABLE_ROW }
+    }
+
     /// The height of its title, its headers and `rows` rows.
     pub fn height(&self, rows: usize) -> f32 {
         let title = if self.title.is_some() { TITLE_ROW } else { 0.0 };
-        let header = if self.has_headers() { TABLE_ROW } else { 0.0 };
+        let header = if self.has_headers() { self.header_height() } else { 0.0 };
         title + header + rows as f32 * TABLE_ROW
     }
 
@@ -744,10 +777,20 @@ impl Table {
             for (i, h) in self.headers.iter().enumerate() {
                 let cell = TableCell { text: h.clone(), ..TableCell::default() };
                 let run = vec![Run::new(h.clone(), font.clone(), ink.ink)];
-                draw_cell(c, Rect::from_min_size(pos2(x, y), vec2(widths[i], TABLE_ROW)), self.align[i], &cell, &run);
+                // Under its title, on the second row; else across both.
+                let titled = self.spans.iter().any(|(s, _)| s.contains(&i));
+                let (top, height) = if titled { (y + TABLE_ROW, TABLE_ROW) } else { (y, self.header_height()) };
+                draw_cell(c, Rect::from_min_size(pos2(x, top), vec2(widths[i], height)), self.align[i], &cell, &run);
                 x += widths[i];
             }
-            y += TABLE_ROW;
+            for (span, title) in &self.spans {
+                let left = at.x + widths[..span.start].iter().sum::<f32>();
+                let r = Rect::from_min_size(pos2(left, y), vec2(widths[span.clone()].iter().sum(), TABLE_ROW));
+                let run = vec![Run::new(title.clone(), font.clone(), ink.ink)];
+                draw_cell(c, r, egui::Align::Center, &TableCell::new(title.clone()), &run);
+                c.line(&[r.left_bottom(), r.right_bottom()], grid);
+            }
+            y += self.header_height();
             c.line(&[pos2(at.x, y), pos2(at.x + total, y)], Stroke::new(FRAME, ink.ink));
         }
         let last = self.rows.len().saturating_sub(1);
@@ -770,9 +813,12 @@ impl Table {
             }
         }
         let mut x = at.x;
-        for w in &widths[..widths.len().saturating_sub(1)] {
+        for (i, w) in widths[..widths.len().saturating_sub(1)].iter().enumerate() {
             x += w;
-            c.line(&[pos2(x, grid_top), pos2(x, y)], grid);
+            // Not through a title over both sides.
+            let titled = self.spans.iter().any(|(s, _)| s.contains(&i) && s.contains(&(i + 1)));
+            let top = if titled { grid_top + TABLE_ROW } else { grid_top };
+            c.line(&[pos2(x, top), pos2(x, y)], grid);
         }
         if edges == Edges::Framed {
             c.rect(Rect::from_min_max(at, pos2(at.x + total, y)), Color32::TRANSPARENT, Stroke::new(FRAME, ink.ink));
@@ -791,8 +837,15 @@ fn draw_cell(c: &mut dyn Canvas, r: Rect, align: egui::Align, cell: &TableCell, 
         left += CHIP + CHIP_GAP;
     }
     for m in cell.marks.iter().rev() {
-        mark(c, *m, Rect::from_center_size(pos2(right - MARK / 2.0, r.center().y), vec2(MARK, MARK)), ink.ink);
-        right -= MARK + 4.0;
+        // At the end of a name; before a number, whose digits stay under one another.
+        let before = align == egui::Align::Max;
+        let x = if before { left + MARK / 2.0 } else { right - MARK / 2.0 };
+        mark(c, *m, Rect::from_center_size(pos2(x, r.center().y), vec2(MARK, MARK)), ink.ink);
+        if before {
+            left += MARK + 4.0;
+        } else {
+            right -= MARK + 4.0;
+        }
     }
     let (x, a) = match align {
         egui::Align::Min => (left, egui::Align2::LEFT_CENTER),
@@ -1006,6 +1059,7 @@ pub(crate) mod tests {
         let table = Table {
             title: Some(Title::strong("CP Bouleau / 18")),
             headers: vec!["Nom".into(), "Qté".into(), "Longueur".into()],
+            spans: Vec::new(),
             rows: vec![vec![TableCell::new("Côté"), TableCell::new("2"), TableCell::new("720")]; 3],
             align: vec![egui::Align::Min, egui::Align::Max, egui::Align::Max],
             fill: 0,
@@ -1015,6 +1069,8 @@ pub(crate) mod tests {
         assert!((widths.iter().sum::<f32>() - 400.0).abs() < 0.01, "{widths:?}");
         assert!(widths[1] < widths[2], "a column as wide as its widest text");
         assert_eq!(table.height(3), TITLE_ROW + 4.0 * TABLE_ROW);
+        let titled = Table { spans: vec![(1..3, "Débit".into())], ..table };
+        assert_eq!(titled.height(3), TITLE_ROW + 5.0 * TABLE_ROW, "a header row more");
     }
 
     #[test]

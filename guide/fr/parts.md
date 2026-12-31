@@ -20,11 +20,14 @@ Une ligne par pièce, quel que soit le nombre de ses copies : les deux montants 
 une seule ligne, avec 2 dans la colonne « Qté ». Les colonnes :
 
 - « Nom » : le nom de la pièce ;
-- « Qté » : combien de fois elle est posée dans le modèle, les pièces masquées non comptées ;
+- « Qté » : combien de fois elle est posée dans le modèle, les pièces masquées non comptées. Pour une
+  pièce [en plusieurs couches](#coller-une-pièce-en-plusieurs-couches), le nombre de morceaux à débiter ;
 - « Longueur », « Largeur », « Épaisseur » : ses dimensions, le long de ses axes rouge, vert et
   bleu ;
-- « Long. débit », « Larg. débit » : ses dimensions de débit, en gras, quand sa matière a des
-  surcotes : la pièce et sa surcote.
+- « Débit » et « Capable », au-dessus des dimensions, dès qu'une pièce du groupe a une
+  [surcote](#ajouter-une-surcote-à-une-pièce) : « Débit », ce qu'il faut couper, surcote comprise ;
+  « Capable », les dimensions de la pièce finie. Une dimension de débit est en gras quand elle diffère de
+  celle de la pièce.
 
 Ce qu'on indique dans la « Provenance » d'une pièce ou d'un module, dans [sa
 boîte](#modifier-une-pièce) ou dans les « Infos sur l'entité », change ce qui est compté :
@@ -56,8 +59,10 @@ largeur.
 
 ![Un panneau cintré et un panneau droit, tous deux de 19 : le premier est donné à plat](../images/fr/parts-19-bent.png)
 
-La longueur est prise au milieu de l'épaisseur, pour une pièce faite d'une seule feuille : à corriger
-si on la cintre autrement, par des rainures au dos ou en collant plusieurs plis sur un moule.
+La longueur est prise au milieu de l'épaisseur, pour une pièce faite d'une seule feuille. Pour une pièce
+faite de plusieurs plis collés sur un moule, indiquer son [nombre de
+couches](#coller-une-pièce-en-plusieurs-couches). Pour un panneau rainuré au dos, la longueur est à corriger
+par une [surcote](#ajouter-une-surcote-à-une-pièce).
 
 Le calepinage la marque de la même icône et la dessine à plat, avec ses découpes, et ses fichiers [DXF et
 SVG](#exporter-le-calepinage-en-dxf-ou-en-svg) aussi :
@@ -172,7 +177,7 @@ En grand, le panneau a sa taille écrite à l'extérieur, le long des côtés de
 son format et son rendement, puis le tableau de ses « Pièces », avec leur quantité sur ce
 panneau. Une petite croix marque l'origine, un cadre en pointillé ce que laisse la marge. Chaque
 pièce a la couleur de son repère, la même que dans la colonne « N° » ; ses
-cotes de débit longent les bords du côté de l'origine, à leur bout opposé, en rouge quand une
+cotes de débit longent les bords du côté de l'origine, à leur bout opposé, en gras quand une
 surcote les change. Les chutes gardées sont hachurées, avec leurs cotes. Survolée, une ligne du
 tableau éclaire ses pièces sur le panneau et dans la vue 3D.
 
@@ -211,7 +216,9 @@ dit ce que sont ces hachures et leurs profondeurs. Elle prévient aussi quand la
 l'autre face, non dessinée ici » : « Contre-face » montre alors ces usinages.
 
 Un triangle rouge dans le coin d'une pièce signale un dessin incomplet : une partie de sa forme n'a pas pu
-être lue. Vérifier ses usinages dans la vue 3D.
+être lue, ou des usinages sont à faire après le collage de ses
+[couches](#coller-une-pièce-en-plusieurs-couches). L'infobulle dit lequel des deux. Vérifier ces usinages dans
+la vue 3D.
 
 Ce choix ne change que le dessin, à l'écran, à l'impression et dans les [fichiers DXF et
 SVG](#exporter-le-calepinage-en-dxf-ou-en-svg) : les pièces sont toujours placées
@@ -525,8 +532,55 @@ Dessous :
   avec les autres ;
 - « Description » et « URL », facultatives : ce qu'est la pièce, d'où elle vient.
 
-Une page « Propriétés » s'ajoute quand la pièce en a. Rien ne change tant que la boîte est
+Une page « Options de débit » s'ajoute quand la pièce est dans un bois massif, un panneau ou un profilé
+([plus bas](#les-options-de-débit)), et une page « Propriétés » quand elle en a. La boîte s'ouvre sur la
+dernière page choisie. Rien ne change tant que la boîte est
 ouverte : « Valider » applique tout d'un coup, une seule annulation ; « Annuler » ou Échap
 n'appliquent rien. Un module a la même boîte, sans matière ni finition.
 
 ![La boîte d'une tablette : sa vue 3D, son nom, sa matière](../images/fr/parts-08-box.png)
+
+## Les options de débit
+
+Une pièce n'est pas toujours débitée à ses dimensions finies : on la coupe un peu plus grande pour la
+mettre à la cote ensuite, ou on la colle à partir de plusieurs morceaux. On la dessine finie, et on
+l'indique dans sa boîte, page « Options de débit ». Le modèle ne change pas : seuls la liste et le
+calepinage en tiennent compte.
+
+![Les options de débit d'un dessus de 36 : deux couches, et 20 mm de plus en longueur](../images/fr/parts-21-cutting-options.png)
+
+![Dans la liste, le dessus donne deux morceaux de 18, dans le même groupe que les côtés](../images/fr/parts-22-cutting-list.png)
+
+### Ajouter une surcote à une pièce
+
+« Surcote longueur », « Surcote largeur » et, pour un bois massif, « Surcote épaisseur » s'écrivent en deux
+parties qui s'additionnent :
+
+- **« Matière »** : la surcote de toutes les pièces de cette matière. Son crayon ouvre la [boîte de la
+  matière](materials.md#options-de-débit) pour la changer ;
+- **« Pièce »** : ce qu'on ajoute à cette pièce seulement.
+
+Dans la liste, une icône bleue devant la dimension de débit signale une surcote propre à la pièce ;
+survolée, elle en donne le détail. Un carré plein en son centre dit que la matière en ajoute une aussi.
+
+Seules s'affichent les dimensions qui se coupent : l'épaisseur d'un panneau et la section d'un profilé
+n'ont pas de surcote.
+
+### Coller une pièce en plusieurs couches
+
+Pour un dessus de 36 fait de deux panneaux de 18, dessiner le dessus en 36 et taper `2` dans « Nombre de
+couches ». La liste donne alors ce qu'il faut couper :
+
+- **L'épaisseur est celle d'une couche** : la pièce rejoint le groupe des panneaux de 18.
+- **« Qté » compte les morceaux** : 2 pour un dessus, 4 pour deux. Un astérisque bleu rappelle que ce nombre est
+  calculé ; survolé, il en donne le détail.
+- **Les surcotes s'ajoutent à chaque morceau.**
+
+La même icône que dans la boîte marque la pièce, au bout de son nom et sur le calepinage.
+
+**Une pièce cintrée** se fait ainsi de plusieurs plis collés sur un moule. La couche la plus à l'extérieur du
+cintrage est la plus longue : toutes sont débitées à cette longueur, pour les araser après le collage.
+
+**Sur le calepinage et dans ses fichiers**, un morceau n'a que les découpes qui traversent toute la pièce. Une
+rainure ou un perçage qui s'arrête dans l'épaisseur se fait une fois les couches collées : un triangle rouge le
+rappelle. Les couches d'une pièce cintrée sont de simples rectangles.

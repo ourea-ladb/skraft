@@ -16,6 +16,10 @@ pub(super) const LABEL_GAP: f32 = 12.0;
 /// The room between two rows, and above a section but the first (points).
 const ROW_GAP: f32 = 6.0;
 const SECTION_GAP: f32 = 8.0;
+/// The room of a sum's « + », its columns' titles' icons and their room before the text (points).
+const SUM_SIGN: f32 = 28.0;
+const TITLE_ICON: f32 = 16.0;
+const TITLE_GAP: f32 = 5.0;
 
 /// A form being drawn, from its top: every room between its parts is its own, the caller adds
 /// none.
@@ -83,12 +87,19 @@ impl Form<'_> {
     /// A row: `label` against the fields' column, where `field` draws. What it answers, and
     /// where the label is.
     pub(crate) fn row<R>(&mut self, label: &str, lit: bool, field: impl FnOnce(&mut egui::Ui) -> R) -> (R, egui::Rect) {
-        self.row_help(label, lit, "", field)
+        self.row_help(None, label, lit, "", field)
     }
 
     /// A [`row`](Self::row), what it is for under a « ? » in the last column (empty: none), as a
-    /// list's.
-    fn row_help<R>(&mut self, label: &str, lit: bool, help: &str, field: impl FnOnce(&mut egui::Ui) -> R) -> (R, egui::Rect) {
+    /// list's; `icon` before its label, the mark that tells its value elsewhere.
+    fn row_help<R>(
+        &mut self,
+        icon: Option<egui::ImageSource<'static>>,
+        label: &str,
+        lit: bool,
+        help: &str,
+        field: impl FnOnce(&mut egui::Ui) -> R,
+    ) -> (R, egui::Rect) {
         let faint = self.under;
         self.first = false;
         let (labels, fields) = (self.labels, self.fields);
@@ -97,7 +108,7 @@ impl Form<'_> {
         let layout = egui::Layout::left_to_right(egui::Align::Center);
         ui.allocate_ui_with_layout(row, layout, |ui| {
             let spacing = std::mem::take(&mut ui.spacing_mut().item_spacing.x);
-            let label = label_column(ui, labels, label, lit, faint);
+            let label = label_column(ui, labels, icon, label, lit, faint);
             ui.spacing_mut().item_spacing.x = spacing;
             let inner = ui.allocate_ui_with_layout(egui::vec2(fields, OPTION_HEIGHT), layout, field).inner;
             if !help.is_empty() {
@@ -142,7 +153,7 @@ impl Form<'_> {
         self.ui
             .horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
-                label_column(ui, labels - room, label, false, faint);
+                label_column(ui, labels - room, None, label, false, faint);
                 ui.add_space(room);
                 ui.allocate_ui_with_layout(egui::vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), fields).inner
             })
@@ -152,24 +163,63 @@ impl Form<'_> {
     /// A number (`text`, in the egui field `id`), its unit within the field, across the fields'
     /// column as every field. Where its label is, for a figure's leader to it.
     pub(crate) fn number(&mut self, id: egui::Id, text: &mut String, f: FormField) -> egui::Rect {
-        let field = |ui: &mut egui::Ui| {
-            let look = FieldLook {
-                hint: None,
-                tip: None,
-                // Across the fields' column, as every field of a form.
-                width: ui.available_width(),
-                align: egui::Align2::RIGHT_CENTER,
-                lit: false,
-                bad: f.bad,
-                addon: None,
-                unit: f.unit,
-                handle: Some(f.handle.to_owned()),
-                // A number: its « × » puts 0 back.
-                reset: Reset::To("0"),
-            };
-            live_field(ui, id, text, look)
+        self.row_help(None, f.label, f.lit, f.help, |ui| number_field(ui, id, text, None, "0", &f)).1
+    }
+
+    /// A [`number`](Self::number) of things, one at least: its « × » puts 1 back. `hint`: shown
+    /// while the field is empty (several values). `icon`: before its label, the mark that tells
+    /// it elsewhere.
+    pub(crate) fn count(
+        &mut self,
+        icon: Option<egui::ImageSource<'static>>,
+        id: egui::Id,
+        text: &mut String,
+        hint: Option<&str>,
+        f: FormField,
+    ) {
+        self.row_help(icon, f.label, f.lit, f.help, |ui| number_field(ui, id, text, hint, "1", &f));
+    }
+
+    /// The titles of the two columns of the [`sum`](Self::sum)s under it, each its icon before it.
+    pub(crate) fn sum_titles(&mut self, titles: [(Option<egui::ImageSource<'static>>, String); 2]) {
+        self.row("", false, |ui| {
+            let half = sum_half(ui);
+            ui.spacing_mut().item_spacing.x = 0.0;
+            for (k, (icon, title)) in titles.into_iter().enumerate() {
+                if k > 0 {
+                    ui.add_space(SUM_SIGN);
+                }
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(half, OPTION_HEIGHT), egui::Sense::hover());
+                let ink = ui.visuals().text_color();
+                let text = ui.painter().layout_no_wrap(title, egui::TextStyle::Body.resolve(ui.style()), ink);
+                let mut x = rect.center().x - (TITLE_ICON + TITLE_GAP + text.size().x) / 2.0;
+                if let Some(icon) = icon {
+                    let at = egui::Rect::from_center_size(egui::pos2(x + TITLE_ICON / 2.0, rect.center().y), egui::Vec2::splat(TITLE_ICON));
+                    egui::Image::new(icon).tint(ink).paint_at(ui, at);
+                }
+                x += TITLE_ICON + TITLE_GAP;
+                ui.painter().galley(egui::pos2(x, rect.center().y - text.size().y / 2.0 - super::button::TEXT_RISE), text, ink);
+            }
+        });
+    }
+
+    /// A [`number`](Self::number) that adds to one set elsewhere, OpenCutList's « 20 mm + 10 mm »:
+    /// `base` greyed, « + », then the field. `hint`: shown while the field is empty (several
+    /// values). Whether the base's pencil was clicked.
+    pub(crate) fn sum(&mut self, id: egui::Id, text: &mut String, base: SumBase, hint: Option<&str>, f: FormField) -> bool {
+        let row = |ui: &mut egui::Ui| {
+            let half = sum_half(ui);
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let handle = format!("{}:base", f.handle);
+            let edit = super::field::fixed_field(ui, id.with("base"), base.text, base.unit, half, base.edit, &handle);
+            let (at, _) = ui.allocate_exact_size(egui::vec2(SUM_SIGN, OPTION_HEIGHT), egui::Sense::hover());
+            let stroke = egui::Stroke::new(1.4, ui.visuals().text_color());
+            ui.painter().hline(at.center().x - 5.0..=at.center().x + 5.0, at.center().y, stroke);
+            ui.painter().vline(at.center().x, at.center().y - 5.0..=at.center().y + 5.0, stroke);
+            number_field(ui, id, text, hint, "0", &f);
+            edit
         };
-        self.row_help(f.label, f.lit, f.help, field).1
+        self.row_help(None, f.label, f.lit, f.help, row).0
     }
 
     /// A choice among values listed, across the fields' column (`values[chosen]` shown): the
@@ -257,9 +307,16 @@ impl Form<'_> {
     }
 }
 
-/// A row's label in its column, `width` wide with its room to the fields' column: where the
-/// label is.
-fn label_column(ui: &mut egui::Ui, width: f32, label: &str, lit: bool, faint: bool) -> egui::Rect {
+/// A row's label in its column, `icon` before it, `width` wide with its room to the fields'
+/// column: where the label is.
+fn label_column(
+    ui: &mut egui::Ui,
+    width: f32,
+    icon: Option<egui::ImageSource<'static>>,
+    label: &str,
+    lit: bool,
+    faint: bool,
+) -> egui::Rect {
     let mut text = egui::RichText::new(label);
     if lit {
         let size = egui::TextStyle::Body.resolve(ui.style()).size;
@@ -272,11 +329,41 @@ fn label_column(ui: &mut egui::Ui, width: f32, label: &str, lit: bool, faint: bo
     let rect = ui
         .allocate_ui_with_layout(column, egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.set_min_width(width);
-            ui.add(egui::Label::new(text).truncate()).rect
+            let rect = ui.add(egui::Label::new(text).truncate()).rect;
+            if let Some(icon) = icon {
+                ui.add_space(TITLE_GAP);
+                let ink = ui.visuals().text_color();
+                ui.add(egui::Image::new(icon).tint(ink).fit_to_exact_size(egui::Vec2::splat(TITLE_ICON)));
+            }
+            rect
         })
         .inner;
     ui.add_space(LABEL_GAP);
     rect
+}
+
+/// A sum's fields' width, in what `ui` has left.
+fn sum_half(ui: &egui::Ui) -> f32 {
+    ((ui.available_width() - SUM_SIGN) / 2.0).floor()
+}
+
+/// A form's number, across what `ui` has left; `least`, what its « × » puts back.
+fn number_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, hint: Option<&str>, least: &'static str, f: &FormField) {
+    let look = FieldLook {
+        hint,
+        tip: None,
+        // Across the fields' column, as every field of a form.
+        width: ui.available_width(),
+        align: egui::Align2::RIGHT_CENTER,
+        lit: false,
+        bad: f.bad,
+        addon: None,
+        // No unit after a hint: its words take the room.
+        unit: if hint.is_some() && text.is_empty() { "" } else { f.unit },
+        handle: Some(f.handle.to_owned()),
+        reset: Reset::To(least),
+    };
+    live_field(ui, id, text, look);
 }
 
 /// A number's row in a form ([`Form::number`]).
@@ -293,6 +380,14 @@ pub(crate) struct FormField<'a> {
     pub(crate) handle: &'a str,
     /// What it is for, under a « ? » in the last column (empty: none).
     pub(crate) help: &'a str,
+}
+
+/// What a [`Form::sum`] adds to, set elsewhere.
+pub(crate) struct SumBase<'a> {
+    pub(crate) text: &'a str,
+    pub(crate) unit: &'a str,
+    /// Its pencil's tip, to open where it is set; none: no pencil.
+    pub(crate) edit: Option<&'a str>,
 }
 
 /// A value of a form's list ([`Form::list`]): its label, what it does (the open list's note), whether it can be

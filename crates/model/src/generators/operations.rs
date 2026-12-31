@@ -215,7 +215,7 @@ impl Document {
 
     /// The generator of kind `kind` making one part, its key `key`, from the part `part`, which
     /// it makes itself: its content the generator's source, its root a generated body — its id,
-    /// name, occurrences, material and finish kept; the part count unchanged
+    /// name, occurrences, material, finish, allowances and layers kept; the part count unchanged
     /// (docs/model/generators.md).
     fn generate_in_place(&mut self, part: Id, kind: &GeneratorKind, key: OutputKey) -> Result<()> {
         let consumed = self.component(part)?.clone();
@@ -223,7 +223,7 @@ impl Document {
         let id = self.fresh_id();
         self.consumed_by(part, id);
         let (def, piece) = self.generated_piece(kind);
-        let piece = Part { material: content.material, finish: content.finish, ..piece };
+        let piece = piece.made(content.making());
         let source = Arc::new(self.own_source(content, id));
         *self.part_mut(part)? = piece;
         let outputs = vec![GeneratorOutput { key, part, body: def, frame: DAffine3::IDENTITY }];

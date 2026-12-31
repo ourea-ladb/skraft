@@ -159,7 +159,7 @@ The pages (`diagram/print.rs`), on [the page](#the-page):
   (`Look::paper`): lines 0.5 pt, a cut 0.6 pt whatever its kerf, the dimensions at 80 % of the
   screen's.
 - **Black and white** (`Look::paper(false)`): the parts white, outlined in the ink; the
-  dimensions changed by an allowance stay red, grey on a black printer.
+  dimensions changed by an allowance stay in bold.
 
 The diagram's drawing (`diagram/draw.rs` and the bins' `paint`) is the screen's: `draw_bin`
 gives a bin's pieces and cuts their hover first, then paints it on egui's painter with what is
@@ -187,7 +187,7 @@ page](#the-page):
 - then **each group**, its title row its material's chip and its title (« CP Bouleau / **18** »,
   the material and the slash regular, the dimension bold, as the screen's), its count and total
   at the right (« 38 pièces | 7,84 m² »); its table the screen's columns, the numbers bare and
-  bold, a mirrored or bent part's mark at its name's end, as the screen's (`rows_table`, a cutting
+  bold, the marks of a part mirrored, bent or in layers at its name's end, as the screen's (`rows_table`, a cutting
   diagram's layout printing its parts with it).
 
 **The groups follow one another**, a group kept whole on a page when it fits one, else broken

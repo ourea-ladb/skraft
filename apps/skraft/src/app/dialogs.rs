@@ -452,6 +452,10 @@ impl SkraftApp {
                 if d.editor.document().material(material).is_ok() {
                     d.editor.choose_material(Some(material));
                 }
+                // Opened from a part's box, which comes back: on the document as it is now.
+                if let Some(part) = self.component_box.as_mut().filter(|b| b.doc == dialog.doc) {
+                    part.rebase(d.editor.document());
+                }
                 self.material_box = None;
             }
         }
@@ -461,30 +465,42 @@ impl SkraftApp {
     /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     pub(super) fn open_component(&mut self, component: skraft_model::Id) {
         let Some(d) = self.docs.active() else { return };
-        self.component_box = crate::workspaces::common::dialogs::component::Dialog::edit(d.id, d.editor.document(), component);
+        self.component_box = crate::workspaces::common::dialogs::component::Dialog::edit(d.id, d.editor.document(), component)
+            .map(|b| b.at_page(self.component_page));
     }
 
     /// One box for several components at once (decision 0083).
     pub(super) fn open_components(&mut self, components: &[skraft_model::Id]) {
         let Some(d) = self.docs.active() else { return };
-        self.component_box = crate::workspaces::common::dialogs::component::Dialog::edit_many(d.id, d.editor.document(), components);
+        self.component_box = crate::workspaces::common::dialogs::component::Dialog::edit_many(d.id, d.editor.document(), components)
+            .map(|b| b.at_page(self.component_page));
     }
 
     /// A component's box: what its rows ask applied to its draft; « Valider » applies the
-    /// draft's operations to the document in one step.
+    /// draft's operations to the document in one step. Away while its material's box, opened from
+    /// it, is there.
     pub(super) fn component_dialog(&mut self, ctx: &egui::Context) {
         use crate::commands::Action;
         use crate::workspaces::common::dialogs::component::Answer;
+        if self.material_box.is_some() {
+            return;
+        }
         let Some(dialog) = &mut self.component_box else { return };
         let Some(d) = self.docs.by_id_mut(dialog.doc) else {
             self.component_box = None;
             return;
         };
         let (answer, actions) = dialog.show(ctx, &mut self.viewport.thumbnails, &d.editor, &self.prefs.navigation);
+        self.component_page = dialog.page();
         // Its rows first: a field typed then Enter is kept before the box closes.
         for action in actions {
-            if let Action::Apply(op) = action {
-                dialog.apply(*op);
+            match action {
+                Action::Apply(op) => dialog.apply(*op),
+                Action::EditMaterial(m) => {
+                    use crate::workspaces::common::dialogs::material::Dialog;
+                    self.material_box = Dialog::edit(d.id, d.editor.document(), m).map(Dialog::at_cutting);
+                }
+                _ => {}
             }
         }
         match answer {

@@ -14408,6 +14408,29 @@ fn a_part_is_seen_flat_for_the_cutting_diagrams() {
     assert!(!e.meshing());
 }
 
+/// A panel 19 mm thick bent about blue, standing on its edge, its outside toward green, in a material
+/// of `kind`; its displays come.
+fn bent_panel(kind: skraft_model::MaterialKind) -> Editor {
+    let mut e = top_editor(Document::new());
+    let root = e.document().root();
+    let material = Operation::AddMaterial { name: "M".into(), color: [1, 2, 3], kind: Some(kind), spec: None };
+    let material = e.apply(material).unwrap().unwrap().material;
+    let mut add = |primitive, material| {
+        let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material };
+        e.apply(op).unwrap().unwrap().created[0]
+    };
+    let sheet = add(Primitive::Cylinder { origin: DVec3::ZERO, radius: 400.0, height: 500.0 }, material);
+    let inside = add(Primitive::Cylinder { origin: DVec3::new(0.0, 0.0, -20.0), radius: 381.0, height: 540.0 }, None);
+    let below = add(Primitive::Box { origin: DVec3::new(-500.0, -500.0, -20.0), size: DVec3::new(1000.0, 700.0, 540.0) }, None);
+    for tool in [inside, below] {
+        e.apply(Operation::boolean(EntityPath::root(sheet), EntityPath::root(tool), Boolean::Difference, Scope::All)).unwrap();
+    }
+    while e.meshing() {
+        e.poll();
+    }
+    e
+}
+
 /// A panel bent in a sheet is seen laid flat, as large as the parts list has it; the same shape in
 /// solid wood, as it stands.
 #[test]
@@ -14415,23 +14438,7 @@ fn a_bent_panel_is_seen_laid_flat_for_the_cutting_diagrams() {
     use skraft_model::cutting::PartShapes;
     use skraft_model::{MaterialKind, cutlist};
     for (kind, bent) in [(MaterialKind::Sheet, true), (MaterialKind::Solid, false)] {
-        let mut e = top_editor(Document::new());
-        let root = e.document().root();
-        let material = Operation::AddMaterial { name: "M".into(), color: [1, 2, 3], kind: Some(kind), spec: None };
-        let material = e.apply(material).unwrap().unwrap().material;
-        let mut add = |primitive, material| {
-            let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material };
-            e.apply(op).unwrap().unwrap().created[0]
-        };
-        let sheet = add(Primitive::Cylinder { origin: DVec3::ZERO, radius: 400.0, height: 500.0 }, material);
-        let inside = add(Primitive::Cylinder { origin: DVec3::new(0.0, 0.0, -20.0), radius: 381.0, height: 540.0 }, None);
-        let below = add(Primitive::Box { origin: DVec3::new(-500.0, -500.0, -20.0), size: DVec3::new(1000.0, 700.0, 540.0) }, None);
-        for tool in [inside, below] {
-            e.apply(Operation::boolean(EntityPath::root(sheet), EntityPath::root(tool), Boolean::Difference, Scope::All)).unwrap();
-        }
-        while e.meshing() {
-            e.poll();
-        }
+        let mut e = bent_panel(kind);
         let rows = cutlist::rows(e.document(), |s| s.bounds().ok());
         let [row] = &rows[..] else { panic!("{rows:?}") };
         let [l, w, t] = row.dims.unwrap();
@@ -14450,6 +14457,54 @@ fn a_bent_panel_is_seen_laid_flat_for_the_cutting_diagrams() {
         let (lo, hi) = seen[&row.component].as_ref().unwrap().seen.bounds().unwrap();
         assert!((hi - lo).abs_diff_eq(glam::DVec2::new(l, w), 0.05), "{lo} {hi}");
     }
+}
+
+/// « Réorienter » reads a bent part as the parts list does: laid flat. Its length and its width swap
+/// there and back, its two sides turn over, nothing moving.
+#[test]
+fn reorient_reads_a_bent_panel_laid_flat() {
+    use skraft_model::cutting::PartShapes;
+    use skraft_model::{MaterialKind, cutlist};
+    let mut e = bent_panel(MaterialKind::Sheet);
+    let settle = |e: &mut Editor| {
+        while e.meshing() {
+            e.poll();
+        }
+    };
+    let row = |e: &Editor| cutlist::rows(e.document(), |s| s.bounds().ok()).remove(0);
+    let part = row(&e).component;
+    let front = |e: &Editor| {
+        let p = &e.document().placed_parts()[0];
+        let lie = cutlist::cut_flat(e.document(), e.document().part(part).unwrap()).unwrap().flat.unwrap().lie();
+        p.transform.matrix3 * DVec3::AXES[lie.thickness]
+    };
+    e.set_tool(ToolKind::Reorient);
+    e.set_tool_option("mode", OptionValue::Choice("swap_length_width".into()));
+    let on = DVec3::new(0.0, 390.0, 500.0);
+    let [l, w, t] = row(&e).dims.unwrap();
+    assert!(close(front(&e), DVec3::Y), "{}", front(&e));
+    hover(&mut e, on);
+    let tip = e.preview().tip.unwrap();
+    let size = e.document().settings().units.size3(DVec3::new(l, w, t));
+    assert!(tip.ends_with(&size), "{tip} without {size}");
+    for [l, w] in [[w, l], [l, w]] {
+        let before = world_points(&e);
+        click(&mut e, on);
+        settle(&mut e);
+        same_world(&before, &world_points(&e));
+        let dims = DVec3::from(row(&e).dims.unwrap());
+        assert!(dims.abs_diff_eq(DVec3::new(l, w, t), 0.05), "{dims}");
+        assert!(close(front(&e), DVec3::Y), "the same side in front: {}", front(&e));
+        e.see_flat(&[part], PartShapes::Face);
+        settle(&mut e);
+        let flat = e.flat_part(part, PartShapes::Face).expect("answered").expect("drawn");
+        assert!(flat.size.abs_diff_eq(glam::DVec2::new(l, w), 0.05), "{} against {l} {w}", flat.size);
+    }
+    e.set_tool_option("mode", OptionValue::Choice("swap_front_back".into()));
+    click(&mut e, on);
+    settle(&mut e);
+    assert!(close(front(&e), DVec3::NEG_Y), "{}", front(&e));
+    assert!(DVec3::from(row(&e).dims.unwrap()).abs_diff_eq(DVec3::new(l, w, t), 0.05), "its size as before");
 }
 
 #[test]

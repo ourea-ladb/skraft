@@ -39,6 +39,27 @@ pub struct ComponentEditParams {
     /// Its own mirror image: the parts list counts its mirrored occurrences with the others.
     #[serde(default)]
     pub symmetric: Option<bool>,
+    /// A part's own cutting allowances (mm, not negative), added to its material's: any of
+    /// them, the others kept (docs/ui/parts-list.md#allowances).
+    #[serde(default)]
+    pub allowances: Option<AllowancesParams>,
+    /// How many layers a part is glued up from, 1 at least: that many pieces cut, as thick as
+    /// its thickness shared out (docs/ui/parts-list.md#layers).
+    #[serde(default)]
+    pub layers: Option<u32>,
+}
+
+/// A part's own cutting allowances (mm).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AllowancesParams {
+    #[serde(default)]
+    pub length: Option<f64>,
+    #[serde(default)]
+    pub width: Option<f64>,
+    /// Counts for solid wood alone, before its rough thickness is chosen.
+    #[serde(default)]
+    pub thickness: Option<f64>,
 }
 
 /// Where a component comes from.

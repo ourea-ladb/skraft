@@ -10,13 +10,14 @@
 
 use egui::{Align, Layout, Sense, vec2};
 use egui_extras::{Column as TableColumn, TableBuilder};
-use skraft_i18n::t;
+use skraft_i18n::{t, tp};
 use skraft_model::{EntityPath, FastSet, Fit, Operation, Spec, StdDim, TypeSpec, Units};
 use skraft_tools::Editor;
 
 use crate::commands::Action;
+use crate::kit::paper::Mark;
 use crate::kit::style::{Tip, bold};
-use crate::workspaces::common::parts_table::{Column, columns, group_title, swatch, title};
+use crate::workspaces::common::parts_table::{Column, columns, group_title, made_marks, spans, swatch, title};
 
 use skraft_model::cutlist::{BentRow, Category, Group, GroupKind, PartsOptions, Row, RowKey, Total, dim_key, part_of, rows, whole};
 
@@ -321,6 +322,8 @@ const NAME_WIDTH: f32 = 120.0;
 const MINI_TOOLS: f32 = 3.0 * MINI_SIDE + 2.0 * MINI_GAP + 8.0;
 /// The room between a number and its column's right border (points).
 const CELL_PAD: f32 = 4.0;
+/// The room of a mark before a number, the space after it included (points).
+const MARK_ROOM: f32 = 16.0;
 /// The room in a cell around its contents (`egui_extras`' cell margin): across only, the rows
 /// as high as asked, the borders on their edges ([`grid`]); on the table's outer edges too, the
 /// block's body having none, so that a row's hover and selection fills reach its frame.
@@ -604,7 +607,8 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
         return;
     }
     let dim_width_of = header_width(ui, &units);
-    let dim_width = |c: Column| dim_width_of(c.header(&units));
+    let strong_width = strong_width(ui);
+    let dim_width = |g: &Group, c: Column, titled: bool| column_width(&dim_width_of, &strong_width, g, c, titled, &units);
     let spacing = ui.spacing().item_spacing.x;
     let least = |g: &Group| least_width(spacing, g, &dim_width);
     // A phone's, or under a finger (docs/ui/touch.md#lists): the whole list as wide as its
@@ -709,6 +713,28 @@ fn header_width(ui: &egui::Ui, units: &Units) -> impl Fn(String) -> f32 + use<> 
     move |header: String| numbers.max(width(header)).max(56.0) + 4.0 + CELL_PAD
 }
 
+/// A number's width in bold.
+fn strong_width(ui: &egui::Ui) -> impl Fn(String) -> f32 + use<> {
+    let font = crate::kit::style::semibold(egui::TextStyle::Body.resolve(ui.style()).size);
+    let painter = ui.painter().clone();
+    move |text: String| painter.layout_no_wrap(text, font.clone(), egui::Color32::WHITE).size().x
+}
+
+/// A dimension's column's width in the block of `g`: its header's or its numbers'. A mark goes in
+/// the room most numbers leave, the column widened only for one too long for it.
+fn column_width(
+    width_of: &dyn Fn(String) -> f32,
+    strong_width: &dyn Fn(String) -> f32,
+    g: &Group,
+    c: Column,
+    titled: bool,
+    units: &Units,
+) -> f32 {
+    let marked = g.rows.iter().filter(|r| c.own_allowance(r).is_some());
+    let needed = marked.map(|r| strong_width(c.cell(g, r, units)) + MARK_ROOM + 4.0 + CELL_PAD);
+    needed.fold(width_of(c.header(titled, units)), f32::max)
+}
+
 /// The summary's columns after the group's and the quantity: the totals the groups need, each
 /// its header with its unit, then the mass and the cost when a group has them.
 fn summary_columns(editor: &Editor, groups: &[Group], units: &Units) -> (Vec<(usize, String)>, Vec<String>) {
@@ -754,9 +780,10 @@ fn summary_least(spacing: f32, kinds: &[(usize, String)], extra: &[String], widt
 }
 
 /// A block's least width: its columns', the band and the margins.
-fn least_width(spacing: f32, g: &Group, dim_width: &dyn Fn(Column) -> f32) -> f32 {
+fn least_width(spacing: f32, g: &Group, dim_width: &dyn Fn(&Group, Column, bool) -> f32) -> f32 {
     let columns = columns(g);
-    let dims: f32 = columns.iter().filter(|c| c.dim().is_some()).map(|c| dim_width(*c)).sum();
+    let titled = !spans(&columns).is_empty();
+    let dims: f32 = columns.iter().filter(|c| c.dim().is_some()).map(|c| dim_width(g, *c, titled)).sum();
     NUMBER_WIDTH + NAME_WIDTH + QUANTITY_WIDTH + dims + (columns.len() as f32 + 1.0) * spacing + 16.0
 }
 
@@ -795,7 +822,8 @@ pub(super) fn pieces_block(
     actions: &mut Vec<Action>,
 ) -> Option<RowKey> {
     let dim_width_of = header_width(ui, units);
-    let dim_width = |c: Column| dim_width_of(c.header(units));
+    let strong_width = strong_width(ui);
+    let dim_width = |g: &Group, c: Column, titled: bool| column_width(&dim_width_of, &strong_width, g, c, titled, units);
     let least = least_width(ui.spacing().item_spacing.x, g, &dim_width);
     let mut lit = None;
     let heading = |ui: &mut egui::Ui| {
@@ -1014,7 +1042,6 @@ fn summary_table(
 ) {
     let (groups, kinds, extra) = (cx.groups, &cx.kinds, &cx.extra);
     let rows = groups.len() + usize::from(cx.has_mass || cx.has_cost);
-    let last_col = kinds.len() + extra.len() + 2;
     let clip = ui.clip_rect();
     let mut table = TableBuilder::new(ui)
         .id_salt("parts_list_summary")
@@ -1030,24 +1057,22 @@ fn summary_table(
     for header in kinds.iter().map(|(_, h)| h).chain(extra) {
         table = table.column(TableColumn::exact((cx.width_of)(header.clone())));
     }
+    let spans = summary_spans(3, kinds.len());
     table
-        .header(HEADER_HEIGHT, |mut header| {
+        .header(headers_height(&spans), |mut header| {
             // The type's column untitled: its marks say it.
             let mut titles = vec![String::new(), t!("parts_list.summary_column.group"), t!("parts_list.column.quantity")];
             titles.extend(kinds.iter().map(|(_, h)| h.clone()));
             titles.extend(extra.iter().cloned());
-            for (i, text) in titles.into_iter().enumerate() {
-                header.col(|ui| {
-                    grid(ui, clip, i == last_col, false);
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        // Centred but the groups' column, as the blocks' headers.
-                        if i != 1 {
-                            centre(ui, &text);
-                        }
-                        ui.add(egui::Label::new(egui::RichText::new(text).strong()).selectable(false));
-                    });
+            headers(&mut header, clip, titles.len(), &spans, |ui, i| {
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    // Centred but the groups' column, as the blocks' headers.
+                    if i != 1 {
+                        centre(ui, &titles[i]);
+                    }
+                    ui.add(egui::Label::new(egui::RichText::new(&titles[i]).strong()).selectable(false));
                 });
-            }
+            });
         })
         .body(|body| {
             body.rows(ROW_HEIGHT, rows, |mut row| {
@@ -1208,6 +1233,60 @@ fn grid(ui: &egui::Ui, clip: egui::Rect, last: bool, bottom: bool) {
     }
 }
 
+/// The title over the summary's totals, `kinds` columns from the `first`: they are of what is
+/// cut, allowances included (OpenCutList's « Σ Débit »).
+fn summary_spans(first: usize, kinds: usize) -> Vec<(std::ops::Range<usize>, String)> {
+    if kinds == 0 { Vec::new() } else { vec![(first..first + kinds, t!("parts_list.summary_column.cut"))] }
+}
+
+/// The height of a table's headers, those of `spans` under a title of their own.
+fn headers_height(spans: &[(std::ops::Range<usize>, String)]) -> f32 {
+    if spans.is_empty() { HEADER_HEIGHT } else { 2.0 * ROW_HEIGHT }
+}
+
+/// The `n` headers of a table and their borders, each drawn by `add`; those of `spans` under
+/// their title, on a second row, the others across both.
+fn headers(
+    header: &mut egui_extras::TableRow<'_, '_>,
+    clip: egui::Rect,
+    n: usize,
+    spans: &[(std::ops::Range<usize>, String)],
+    mut add: impl FnMut(&mut egui::Ui, usize),
+) {
+    let mut left = 0.0;
+    for i in 0..n {
+        header.col(|ui| {
+            let Some((span, title)) = spans.iter().find(|(s, _)| s.contains(&i)) else {
+                grid(ui, clip, i + 1 == n, false);
+                add(ui, i);
+                return;
+            };
+            let cell = ui.max_rect() + ui.visuals().table.cell_margin;
+            let middle = cell.center().y;
+            if i == span.start {
+                left = cell.left();
+            }
+            let mut under = ui.max_rect();
+            under.min.y = middle;
+            let mut under = ui.new_child(egui::UiBuilder::new().max_rect(under));
+            // Its right border not through the title, but under its last column.
+            grid(&under, clip, i + 1 == n, false);
+            add(&mut under, i);
+            let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
+            let painter = ui.ctx().layer_painter(ui.layer_id()).with_clip_rect(clip);
+            painter.hline(cell.x_range(), middle, stroke);
+            if i + 1 == span.end {
+                if i + 1 != n {
+                    painter.vline(cell.right(), cell.top()..=middle, stroke);
+                }
+                let font = egui::TextStyle::Body.resolve(ui.style());
+                let at = egui::pos2((left + cell.right()) / 2.0, (cell.top() + middle) / 2.0);
+                painter.text(at, egui::Align2::CENTER_CENTER, title, font, ui.visuals().strong_text_color());
+            }
+        });
+    }
+}
+
 /// The room before a header's `text` that centres it in the cell.
 fn centre(ui: &mut egui::Ui, text: &str) {
     let font = egui::TextStyle::Body.resolve(ui.style());
@@ -1259,17 +1338,36 @@ fn mirrored(ui: &mut egui::Ui) {
 }
 
 /// What the mark of a part bent from a sheet says: what its dimensions are, and its box in place.
-pub(super) fn bent_told(b: &BentRow, units: &Units) -> String {
+/// In layers, those tell the dimensions.
+fn bent_told(b: &BentRow, layered: bool, units: &Units) -> String {
     let stands = b.stands.map(|d| units.format(d)).join(" x ");
-    if b.flat { t!("parts_list.bent_tip", dims = stands) } else { t!("parts_list.bent_box_tip", dims = stands) }
+    if b.flat && layered {
+        t!("parts_list.bent_layered_tip", dims = stands)
+    } else if b.flat {
+        t!("parts_list.bent_tip", dims = stands)
+    } else {
+        t!("parts_list.bent_box_tip", dims = stands)
+    }
 }
 
-/// The mark of a part bent from a sheet.
-fn bent(ui: &mut egui::Ui, b: &BentRow, units: &Units) {
-    let tip = bent_told(b, units);
-    if let Some(icon) = crate::kit::icons::option("bent") {
-        crate::kit::widgets::info_mark(ui, icon, tip);
-    }
+/// How a part is made ([`made_marks`]), told: bent from a sheet, glued up in layers.
+pub(super) fn made_told(r: &Row, units: &Units) -> Vec<(Mark, String)> {
+    let told = |mark| match (mark, &r.bent) {
+        (Mark::Bent, Some(b)) => bent_told(b, r.layers > 1, units),
+        _ => {
+            let thickness = r.dims.map_or_else(|| "—".to_owned(), |[_, _, t]| units.format(t));
+            let text = t!("parts_list.layers_tip", count = r.layers, thickness = thickness);
+            let longest = r.bent.is_some_and(|b| b.flat).then(|| t!("parts_list.layers_bent_tip"));
+            std::iter::once(text).chain(longest).collect::<Vec<_>>().join(". ")
+        }
+    };
+    made_marks(r).map(|m| (m, told(m))).collect()
+}
+
+/// What the quantity of a part in layers is: its pieces to cut; none when it is its parts'.
+fn quantity_told(r: &Row) -> Option<String> {
+    let parts = r.placed();
+    (r.layers > 1 && r.counted.is_none()).then(|| tp!("parts_list.quantity_layers_tip", parts, layers = r.layers, total = r.quantity()))
 }
 
 /// A block's title: its eye first, its swatch, its material and its dimension in bold
@@ -1357,7 +1455,7 @@ fn block_title(
 }
 
 /// A block's table: its columns (its category's), its rows in the strategy's order (decision
-/// 0081: its headers sort nothing), a cutting dimension in bold; a row hovered marking
+/// 0081: its headers sort nothing), a cutting dimension larger than the part's own in bold; a row hovered marking
 /// `marks` of it in the view. Its handles `<handles>_header:…`, `<handles>_row:…`; `block`, the
 /// list's block it is, its headers' handles numbered, the first's (`Some((k, true))`) also
 /// published without. In the list, `checked`: each row's check box, a mini-tool at its name's
@@ -1370,7 +1468,7 @@ fn block_table(
     handles: &str,
     block: Option<(usize, bool)>,
     units: &Units,
-    dim_width: &dyn Fn(Column) -> f32,
+    dim_width: &dyn Fn(&Group, Column, bool) -> f32,
     marks: &dyn Fn(&Row) -> Vec<EntityPath>,
     hovered: &mut Option<Vec<EntityPath>>,
     mut checked: Option<&mut Checked>,
@@ -1378,7 +1476,16 @@ fn block_table(
 ) -> Option<RowKey> {
     let mut lit = None;
     let columns = columns(g);
-    let cx = BlockCx { g, gk: group_key(g), handles, block, units, clip: ui.clip_rect(), last: columns.len() - 1 };
+    let cx = BlockCx {
+        g,
+        gk: group_key(g),
+        handles,
+        block,
+        units,
+        clip: ui.clip_rect(),
+        last: columns.len() - 1,
+        titled: !spans(&columns).is_empty(),
+    };
     let mut table = TableBuilder::new(ui)
         .id_salt((handles, "block", block.map(|(k, _)| k)))
         .vscroll(false)
@@ -1392,17 +1499,13 @@ fn block_table(
             Column::Name => TableColumn::remainder().at_least(NAME_WIDTH).clip(true),
             Column::Quantity => TableColumn::exact(QUANTITY_WIDTH),
             Column::Number => TableColumn::exact(NUMBER_WIDTH),
-            _ => TableColumn::exact(dim_width(*c)),
+            _ => TableColumn::exact(dim_width(g, *c, cx.titled)),
         });
     }
+    let spans = spans(&columns);
     table
-        .header(HEADER_HEIGHT, |mut header| {
-            for (i, c) in columns.iter().enumerate() {
-                header.col(|ui| {
-                    grid(ui, cx.clip, i == cx.last, false);
-                    block_header(ui, &cx, *c, checked.as_deref_mut());
-                });
-            }
+        .header(headers_height(&spans), |mut header| {
+            headers(&mut header, cx.clip, columns.len(), &spans, |ui, i| block_header(ui, &cx, columns[i], checked.as_deref_mut()));
         })
         .body(|body| {
             body.rows(ROW_HEIGHT, g.rows.len(), |mut row| {
@@ -1424,6 +1527,8 @@ struct BlockCx<'a> {
     units: &'a Units,
     clip: egui::Rect,
     last: usize,
+    /// Its headers under titles ([`spans`]): short.
+    titled: bool,
 }
 
 /// A block's header of the column `c`, centred but the name's; the name's, in the list,
@@ -1434,9 +1539,9 @@ fn block_header(ui: &mut egui::Ui, cx: &BlockCx<'_>, c: Column, checked: Option<
     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
         // Centred but the name.
         if c.numeric() {
-            centre(ui, &c.header(units));
+            centre(ui, &c.header(cx.titled, units));
         }
-        let label = egui::Label::new(egui::RichText::new(c.header(units)).strong()).selectable(false);
+        let label = egui::Label::new(egui::RichText::new(c.header(cx.titled, units)).strong()).selectable(false);
         let response = ui.add(label);
         let name = format!("{c:?}").to_lowercase();
         // The group's check box above its rows' (OpenCutList's).
@@ -1508,11 +1613,24 @@ fn block_row(
                 Column::Number => number_chip(ui, r, c.cell(g, r, units)),
                 Column::Name => name_cell(ui, cx, r, on, many.as_deref(), checked.as_deref_mut(), actions),
                 _ => {
-                    let text = egui::RichText::new(c.cell(g, r, units));
-                    let text = if c.dim().is_some_and(|(_, cut)| cut) { text.strong() } else { text };
+                    let text = c.cell(g, r, units);
+                    let text = if c.larger(r) { bold(ui, text) } else { egui::RichText::new(text) };
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_space(CELL_PAD);
-                        ui.add(egui::Label::new(text).selectable(false))
+                        let mut shown = ui.add(egui::Label::new(text).selectable(false));
+                        if let Some(told) = (c == Column::Quantity).then(|| quantity_told(r)).flatten() {
+                            // Computed, OpenCutList's asterisk: before the number, told by both.
+                            ui.spacing_mut().item_spacing.x = 1.0;
+                            if let Some(icon) = crate::kit::icons::option("calculated") {
+                                let ink = crate::kit::widgets::info_ink(ui);
+                                shown |= ui.add(egui::Image::new(icon).tint(ink).fit_to_exact_size(egui::Vec2::splat(12.0)));
+                            }
+                            shown.tip_more(&told, &t!("parts_list.quantity_layers_more_tip"));
+                        }
+                        if let Some(added) = c.own_allowance(r) {
+                            // At the cell's left end: the digits stay under one another.
+                            ui.with_layout(Layout::left_to_right(Align::Center), |ui| allowance_mark(ui, added, units));
+                        }
                     });
                 }
             }
@@ -1577,6 +1695,20 @@ fn number_chip(ui: &mut egui::Ui, r: &Row, text: String) {
     p.galley(chip.center() - galley.size() / 2.0, galley, ui.visuals().strong_text_color());
 }
 
+/// The mark of a cutting dimension the part has an allowance of its own for: with its material's
+/// (`its`, 0 when it has none), both told.
+fn allowance_mark(ui: &mut egui::Ui, [its, own]: [f64; 2], units: &Units) {
+    let part = units.format(own);
+    let (icon, tip) = if its > 0.0 {
+        ("allowance_both", t!("parts_list.allowance_both_tip", material = units.format(its), part = part))
+    } else {
+        ("allowance_part", t!("parts_list.allowance_part_tip", part = part))
+    };
+    if let Some(icon) = crate::kit::icons::option(icon) {
+        crate::kit::widgets::info_mark(ui, icon, tip);
+    }
+}
+
 /// A row's name cell: its name, then at its right end what it is (mirrored, a warning: its
 /// axes to check), its pencil — lit while the row is hovered, a click on it opening the box
 /// too — and, in the list, its check box (`on`: checked).
@@ -1626,16 +1758,20 @@ fn name_cell(
             actions.push(edit_action(r, many));
         }
         // What it is, at the right end before the actions, a small
-        // separator between (OpenCutList's): mirrored, bent, and a
+        // separator between (OpenCutList's): mirrored, how it is made, and a
         // warning in its colour (its axes to check).
-        if r.mirrored || r.suspect || r.bent.is_some() {
+        let made = made_told(r, cx.units);
+        if r.mirrored || r.suspect || !made.is_empty() {
             crate::kit::widgets::info_separator(ui);
         }
         if r.mirrored {
             mirrored(ui);
         }
-        if let Some(b) = &r.bent {
-            bent(ui, b, cx.units);
+        for (mark, tip) in made {
+            let icon = if mark == Mark::Bent { "bent" } else { "layers" };
+            if let Some(icon) = crate::kit::icons::option(icon) {
+                crate::kit::widgets::info_mark(ui, icon, tip);
+            }
         }
         if r.suspect {
             crate::kit::widgets::warning_mark(ui, t!("parts_list.suspect_tip"));
@@ -1670,10 +1806,10 @@ mod tests {
     #[test]
     fn a_length_header_says_the_unit_when_the_document_shows_it() {
         let mut units = Units { length: skraft_model::LengthUnit::Inch, ..Default::default() };
-        assert_eq!(Column::Length.header(&units), Column::Length.label());
+        assert_eq!(Column::Length.header(false, &units), Column::Length.label());
         units.symbol = true;
-        assert!(Column::Length.header(&units).ends_with("(in)"));
-        assert_eq!(Column::Quantity.header(&units), Column::Quantity.label());
+        assert!(Column::Length.header(false, &units).ends_with("(in)"));
+        assert_eq!(Column::Quantity.header(false, &units), Column::Quantity.label());
     }
 
     #[test]
@@ -1687,6 +1823,10 @@ mod tests {
             dims: Some([100.0, 50.0, 18.0]),
             paths: vec![],
             elsewhere: 0,
+            layers: 1,
+            counted: None,
+            cut: Default::default(),
+            own_cut: Default::default(),
             suspect: false,
             bent: None,
             pending: false,
@@ -1697,7 +1837,6 @@ mod tests {
         let group = |thickness: f64, rows: Vec<Row>| Group {
             kind: GroupKind::Material { material: Id(1), name: "CP".into(), dim: StdDim::Thickness(thickness), fit: Fit::Standard },
             category: Category::Sheet,
-            cut: None,
             rows,
             total: None,
             mass: None,
@@ -1745,6 +1884,10 @@ mod tests {
             dims: Some(dims),
             paths: vec![EntityPath::new(Vec::new(), Id(1)); n],
             elsewhere: 0,
+            layers: 1,
+            counted: None,
+            cut: Default::default(),
+            own_cut: Default::default(),
             suspect: false,
             bent: None,
             pending: false,
@@ -1755,14 +1898,12 @@ mod tests {
         let group = |name: &str, dim: StdDim, category: Category, rows: Vec<Row>| Group {
             kind: GroupKind::Material { material: Id(1), name: name.into(), dim, fit: Fit::Standard },
             category,
-            cut: None,
             rows,
             total: None,
             mass: None,
             cost: None,
         };
-        let bought =
-            Group { kind: GroupKind::Bought, category: Category::Bought, cut: None, rows: vec![], total: None, mass: None, cost: None };
+        let bought = Group { kind: GroupKind::Bought, category: Category::Bought, rows: vec![], total: None, mass: None, cost: None };
         // Thicknesses equal as shown, at 0.1: the length decides.
         let parts = vec![row("b", [100.0, 50.0, 18.0004], 1), row("a", [300.0, 50.0, 17.9998], 4), row("c", [300.0, 60.0, 18.0], 2)];
         let mut groups = vec![
@@ -1818,6 +1959,10 @@ mod tests {
             dims: Some([length, 50.0, 18.0]),
             paths: vec![EntityPath::new(Vec::new(), Id(1))],
             elsewhere: 0,
+            layers: 1,
+            counted: None,
+            cut: Default::default(),
+            own_cut: Default::default(),
             suspect: false,
             bent: None,
             pending: false,
@@ -1828,7 +1973,6 @@ mod tests {
         let group = |rows: Vec<Row>| Group {
             kind: GroupKind::Material { material: Id(1), name: "Chêne".into(), dim: StdDim::Thickness(18.0), fit: Fit::Standard },
             category: Category::Solid,
-            cut: None,
             rows,
             total: None,
             mass: None,

@@ -1,13 +1,13 @@
 //! A part's or a module's box (docs/decisions/0069-resource-editors-in-modal-boxes.md),
 //! OpenCutList's « Propriétés de la pièce »: its name, a part's material and finish picked in
-//! their lists, where it comes from, its description and URL; its properties on a page of
-//! their own. Edited on a draft of the document: « Valider » applies what was done there in one
+//! their lists, where it comes from, its description and URL; what is added to a part to cut it
+//! (docs/ui/parts-list.md#allowances) and its properties, each on a page of their own. Edited on a draft of the document: « Valider » applies what was done there in one
 //! step, « Annuler » nothing. On several components at once (the parts checked in the parts
 //! list, docs/decisions/0083-parts-list-checked-parts.md): a notice says so, the values they
 //! share shown, the others « Plusieurs valeurs », a change applied to each; no name nor view.
 
 use skraft_i18n::t;
-use skraft_model::{Component, ComponentKind, Document, Family, Id, Operation, PropTarget, Source};
+use skraft_model::{Allowance3, Component, ComponentKind, Document, Family, Id, Operation, PropTarget, Source, Spec, measure};
 use skraft_tools::camera::ORBIT_SPEED;
 
 pub use super::draft::Answer;
@@ -15,7 +15,7 @@ use super::draft::DraftOps;
 use crate::commands::Action;
 use crate::docs::DocId;
 use crate::kit::style::Tip;
-use crate::kit::widgets::{FieldLook, ModalBox, Reset, confirm_buttons, form, live_area, live_field, live_link};
+use crate::kit::widgets::{FieldLook, FormField, ModalBox, Reset, SumBase, confirm_buttons, form, live_area, live_field, live_link};
 use crate::workspaces::common::cards::{material_choice, material_choice_mixed, props, source_label};
 
 /// The description's height, in lines.
@@ -45,9 +45,17 @@ pub struct Dialog {
     others: Vec<Id>,
     /// The description and URL as the box opened: left so, each component keeps its own.
     notes: (String, String),
+    /// Each part's own allowances and the texts showing them, as the box opened: a text left so
+    /// (or emptied), each part keeps its own.
+    allowances: Vec<(Id, Allowance3)>,
+    opened: [String; 3],
+    /// The same of the layers each is glued up from.
+    layers: Vec<(Id, u32)>,
+    opened_layers: String,
     /// The document as the box has changed it, and how.
     draft: DraftOps,
     texts: Texts,
+    /// The page asked for: « Générales » is shown where there is no such page.
     page: Page,
     /// The name's field has been given the focus (once, as the box opens).
     focused: bool,
@@ -92,9 +100,11 @@ enum View {
 }
 
 /// A page of the box, OpenCutList's tabs.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Page {
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Page {
+    #[default]
     General,
+    Cutting,
     Properties,
 }
 
@@ -104,6 +114,39 @@ struct Texts {
     name: String,
     description: String,
     url: String,
+    /// Its own allowances: along its length, its width, its thickness.
+    allowances: [String; 3],
+    /// How many layers it is glued up from.
+    layers: String,
+}
+
+/// The layers of the parts among `components`, and the text showing them: their number when they
+/// share it, else empty.
+fn layers_of(document: &Document, components: &[Id]) -> (Vec<(Id, u32)>, String) {
+    let layers: Vec<(Id, u32)> = components.iter().filter_map(|id| document.part(*id).ok().map(|p| (*id, p.layers))).collect();
+    let text = common_by(&layers, |(_, n)| *n).map(|n| n.to_string()).unwrap_or_default();
+    (layers, text)
+}
+
+/// A number of layers typed.
+fn layers(text: &str) -> Option<u32> {
+    text.trim().parse().ok().filter(|n| (1..=skraft_model::MAX_LAYERS).contains(n))
+}
+
+/// The own allowances of the parts among `components`.
+fn allowances_of(document: &Document, components: &[Id]) -> Vec<(Id, Allowance3)> {
+    components.iter().filter_map(|id| document.part(*id).ok().map(|p| (*id, p.allowances))).collect()
+}
+
+/// The texts of `allowances`, along each dimension: what they share, else empty.
+fn allowance_texts(document: &Document, allowances: &[(Id, Allowance3)]) -> [String; 3] {
+    let units = &document.settings().units;
+    [0, 1, 2].map(|k| common_by(allowances, |(_, a)| a.to_array()[k]).map(|x| units.exact_number(x)).unwrap_or_default())
+}
+
+/// An allowance typed: a length not negative.
+fn allowance(text: &str, document: &Document) -> Option<f64> {
+    measure::length(text.trim(), &document.settings().units, 0.0).ok().filter(|x| *x >= 0.0)
 }
 
 impl Dialog {
@@ -113,13 +156,26 @@ impl Dialog {
         if component == document.root() {
             return None;
         }
-        let texts = Texts { name: c.name.clone(), description: c.description.clone(), url: c.url.clone() };
+        let allowances = allowances_of(document, &[component]);
+        let opened = allowance_texts(document, &allowances);
+        let (layers, opened_layers) = layers_of(document, &[component]);
+        let texts = Texts {
+            name: c.name.clone(),
+            description: c.description.clone(),
+            url: c.url.clone(),
+            allowances: opened.clone(),
+            layers: opened_layers.clone(),
+        };
         let (yaw, pitch) = view_angles(View::Iso);
         Some(Dialog {
             doc,
             component,
             others: Vec::new(),
             notes: (texts.description.clone(), texts.url.clone()),
+            allowances,
+            opened,
+            layers,
+            opened_layers,
             draft: DraftOps::new(document.clone(), Vec::new()),
             texts,
             page: Page::General,
@@ -149,10 +205,24 @@ impl Dialog {
         }
         let all: Vec<&Component> = ids.iter().filter_map(|id| document.component(*id).ok()).collect();
         let shared = |f: fn(&Component) -> &String| common(&all, f).cloned().unwrap_or_default();
-        d.texts = Texts { name: String::new(), description: shared(|c| &c.description), url: shared(|c| &c.url) };
+        d.allowances = allowances_of(document, &ids);
+        d.opened = allowance_texts(document, &d.allowances);
+        let allowances = d.opened.clone();
+        (d.layers, d.opened_layers) = layers_of(document, &ids);
+        let layers = d.opened_layers.clone();
+        d.texts = Texts { name: String::new(), description: shared(|c| &c.description), url: shared(|c| &c.url), allowances, layers };
         d.notes = (d.texts.description.clone(), d.texts.url.clone());
         d.others = ids[1..].to_vec();
         Some(d)
+    }
+
+    /// Opened on `page`, the one last chosen in such a box.
+    pub fn at_page(self, page: Page) -> Dialog {
+        Dialog { page, ..self }
+    }
+
+    pub fn page(&self) -> Page {
+        self.page
     }
 
     /// Every component it edits: its own, then the others.
@@ -167,7 +237,9 @@ impl Dialog {
             (Operation::RenameComponent { .. }, Operation::RenameComponent { .. })
             | (Operation::SetComponentNotes { .. }, Operation::SetComponentNotes { .. })
             | (Operation::SetSource { .. }, Operation::SetSource { .. })
-            | (Operation::SetSymmetric { .. }, Operation::SetSymmetric { .. }) => true,
+            | (Operation::SetSymmetric { .. }, Operation::SetSymmetric { .. })
+            | (Operation::SetAllowances { .. }, Operation::SetAllowances { .. })
+            | (Operation::SetLayers { .. }, Operation::SetLayers { .. }) => true,
             (Operation::PaintPart { layer: x, .. }, Operation::PaintPart { layer: y, .. }) => x == y,
             _ => false,
         };
@@ -177,13 +249,19 @@ impl Dialog {
             | Operation::SetComponentNotes { component, .. }
             | Operation::SetSource { component, .. }
             | Operation::SetSymmetric { component, .. } => Some(*component),
-            Operation::PaintPart { part, .. } => Some(*part),
+            Operation::PaintPart { part, .. } | Operation::SetAllowances { part, .. } | Operation::SetLayers { part, .. } => Some(*part),
             _ => None,
         };
         let same = |a: &Operation, b: &Operation| same(a, b) && target(a) == target(b);
         if self.draft.apply(op, same) {
             self.edits += 1;
         }
+    }
+
+    /// On `document` as it has become (a material changed in its own box, opened from here), what
+    /// was done here done again on it.
+    pub fn rebase(&mut self, document: &Document) {
+        self.draft.rebase(document.clone());
     }
 
     /// What validating applies to the document, in one step: none when nothing was done.
@@ -198,6 +276,18 @@ impl Dialog {
         }
         let name = self.texts.name.trim();
         name.is_empty() || self.draft.document().components().any(|c| c.id != self.component && c.name == name)
+    }
+
+    /// Whether an allowance cannot be read: empty, it leaves each part its own.
+    fn bad_allowance(&self) -> bool {
+        let shown = self.texts.allowances.iter().zip(self.takes_allowance()).filter(|(_, takes)| *takes);
+        shown.map(|(t, _)| t).any(|t| !t.trim().is_empty() && allowance(t, self.draft.document()).is_none())
+    }
+
+    /// Whether the number of layers cannot be read: empty, it leaves each part its own.
+    fn bad_layers(&self) -> bool {
+        let text = &self.texts.layers;
+        self.takes_layers() && !text.trim().is_empty() && layers(text).is_none()
     }
 
     /// Draws the box: what was answered, and what its rows asked (applied to the draft by the
@@ -220,31 +310,41 @@ impl Dialog {
             t!("component_box.title", kind = kind, name = c.name)
         };
         let target = PropTarget::Component(self.component);
-        // The properties are each component's own: not edited at once.
-        let pages: Vec<Page> = if many == 1 && props::any(self.draft.document(), &target) {
-            vec![Page::General, Page::Properties]
-        } else {
-            vec![Page::General]
-        };
-        if !pages.contains(&self.page) {
-            self.page = Page::General;
+        let mut pages = vec![Page::General];
+        // A module is not cut, nor what no material makes a sheet or a bar of.
+        if self.allowances.len() == many && self.takes_allowance().contains(&true) {
+            pages.push(Page::Cutting);
         }
-        let bad = self.bad_name();
+        // The properties are each component's own: not edited at once.
+        if many == 1 && props::any(self.draft.document(), &target) {
+            pages.push(Page::Properties);
+        }
+        let page = if pages.contains(&self.page) { self.page } else { Page::General };
+        let (bad_name, bad_cutting) = (self.bad_name(), self.bad_allowance() || self.bad_layers());
+        let bad = bad_name || bad_cutting;
         let mut picked = None;
         let modal = ModalBox::form(egui::Id::unique(ID), WIDTH, title).show(ctx, |parts| {
             if pages.len() > 1 {
-                let labels = [t!("component_box.page.general"), t!("component_box.page.properties")];
-                let shown = usize::from(self.page == Page::Properties);
-                let handles = ["general", "properties"];
-                picked = parts.tabs(&labels, shown, &[bad, false], |k| format!("{ID}:page:{}", handles[k]));
+                let of = |p: &Page| match p {
+                    Page::General => (t!("component_box.page.general"), "general", bad_name),
+                    Page::Cutting => (t!("material_box.tab.cutting"), "cutting", bad_cutting),
+                    Page::Properties => (t!("component_box.page.properties"), "properties", false),
+                };
+                let labels: Vec<String> = pages.iter().map(|p| of(p).0).collect();
+                let wrong: Vec<bool> = pages.iter().map(|p| of(p).2).collect();
+                let shown = pages.iter().position(|p| *p == page).unwrap_or(0);
+                picked = parts.tabs(&labels, shown, &wrong, |k| format!("{ID}:page:{}", of(&pages[k]).1));
             }
-            match self.page {
+            match page {
                 Page::General if many > 1 => parts.body(|ui| {
-                    let count = skraft_i18n::tp!("component_box.scope_parts", many);
-                    let text = t!("component_box.scope", parts = SCOPE_MARK);
-                    crate::kit::widgets::notice(ui, &crate::kit::widgets::notice_parts(&text, SCOPE_MARK, &count));
-                    ui.add_space(12.0);
+                    scope_notice(ui, many);
                     self.general_many(ui, &mut actions);
+                }),
+                Page::Cutting => parts.body(|ui| {
+                    if many > 1 {
+                        scope_notice(ui, many);
+                    }
+                    self.cutting(ui, &mut actions);
                 }),
                 Page::General => parts.body(|ui| {
                     self.view(ui, thumbnails, editor, nav);
@@ -253,7 +353,8 @@ impl Dialog {
                 }),
                 Page::Properties => parts.body(|ui| props::section(ui, self.draft.document(), &target, String::new(), &mut actions)),
             }
-            parts.message(bad.then(|| t!("component_box.bad_name")).as_deref());
+            let message = if bad_name { Some(t!("component_box.bad_name")) } else { bad.then(|| t!("material_box.bad_value")) };
+            parts.message(message.as_deref());
             parts.foot(|ui| clicked = confirm_buttons(ui, ID, t!("material_box.ok"), !bad, t!("material_box.cancel")));
         });
         if let Some(k) = picked {
@@ -491,10 +592,124 @@ impl Dialog {
         });
     }
 
+    /// What the part `id` is cut from: none for what is not made.
+    fn cut_from(&self, id: Id) -> Option<&skraft_model::MaterialSpec> {
+        let doc = self.draft.document();
+        let c = doc.component(id).ok().filter(|c| c.source == Source::Made)?;
+        match &doc.material(c.as_part()?.material?).ok()?.spec {
+            Spec::Material { kind, .. } => Some(kind),
+            _ => None,
+        }
+    }
+
+    /// Each part's material's allowances, and where they count: nowhere for what is not cut.
+    fn material_allowances(&self) -> Vec<(Allowance3, [bool; 3])> {
+        let of = |(id, _): &(Id, Allowance3)| self.cut_from(*id).map(|k| (k.allowances(), k.takes_allowance())).unwrap_or_default();
+        self.allowances.iter().map(of).collect()
+    }
+
+    /// Can one of the parts at least be glued up in layers?
+    fn takes_layers(&self) -> bool {
+        self.layers.iter().any(|(id, _)| self.cut_from(*id).is_some_and(|k| k.takes_layers()))
+    }
+
+    /// Along which dimensions an allowance counts for one of the parts at least.
+    fn takes_allowance(&self) -> [bool; 3] {
+        let its = self.material_allowances();
+        [0, 1, 2].map(|k| its.iter().any(|(_, takes)| takes[k]))
+    }
+
+    /// « Options de débit »: how many layers the part is glued up from
+    /// (docs/ui/parts-list.md#layers); what is added to the part to cut it, after its material's
+    /// (docs/ui/parts-list.md#allowances), whose pencil opens its box; only along the
+    /// dimensions its material takes one.
+    fn cutting(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        let doc = self.draft.document();
+        let units = &doc.settings().units;
+        let unit = units.length.symbol();
+        let its = self.material_allowances();
+        let labels = [
+            (t!("panel.materials.allowance_length"), "allowance_length", t!("component_box.allowance_tip")),
+            (t!("panel.materials.allowance_width"), "allowance_width", t!("component_box.allowance_tip")),
+            (t!("panel.materials.allowance_thickness"), "allowance_thickness", t!("component_box.allowance_thickness_tip")),
+        ];
+        let mixed = t!("component_box.mixed");
+        // One material for all: its box a click away.
+        let material = common_by(&self.allowances, |(id, _)| doc.part(*id).ok().and_then(|p| p.material)).flatten();
+        let edit = t!("component_box.allowance_edit");
+        let differ = [0, 1, 2].map(|k| common_by(&self.allowances, |(_, a)| a.to_array()[k]).is_none());
+        let glued = self.takes_layers().then(|| (self.bad_layers(), common_by(&self.layers, |(_, n)| *n).is_none()));
+        let (texts, layers) = (&mut self.texts.allowances, &mut self.texts.layers);
+        let icon = crate::kit::icons::option;
+        form(ui, |f| {
+            if let Some((bad, differ)) = glued {
+                let (label, help) = (t!("component_box.layers"), t!("component_box.layers_tip"));
+                let field = FormField { label: &label, unit: "", lit: false, bad, handle: &format!("{ID}:layers"), help: &help };
+                f.count(icon("layers"), egui::Id::unique("component_box.layers"), layers, differ.then_some(mixed.as_str()), field);
+                f.divider();
+            }
+            f.sum_titles([
+                (icon("allowance_material"), t!("component_box.allowance_material")),
+                (icon("allowance_part"), t!("component_box.allowance_part")),
+            ]);
+            for (k, ((label, handle, tip), text)) in labels.iter().zip(texts.iter_mut()).enumerate() {
+                let taken: Vec<f64> = its.iter().filter(|(_, takes)| takes[k]).map(|(a, _)| a.to_array()[k]).collect();
+                if taken.is_empty() {
+                    continue;
+                }
+                let shown = common_by(&taken, |x| *x).map(|x| units.number(x));
+                let base = SumBase {
+                    text: shown.as_deref().unwrap_or(&mixed),
+                    unit: if shown.is_some() { unit } else { "" },
+                    edit: material.map(|_| edit.as_str()),
+                };
+                let bad = !text.trim().is_empty() && allowance(text, doc).is_none();
+                let id = egui::Id::unique("component_box.allowance").with(*handle);
+                let handle = format!("{ID}:{handle}");
+                let field = FormField { label, unit, lit: false, bad, handle: &handle, help: tip };
+                let clicked = f.sum(id, text, base, differ[k].then_some(mixed.as_str()), field);
+                if let Some(material) = material.filter(|_| clicked) {
+                    actions.push(Action::EditMaterial(material));
+                }
+            }
+        });
+    }
+
+    /// The allowances typed, on each part's as the box opened: along a dimension left so or
+    /// emptied, its own.
+    fn read_allowances(&self) -> Vec<Operation> {
+        let doc = self.draft.document();
+        let typed: [Option<f64>; 3] = [0, 1, 2].map(|k| {
+            let text = &self.texts.allowances[k];
+            if *text == self.opened[k] { None } else { allowance(text, doc) }
+        });
+        let changed = |&(part, own): &(Id, Allowance3)| {
+            let own = own.to_array();
+            let allowances = Allowance3::from([0, 1, 2].map(|k| typed[k].unwrap_or(own[k])));
+            let now = doc.part(part).ok()?.allowances;
+            (now != allowances).then_some(Operation::SetAllowances { part, allowances })
+        };
+        self.allowances.iter().filter_map(changed).collect()
+    }
+
+    /// The layers typed, on each part: left as the box opened or emptied, its own.
+    fn read_layers(&self) -> Vec<Operation> {
+        let doc = self.draft.document();
+        let typed = Some(&self.texts.layers).filter(|t| **t != self.opened_layers).and_then(|t| layers(t));
+        let changed = |&(part, own): &(Id, u32)| {
+            let layers = typed.unwrap_or(own);
+            (doc.part(part).ok()?.layers != layers).then_some(Operation::SetLayers { part, layers })
+        };
+        self.layers.iter().filter_map(changed).collect()
+    }
+
     /// What the texts read as, applied to the draft where they change it: its name, its
-    /// description and URL. An empty name or another's is left (the box says so). Several
+    /// description and URL, its allowances and layers. An empty name or another's is left (the box says so). Several
     /// components: a note typed set on each, one left as it opened each keeping its own.
     fn read(&mut self) {
+        for op in self.read_allowances().into_iter().chain(self.read_layers()) {
+            self.apply(op);
+        }
         if !self.others.is_empty() {
             let (description, url) = (self.texts.description.trim().to_owned(), self.texts.url.trim().to_owned());
             let typed = (description != self.notes.0.trim(), url != self.notes.1.trim());
@@ -527,6 +742,14 @@ impl Dialog {
             self.apply(op);
         }
     }
+}
+
+/// Over what is edited on `many` components at once, a notice says so.
+fn scope_notice(ui: &mut egui::Ui, many: usize) {
+    let count = skraft_i18n::tp!("component_box.scope_parts", many);
+    let text = t!("component_box.scope", parts = SCOPE_MARK);
+    crate::kit::widgets::notice(ui, &crate::kit::widgets::notice_parts(&text, SCOPE_MARK, &count));
+    ui.add_space(12.0);
 }
 
 /// A field's look in the box, published as `component_box:<handle>`.
@@ -619,12 +842,49 @@ mod tests {
         d.texts.url = "https://x".into();
         d.read();
         h.apply(d.operation().unwrap()).unwrap();
-        let doc = h.document();
+        let doc = h.document().clone();
         let (ca, cb) = (doc.component(a).unwrap(), doc.component(b).unwrap());
         assert_eq!((ca.source, cb.source), (Source::Bought, Source::Bought));
         assert_eq!((ca.description.as_str(), cb.description.as_str()), ("Chant", ""));
         assert_eq!((ca.url.as_str(), cb.url.as_str()), ("https://x", "https://x"));
+        // Allowances: the length typed on both, the width left to each.
+        let own = Allowance3 { width: 4.0, ..Default::default() };
+        h.apply(Operation::SetAllowances { part: a, allowances: own }).unwrap();
+        let mut d = Dialog::edit_many(DocId::default(), h.document(), &[a, b]).unwrap();
+        assert_eq!(d.texts.allowances, ["0", "", "0"].map(String::from), "their widths differ");
+        d.texts.allowances[0] = "30".into();
+        d.read();
+        d.texts.allowances[2] = "-1".into();
+        assert!(!d.bad_allowance(), "bought: not cut, its allowances not shown");
+        let kind = Some(skraft_model::MaterialKind::Solid);
+        let solid = Operation::AddMaterial { name: "Wood".into(), color: [1, 2, 3], kind, spec: None };
+        d.apply(solid);
+        let material = d.draft.document().materials().next().map(|(id, _)| id);
+        d.apply(Operation::PaintPart { part: a, layer: Family::Material, material });
+        d.apply(Operation::SetSource { component: a, source: Source::Made });
+        assert!(d.bad_allowance());
+        d.texts.allowances[2] = "0".into();
+        d.read();
+        h.apply(d.operation().unwrap()).unwrap();
+        let of = |c: Id| h.document().part(c).unwrap().allowances.to_array();
+        assert_eq!((of(a), of(b)), ([30.0, 4.0, 0.0], [30.0, 0.0, 0.0]));
+        // The layers too: typed on both; the one of the two bought is not cut, but keeps it.
+        let mut d = Dialog::edit_many(DocId::default(), h.document(), &[a, b]).unwrap();
+        d.texts.layers = "0".into();
+        d.read();
+        assert!(d.bad_layers() && d.operation().is_none());
+        d.texts.layers = "2".into();
+        d.read();
+        h.apply(d.operation().unwrap()).unwrap();
+        assert_eq!([a, b].map(|c| h.document().part(c).unwrap().layers), [2, 2]);
+        // Typed back as it opened: nothing to apply.
+        let mut d = Dialog::edit(DocId::default(), h.document(), a).unwrap();
+        for typed in ["50", "30"] {
+            d.texts.allowances[0] = typed.into();
+            d.read();
+        }
+        assert_eq!(d.draft.document().part(a).unwrap().allowances.length, 30.0);
         // One alone: its own box.
-        assert!(Dialog::edit_many(DocId::default(), doc, &[a]).unwrap().others.is_empty());
+        assert!(Dialog::edit_many(DocId::default(), &doc, &[a]).unwrap().others.is_empty());
     }
 }

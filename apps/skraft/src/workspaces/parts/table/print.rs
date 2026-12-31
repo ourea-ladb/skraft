@@ -10,7 +10,7 @@ use skraft_model::Units;
 use skraft_model::cutlist::Group;
 use skraft_tools::Editor;
 
-use super::{summary_cells, summary_columns, summary_sums, total_value};
+use super::{summary_cells, summary_columns, summary_spans, summary_sums, total_value};
 use crate::kit::paper::{self, Edges, Heading, Table, TableCell, Title};
 use crate::workspaces::common::parts_table::{chip, rows_table, title, title_text};
 
@@ -85,9 +85,11 @@ fn summary_table(editor: &Editor, groups: &[Group], units: &Units) -> Table {
         rows.push(cells);
     }
     let n = headers.len();
+    let spans = summary_spans(2, kinds.len());
     Table {
         title: Some(Title::strong(t!("parts_list.summary"))),
         headers,
+        spans,
         rows,
         align: (0..n).map(|i| if i == 0 { Align::Min } else { Align::Max }).collect(),
         fill: 0,
@@ -132,6 +134,10 @@ mod tests {
                 dims: Some([l, w, t]),
                 paths: (0..n).map(|k| EntityPath::root(Id(1000 + 10 * i as u64 + k as u64))).collect(),
                 elsewhere: 0,
+                layers: 1,
+                counted: None,
+                cut: [if i == 1 { 30.0 } else { 20.0 }, 5.0, 0.0].into(),
+                own_cut: [if i == 1 { 10.0 } else { 0.0 }, 0.0, 0.0].into(),
                 suspect: false,
                 bent: (i == 1).then_some(BentRow { stands: [l, w, t], flat: true }),
                 pending: false,
@@ -140,7 +146,7 @@ mod tests {
             })
             .collect();
         let kind = GroupKind::Material { material: Id(100), name: material.into(), dim: StdDim::Thickness(dim), fit: Fit::Standard };
-        Group { kind, category, cut: None, rows, total: Some(Total::Area(1.2e6)), mass: Some(8.5), cost: Some(42.0) }
+        Group { kind, category, rows, total: Some(Total::Area(1.2e6)), mass: Some(8.5), cost: Some(42.0) }
     }
 
     /// The list's PDF: its pages counted; written where `SKRAFT_PRINT_SAMPLE` says (a folder).

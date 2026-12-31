@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use glam::{DVec2, DVec3};
+use glam::{DMat3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 
 use crate::Mesh;
@@ -24,22 +24,77 @@ pub struct Bent {
 pub struct Flat {
     /// The direction of the lines it is bent about (unit).
     pub axis: DVec3,
+    /// Where its outer side faces on the whole, square to them (unit).
+    pub normal: DVec3,
     /// Its size across them, developed (mm).
     pub developed: f64,
     /// Its size along them (mm).
     pub along: f64,
+    /// By how much it turns from one end to the other (radians): none for an S.
+    pub turn: f64,
 }
 
+/// Which of a part's axes (0 red, 1 green, 2 blue) its length, its width and its thickness lie
+/// along, a bent one read laid flat: what the parts list, the cutting diagrams and « Réorienter »
+/// tell of it (docs/ui/parts-list.md#bent-parts). Its front is the side turned to its
+/// thickness's axis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lie {
+    pub length: usize,
+    pub width: usize,
+    pub thickness: usize,
+}
+
+impl Lie {
+    /// A part that is not bent: its box, by its three axes.
+    pub const STRAIGHT: Lie = Lie { length: 0, width: 1, thickness: 2 };
+}
+
+/// By how much more a bent sheet must face an axis to be taken as facing it rather than the one
+/// before, blue first, then green: an even corner faces two alike.
+const FACING: f64 = 1.01;
+
 impl Flat {
-    /// Does the part's length run along the bend's lines, its width then developed? By the part's
-    /// axes, for the grain to keep its direction; standing on its edge, bent about its blue axis,
-    /// it develops along the longer of the two others. `stands`: its box as it stands.
-    pub fn length_along_bend(&self, stands: [f64; 3]) -> bool {
-        match self.axis.abs().max_position() {
-            0 => true,
-            1 => false,
-            _ => stands[1] > stands[0],
-        }
+    /// How the part lies, by its axes alone, whatever its sizes: bent about its red axis, its
+    /// length is along the bend; else it is the developed size. The nearest axes tell for a bend
+    /// askew to them.
+    pub fn lie(&self) -> Lie {
+        let bend = self.axis.abs().max_position();
+        let faces = self.normal.abs();
+        let [first, second] = [[2, 1], [2, 0], [1, 0]][bend];
+        let thickness = if faces[second] > FACING * faces[first] { second } else { first };
+        let other = 3 - bend - thickness;
+        let [length, width] = if bend == 0 { [bend, other] } else { [other, bend] };
+        Lie { length, width, thickness }
+    }
+
+    /// Does the part's length run along the bend's lines, its width then developed?
+    pub fn length_along_bend(&self) -> bool {
+        self.axis.abs().max_position() == 0
+    }
+
+    /// The same in other axes, `into` going from the part's to them.
+    pub fn seen_in(&self, into: DMat3) -> Flat {
+        let to = |v: DVec3| (into * v).normalize_or(v);
+        Flat { axis: to(self.axis), normal: to(self.normal), ..*self }
+    }
+}
+
+impl Bent {
+    /// The length, width and thickness of the sheet laid flat, by the part's axes ([`Flat::lie`]).
+    pub fn size(&self) -> Option<[f64; 3]> {
+        self.layer_size(1)
+    }
+
+    /// The length, width and thickness of what each of `layers` glued up over one another is cut
+    /// to, all as long as the longest, the farthest out: at the middle of the whole, those outside
+    /// it would be short.
+    pub fn layer_size(&self, layers: u32) -> Option<[f64; 3]> {
+        let f = self.flat?;
+        let thickness = self.thickness / f64::from(layers.max(1));
+        let developed = f.developed + f.turn * (self.thickness - thickness) / 2.0;
+        let [l, w] = if f.length_along_bend() { [f.along, developed] } else { [developed, f.along] };
+        Some([l, w, thickness])
     }
 }
 
@@ -112,7 +167,18 @@ impl Mesh {
     fn laid_flat(&self, skins: &Skins) -> Option<Bent> {
         let s = self.section(skins)?;
         let size = |[lo, hi]: [f64; 2]| hi - lo;
-        Some(Bent { thickness: s.thickness, flat: Some(Flat { axis: s.axis, developed: size(s.across), along: size(s.along) }) })
+        let flat = Flat { axis: s.axis, normal: self.facing(skins), developed: size(s.across), along: size(s.along), turn: s.turn() };
+        Some(Bent { thickness: s.thickness, flat: Some(flat) })
+    }
+
+    /// Where the outer side of these skins faces on the whole (unit; zero when all around).
+    pub(crate) fn facing(&self, skins: &Skins) -> DVec3 {
+        let outer = self.tri_face.iter().enumerate().filter(|(_, f)| skins.side.get(f) == Some(&true));
+        let turned = outer.map(|(t, _)| {
+            let [(a, _), (b, _), (c, _)] = self.corners(t);
+            (b - a).cross(c - a)
+        });
+        turned.sum::<DVec3>().normalize_or_zero()
     }
 
     /// The section of the bent sheet of these skins, laid out along the middle of its thickness;
@@ -240,6 +306,13 @@ impl Mesh {
 }
 
 impl Section {
+    /// By how much the sheet turns from one end to the other (radians).
+    fn turn(&self) -> f64 {
+        let mut along: Vec<(f64, DVec2)> = self.points.iter().map(|p| (p.at, if p.outer { p.n } else { -p.n })).collect();
+        along.sort_by(|a, b| a.0.total_cmp(&b.0));
+        along.windows(2).map(|w| w[0].1.angle_to(w[1].1)).sum::<f64>().abs()
+    }
+
     fn new([axis, x, y]: [DVec3; 3], points: Vec<Point>, thickness: f64, across: [f64; 2], along: [f64; 2]) -> Section {
         // The mesh joins a point to many others, by edges over one another in the section: from
         // each to the next is enough, a little farther than a hole's border puts them.
@@ -451,6 +524,10 @@ mod tests {
     /// Bent one way, then the other: outside on one half, inside on the next.
     #[test]
     fn an_s_adds_its_two_bends() {
+        is(&s_bend(), 18.0, 2.0 * 209.0, 300.0);
+    }
+
+    fn s_bend() -> Solid {
         // About the origin from the angle 0 to 1, 200 to 218; then about a centre past it.
         let u = DVec2::from_angle(1.0);
         let c = u * 418.0;
@@ -464,7 +541,7 @@ mod tests {
             Corner::arc(u * 200.0, -b),
             Corner::new(DVec2::new(200.0, 0.0)),
         ];
-        is(&Solid::new_prism(DVec3::ZERO, &p, 300.0).unwrap(), 18.0, 2.0 * 209.0, 300.0);
+        Solid::new_prism(DVec3::ZERO, &p, 300.0).unwrap()
     }
 
     /// A slot across the whole height cuts the outer skin in two: the sheet is as long as before.
@@ -480,6 +557,36 @@ mod tests {
         let hole = Solid::new_box(DVec3::new(300.0, 30.0, 200.0), DVec3::new(200.0, 60.0, 60.0)).unwrap();
         let s = s.boolean(&hole, BooleanOp::Difference).unwrap();
         is(&s, 19.0, 390.5 * 1.7, 500.0);
+    }
+
+    /// Laminated: every layer as long as the outermost one, along its own middle; all alike in an S.
+    #[test]
+    fn a_layer_is_as_long_as_the_outermost() {
+        for (r, sweep, flat) in [(300.0, 1.57, 200.0), (400.0, 4.0, 0.0), (2000.0, 0.3, 0.0)] {
+            let [l, w, t] = read(&bent(r, 18.0, sweep, flat)).unwrap().layer_size(6).unwrap();
+            let is = |a: f64, b: f64| assert!((a - b).abs() < 1e-3, "{a}, not {b}");
+            is(t, 3.0);
+            is(l.max(w), ((r - 1.5) * sweep + 2.0 * flat).max(500.0));
+            is(l.min(w), ((r - 1.5) * sweep + 2.0 * flat).min(500.0));
+        }
+        assert!(read(&s_bend()).unwrap().flat.unwrap().turn < 1e-3);
+    }
+
+    /// By the axes alone: every way a sheet can stand in them.
+    #[test]
+    fn a_bent_sheet_lies_by_its_axes() {
+        let lie = |axis, normal| {
+            let l = Flat { axis, normal, developed: 1.0, along: 2.0, turn: 0.0 }.lie();
+            [l.length, l.width, l.thickness]
+        };
+        assert_eq!(lie(DVec3::X, DVec3::NEG_Z), [0, 1, 2], "bent across its length");
+        assert_eq!(lie(DVec3::Y, DVec3::Z), [0, 1, 2], "bent along it");
+        assert_eq!(lie(DVec3::NEG_Z, DVec3::Y), [0, 2, 1], "on its edge");
+        assert_eq!(lie(DVec3::X, DVec3::Y), [0, 2, 1], "on its long edge");
+        assert_eq!(lie(DVec3::Z, DVec3::X), [1, 2, 0], "red through it");
+        assert_eq!(lie(DVec3::Y, DVec3::X), [2, 1, 0], "red through it, on its other edge");
+        let even = DVec3::new(-1.0, 0.999, 0.0).normalize();
+        assert_eq!(lie(DVec3::Z, even), [0, 2, 1], "an even corner: green before red");
     }
 
     #[test]

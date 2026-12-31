@@ -37,12 +37,23 @@ pub struct Allowance3 {
 }
 
 impl Allowance3 {
-    fn is_zero(&self) -> bool {
+    pub(crate) fn is_zero(&self) -> bool {
         *self == Allowance3::default()
     }
 
-    fn is_valid(&self) -> bool {
-        allowance(self.length) && allowance(self.width) && allowance(self.thickness)
+    pub(crate) fn is_valid(&self) -> bool {
+        self.to_array().into_iter().all(allowance)
+    }
+
+    /// Along the length, the width and the thickness.
+    pub fn to_array(self) -> [f64; 3] {
+        [self.length, self.width, self.thickness]
+    }
+}
+
+impl From<[f64; 3]> for Allowance3 {
+    fn from([length, width, thickness]: [f64; 3]) -> Self {
+        Allowance3 { length, width, thickness }
     }
 }
 
@@ -639,12 +650,38 @@ pub enum Fit {
 }
 
 impl MaterialSpec {
+    /// What it adds to its parts to cut them, a zero where it adds nothing.
+    pub fn allowances(&self) -> Allowance3 {
+        match self {
+            MaterialSpec::Solid { allowances, .. } => *allowances,
+            MaterialSpec::Sheet { allowances: a, .. } => Allowance3 { length: a.length, width: a.width, thickness: 0.0 },
+            MaterialSpec::Profile { allowance, .. } => Allowance3 { length: *allowance, ..Default::default() },
+            MaterialSpec::Generic => Allowance3::default(),
+        }
+    }
+
+    /// Along which of a part's length, width and thickness an allowance counts: a sheet's
+    /// thickness and a profile's section are bought as they are, a generic material is not cut.
+    pub fn takes_allowance(&self) -> [bool; 3] {
+        match self {
+            MaterialSpec::Solid { .. } => [true, true, true],
+            MaterialSpec::Sheet { .. } => [true, true, false],
+            MaterialSpec::Profile { .. } => [true, false, false],
+            MaterialSpec::Generic => [false; 3],
+        }
+    }
+
+    /// Is what is cut from it glued up in layers, over one another in the part's thickness?
+    pub fn takes_layers(&self) -> bool {
+        matches!(self, MaterialSpec::Solid { .. } | MaterialSpec::Sheet { .. })
+    }
+
     /// The standard a part of `dims` (length, width, thickness along its axes, mm) is cut
     /// from, `tolerance` near (mm: the document's precision), and how it fits: a sheet's
     /// thickness among its thicknesses; a profile's section among its sections, either way
-    /// round; solid wood's smallest rough thickness at least the part's plus its thickness
-    /// allowance — off past its largest.
-    pub fn standard(&self, dims: [f64; 3], tolerance: f64) -> (StdDim, Fit) {
+    /// round; solid wood's smallest rough thickness at least the part's plus the thickness
+    /// allowances, its own and the part's (`own`) — off past its largest.
+    pub fn standard(&self, dims: [f64; 3], own: Allowance3, tolerance: f64) -> (StdDim, Fit) {
         let [_, width, thickness] = dims;
         let near = |a: f64, b: f64| (a - b).abs() <= tolerance;
         match self {
@@ -655,7 +692,7 @@ impl MaterialSpec {
                 None => (StdDim::Thickness(thickness), Fit::Off),
             },
             MaterialSpec::Solid { thicknesses, allowances, .. } => {
-                let rough = thickness + allowances.thickness;
+                let rough = thickness + allowances.thickness + own.thickness;
                 match thicknesses.iter().find(|t| **t >= rough - tolerance) {
                     Some(t) => (StdDim::Thickness(*t), Fit::Standard),
                     None if thicknesses.is_empty() => (StdDim::Thickness(rough), Fit::Undeclared),

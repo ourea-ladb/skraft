@@ -233,8 +233,8 @@ part.
 - **The machining bodies and the blanks are left out.** They are bent too, and their footprints say
   nothing of the sheet. The overflows are therefore read on the shape, and what is cut at the edge is a
   notch of the outline.
-- **The side seen** is the one turned most toward the frame's Z. A part that stands on its edge is seen
-  from the side turned toward its Y.
+- **The side seen** is the one turned toward the axis of its thickness (`Flat::lie`,
+  [Bent parts](../ui/parts-list.md#bent-parts)), or the other one from behind.
 
 **Cost**: about 0.6 s for a panel with six machinings.
 

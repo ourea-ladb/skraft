@@ -93,6 +93,8 @@ pub struct SkraftApp {
     /// A material's box open (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     material_box: Option<crate::workspaces::common::dialogs::material::Dialog>,
     component_box: Option<crate::workspaces::common::dialogs::component::Dialog>,
+    /// The page last chosen in it, where the next one opens.
+    component_page: crate::workspaces::common::dialogs::component::Page,
     /// The confirmation of « Empreindre » (decision 0055).
     imprint: Option<crate::workspaces::modelling::dialogs::imprint::Dialog>,
     /// A coat to delete that sequences lay, waiting for its confirmation: its document, its id,
@@ -404,6 +406,7 @@ impl SkraftApp {
             cutting: None,
             material_box: None,
             component_box: None,
+            component_page: Default::default(),
             imprint: None,
             deleting_coat: None,
             autosave: autosave::Autosave::start(&cc.egui_ctx),
@@ -719,8 +722,9 @@ impl eframe::App for SkraftApp {
         self.print_cutting_dialog(&ctx, frame);
         self.parts_options_dialog(&ctx);
         self.lay_out_dialog(&ctx);
-        self.material_dialog(&ctx);
+        // First: a key closing the material's box opened over it is not its own too.
         self.component_dialog(&ctx);
+        self.material_dialog(&ctx);
         self.imprint_dialog(&ctx);
         self.view_picker_dialog(&ctx);
         for a in actions {

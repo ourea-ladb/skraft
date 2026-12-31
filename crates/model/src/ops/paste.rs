@@ -79,6 +79,8 @@ impl Document {
             face_names_of: 0,
             material: None,
             finish: None,
+            allowances: Default::default(),
+            layers: 1,
             coverings: Default::default(),
             faces: Default::default(),
         };

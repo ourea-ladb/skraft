@@ -160,7 +160,8 @@ fn layout_frame(c: &mut dyn Canvas, r: Rect, numbers: &str, name: &str, count: u
         ..Title::default()
     };
     // The title as a table's without rows: its row and the rule under it.
-    let head = Table { title: Some(title), headers: Vec::new(), rows: Vec::new(), align: Vec::new(), fill: 0, total: false };
+    let head =
+        Table { title: Some(title), headers: Vec::new(), spans: Vec::new(), rows: Vec::new(), align: Vec::new(), fill: 0, total: false };
     head.draw(c, r.left_top(), &[r.width()], 0..0, false, Edges::Within { bottom: false });
     let foot = r.bottom() - FOOT_ROW;
     c.line(&[pos2(r.left(), foot), pos2(r.right(), foot)], Stroke::new(paper::GRID, ink.rule));
@@ -187,6 +188,7 @@ fn legend(bins: &dyn Bins, ctx: &Ctx, k: usize) -> String {
     let told = [
         (!behind.is_empty()).then(|| t!("parts_list.diagram.legend_behind", parts = numbers())),
         rows.iter().any(|r| ctx.hatched(*r).is_some()).then(|| t!("parts_list.diagram.legend_shaped")),
+        rows.iter().any(|r| ctx.glued(*r)).then(|| t!("parts_list.diagram.legend_glued")),
         rows.iter().any(|r| ctx.untold(*r)).then(|| t!("parts_list.diagram.legend_untold")),
     ];
     told.into_iter().flatten().collect::<Vec<_>>().join(paper::SEP)
@@ -226,6 +228,7 @@ fn unplaced_table(summary: &Summary, ctx: &Ctx) -> Table {
             t!("parts_list.column.quantity"),
             t!("parts_list.diagram.reason"),
         ],
+        spans: Vec::new(),
         rows: summary
             .unplaced
             .iter()
@@ -302,6 +305,10 @@ mod tests {
                 dims: Some([l, w, 18.0]),
                 paths: (0..n).map(|k| EntityPath::root(Id(1000 + 10 * i as u64 + k as u64))).collect(),
                 elsewhere: 0,
+                layers: 1,
+                counted: None,
+                cut: Default::default(),
+                own_cut: Default::default(),
                 suspect: false,
                 bent: (i == 0).then_some(skraft_model::cutlist::BentRow { stands: [600.0, 200.0, w], flat: true }),
                 pending: false,
@@ -310,7 +317,7 @@ mod tests {
             })
             .collect();
         let kind = GroupKind::Material { material: Id(100), name: "CP Bouleau".into(), dim: StdDim::Thickness(18.0), fit: Fit::Standard };
-        Group { kind, category: Category::Sheet, cut: None, rows, total: None, mass: None, cost: None }
+        Group { kind, category: Category::Sheet, rows, total: None, mass: None, cost: None }
     }
 
     /// A part of 720 × 560 seen flat, its corner off, a hole through it, a pocket, a place askew;
