@@ -72,12 +72,12 @@ enthält. Dieser Befehl ist auch für eine Komposition verfügbar.
 <!-- src: 67afc8caedac -->
 ## Einen Körper über den “Navigator” anzeigen
 
-<!-- src: f7514eef818e -->
+<!-- src: 35cc7d88c48f -->
 Um die Körper eines geschlossenen Teils aufzulisten, seine Zeile im “Navigator” aufklappen. Bewegen
 Sie den Mauszeiger auf einen Körper, wird er in der Ansicht durch das Teil hindurch angezeigt. Seine
-Füllung zeigt, was er ist: Eine Bearbeitung ist rot, ein Rohling hat das Material des Teils.
-Sichtbare Kanten sind durchgezogen, vom Material verdeckte Kanten gestrichelt. Bei einer Komposition
-wird die Form angezeigt, die sich aus ihr ergibt, bei einem “Profil” nur die Kontur.
+Füllung zeigt, was er ist: Eine Bearbeitung ist rot, ein Rohling grau. Sichtbare Kanten sind
+durchgezogen, vom Material verdeckte Kanten gestrichelt. Bei einer Komposition wird die Form
+angezeigt, die sich aus ihr ergibt, bei einem “Profil” nur die Kontur.
 
 <!-- src: 8043c51757fb -->
 ![Ein Loch, auf dem im “Navigator” der Mauszeiger steht, ist durch die Traverse hindurch zu sehen](../images/de/bodies-05-hover.png)

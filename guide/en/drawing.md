@@ -16,9 +16,13 @@ Click the first button in the ribbon, labeled with the name of the current works
 <!-- src: 5b56732cffae -->
 ![The workspace menu](../images/en/drawing-01-workspace.png)
 
-<!-- src: cb18e51e90ad -->
-The ribbon now has a single tab, “Sheet”, and the 3D view is replaced by a board with all your
-sheets laid out on it.
+<!-- src: d492a790800b -->
+The 3D view is replaced by a board with all your sheets laid out on it. The ribbon has three tabs:
+
+<!-- src: 0a6a6346f607 -->
+- “Sheet”: presentations, views and their style, part marks and parts lists.
+- “Annotate”: [dimensions, text and shapes](annotate.md).
+- “Compose”: group elements to [reuse them elsewhere](annotate.md#compositions).
 
 <!-- src: 5378b3192728 -->
 ![The ribbon of the Drawing workspace](../images/en/drawing-02-ribbon.png)
@@ -26,7 +30,7 @@ sheets laid out on it.
 <!-- src: 7a6ae4fd755a -->
 ## Presentations and sheets
 
-<!-- src: 057d1325f0fa -->
+<!-- src: a24f62ef9d56 -->
 Sheets are organized into presentations. A presentation is a set of sheets for a particular
 audience, such as the workshop or a client, with its own sheet numbers. “New Presentation” creates
 one with an A4 landscape sheet. “New Sheet” adds a sheet to the current presentation, in the same
@@ -73,10 +77,10 @@ view to rename it, or press F2.
 <!-- src: 8a26da7f737f -->
 ## Placing a view
 
-<!-- src: eedd5240b1a2 -->
-1. Choose “New View” in the “View” group, then choose what the view shows: the whole model (“The
-   model”), or the parts you select in the list. Parts that are selected in the 3D view are already
-   selected here.
+<!-- src: 67350a47b5e3 -->
+1. Choose “New View” in the “View” group, then choose what the view shows. If you do not check
+   anything, it shows the whole model. Use [the two lists](#choosing-what-a-view-shows) to keep only
+   some of the parts. Whatever is selected in the 3D view is already checked.
 
 <!-- src: 27cce4a2cbd1 -->
    ![Choosing what the new view shows](../images/en/drawing-03-picker.png)
@@ -88,23 +92,53 @@ view to rename it, or press F2.
 <!-- src: c3f376a78c4e -->
    ![The view follows the pointer](../images/en/drawing-04-place.png)
 
-<!-- src: 235eea3c079e -->
-3. Click to place the view. It is a front view. You can change its direction, scale and name in the
-   entity info.
+<!-- src: c756a644de69 -->
+3. Click to place the view. It is a front view. You can change its direction in [its
+   bar](#adjusting-a-view), and its scale and name in the entity info.
 
 <!-- src: 7e3b1d68599a -->
 On the sheet, a view normally shows only its drawing. When you hover over it with the “Select” tool,
 a dashed frame appears with the name of the view. When the view is selected, the frame is solid and
 shows the name and scale. An empty view always has a pale dashed frame, so that you can find it.
 
+<!-- src: db476f8edae0 -->
+## Choosing what a view shows
+
+<!-- src: eb2c2ded8962 -->
+The dialog has two lists, and the view shows the parts that both lists include:
+
+<!-- src: 45f7c9870e0f -->
+- “In the model”: the modules and parts, as in the navigator.
+- “Part groups”: the groups of the parts list, by material and dimension. Expand a group to include
+  only some of its parts.
+
+<!-- src: 340f5fe0feab -->
+For example, check the left cabinet in one list and the 18 mm plywood in the other to show the 18 mm
+plywood parts of the left cabinet. A list where nothing is checked does not leave anything out. At
+the end of a row, “5 of 11” counts the parts that the other list lets through.
+
+<!-- src: 7f4a38795b7c -->
+To show a module without its back panel, check the module, expand it, then uncheck the back panel.
+
+<!-- src: 559d0e6385df -->
+The sentence below the lists tells you what the view will show. If you check a module or a group,
+the view follows the model: any part you add to it later appears in the view. If you check parts one
+by one, the view only ever shows those parts.
+
+<!-- src: a970831f8a94 -->
+When you check a single module or a single part, “Along its own axes” shows it straight, while “As
+placed” leaves it turned as it is in the model.
+
+<!-- src: 716357785271 -->
+To change what a view shows, click “Contents” in its entity info. The dialog opens again.
+
 <!-- src: c2b9923053a4 -->
 ## Projected views
 
-<!-- src: 6c3cdb9beaab -->
-Select a base view in parallel projection, then choose “Projected View”. Move the pointer to one
-side of the view to preview the view projected on that side, with a dashed frame and aligned with
-the base view. Click to place it. Click again to place others, and press Space when you have
-finished.
+<!-- src: 69a2b5412773 -->
+Select a base view, then choose “Projected View”. Move the pointer to one side of the view to
+preview the view projected on that side, with a dashed frame and aligned with the base view. Click
+to place it. Click again to place others, and press Space when you have finished.
 
 <!-- src: b07de69ebf65 -->
 ![The top view, below the front view](../images/en/drawing-05-project.png)
@@ -116,6 +150,11 @@ dashed lines.
 
 <!-- src: a58bdcd9ff96 -->
 ![Three views of the drilled block](../images/en/drawing-06-views.png)
+
+<!-- src: d39815ff5bf6 -->
+The base view must be a straight view: front, top or another side. You cannot project anything from
+a view that is isometric, in perspective or turned by hand. Once a view has projected views, it
+stays straight.
 
 <!-- src: 9bf827a6fdcf -->
 ## The style of a view
@@ -140,6 +179,10 @@ A view has a white background, which hides anything under it. To see a border, a
 view that it overlaps, select “Transparent background” in the entity info of the view. A new
 projected view uses the same background as its base view.
 
+<!-- src: 6d810dd94714 -->
+In the same place, check “Border” to draw a line on [the frame](#the-frame) of the view. “Line” sets
+its thickness. The border follows the frame when its size changes.
+
 <!-- src: 48cecd9acb96 -->
 **Tangent edges** are the edges between a round and the faces it joins. They are drawn as thin gray
 lines, so that they do not look like sharp edges. A tangent edge seen edge-on is still part of the
@@ -151,27 +194,148 @@ as its base view.
 <!-- src: c4869e5797d2 -->
 ![The front view of a block with rounded vertical edges: the tangent edges are thin lines](../images/en/drawing-13-tangent-edges.png)
 
-<!-- src: 76c787ebd9ea -->
-## Framing a view
+<!-- src: bfa40f8be562 -->
+### Center lines
 
-<!-- src: cb888e58c802 -->
-Choose “Frame View”, or double-click a view, to adjust what is visible inside its frame. The frame
-itself does not move. Drag to rotate the image, and use the wheel to zoom. Hold Shift and drag to
-move the viewpoint. The other mouse buttons and the trackpad work as they do in the 3D view,
-according to your navigation style (see [The view](view.md)): orbiting rotates the image, and panning
-shifts it. The right button also shifts the image, unless your style already uses it for something
-else. Use the bar at the bottom to return to a standard direction, in parallel or perspective
-projection. “Show All” adjusts the scale to fit the content in the frame, while “Fit Frame” adjusts
-the frame to fit the content. Click “Confirm” or press Enter to apply the changes, or click “Cancel”
-or press Esc to leave the view as it was. On a projected view, “Frame View” opens its base view.
+<!-- src: 4230235468ff -->
+“Center lines”, in the entity info of a view, draws the axis of each hole. You see a cross on a hole
+that faces you, and a line along a hole seen from the side if the view shows hidden edges. Isometric
+and perspective views do not show center lines.
 
-<!-- src: b913725f65bb -->
-A selected view has grips at the corners of its frame. Drag a grip to crop the view without moving
-the image. Hold Shift while you drag to change the scale instead: it snaps to the nearest standard
-scale.
+<!-- src: cbb78ced7854 -->
+## Adjusting a view
 
-<!-- src: 8b7006621e8c -->
-![The front view, rotated in “Frame View”](../images/en/drawing-08-frame.png)
+<!-- src: 8c7cd9242d0a -->
+Select a view to display its bar. These buttons take effect right away:
+
+<!-- src: 526261c2df32 -->
+- The directions, with the same icons as in the 3D view.
+- Perspective or parallel projection.
+- “Show All” and “Fit Frame”, when [the frame](#the-frame) is free.
+
+<!-- src: 16374395ffaf -->
+If other views are projected from this one, only the straight directions are available, without
+perspective. A projected view has no bar, because it follows its base view.
+
+<!-- src: 564769f2e331 -->
+### Orienting a view with the mouse
+
+<!-- src: cbc6ec240774 -->
+Click “Orient” in the bar to control the view with the mouse. You can also double-click the view, or
+choose “Orient View” in the ribbon. The view turns in place, and its projected views, part marks and
+dimensions follow. The rest of the sheet fades.
+
+<!-- src: 2f5d35df0c72 -->
+![A view turned on the sheet, with its bar and the rest of the sheet faded](../images/en/drawing-08-frame.png)
+
+<!-- src: 1374138c1a4b -->
+- Drag on the view to turn it. If it has projected views, it does not turn: dragging moves its
+  content within the frame instead.
+- Use the wheel to make it larger or smaller.
+- Drag with the right button to move its content within the frame.
+- Hold Shift and drag to move the viewpoint.
+
+<!-- src: 955b3e3cf29d -->
+The other mouse buttons and the trackpad work as they do in the 3D view, according to your
+navigation style (see [The view](view.md)). When the pointer is outside the view, the wheel still
+zooms the sheet.
+
+<!-- src: 0bf0993bad3b -->
+To finish, click “Orient” again, press Enter or Esc, or click outside the view. There is nothing to
+confirm, and you can undo each gesture separately. If you double-click a projected view, you orient
+its base view.
+
+<!-- src: f13d0250ba36 -->
+### The frame
+
+<!-- src: 17086d6a9602 -->
+In the entity info of a view, “Frame” is either “Automatic” or “Free”.
+
+<!-- src: 08c9930f0c6e -->
+- “Automatic” is the default. The frame always surrounds what the view shows, and adapts when you
+  turn or enlarge the view. “Margin” is the space left around the content: 2 mm for a new view.
+- “Free” turns the frame into a fixed window. This happens when you drag one of the grips at its
+  corners, or when you move its content. Use it to show only a detail.
+
+<!-- src: e95bb6c7a66c -->
+In the bar, “Show All” keeps this frame and changes the scale so that everything fits in it. “Fit
+Frame” keeps the scale and makes the frame automatic again.
+
+<!-- src: d7afe3a59bfc -->
+### The scale
+
+<!-- src: 5f98251aa0d8 -->
+The “Scale” of a view changes smoothly when you use the wheel, or when you hold Shift and drag a
+grip. To set an exact scale, type it in the entity info ("1:7.5") or choose a standard scale from
+the list in the field. The scale you see is always exact. A perspective view has “No scale”.
+
+<!-- src: 1355bf931c84 -->
+## Exploding a view
+
+<!-- src: 2e5d616c92e8 -->
+“Explode”, in the entity info of a view, moves its parts away from each other to show how they fit
+together. The model itself does not change. At 0, the view is not exploded. This setting only
+appears if the view shows at least two parts.
+
+<!-- src: bc75e395dec0 -->
+![The exploded shelf unit, with its part marks and its parts list](../images/en/layout-03-exploded.png)
+
+<!-- src: 56d1d471c0d2 -->
+Click the link at the end of the slider (“Set each axis separately”) to get one slider for each
+axis, X, Y and Z. You can then move the parts apart in height only, for example. A bought part or
+module stays in one piece.
+
+<!-- src: 382079766d78 -->
+A dimension between two parts that have moved apart disappears, because its value would be wrong. It
+comes back when “Explode” is at 0.
+
+<!-- src: 7fe819cb4788 -->
+## Marking the parts
+
+<!-- src: cf185ddde1ea -->
+“Part Marks”, in the “Parts” group, places the number of each part around the selected view, with a
+line leading to the part. These are the numbers of the [parts list](parts.md#numbering-the-parts).
+They are updated when the model changes.
+
+<!-- src: 15c529fa9b00 -->
+![The entity info of part marks](../images/en/layout-04-marks.png)
+
+<!-- src: 55199a5e8fa6 -->
+Click a mark to select all the marks of the view. Their entity info has these settings:
+
+<!-- src: 852f17e92102 -->
+- “Text”: “Number”, or “Number and name”.
+- “One per part”: a single mark for all the instances of a part, instead of one on each of them.
+- “Color”: fill the bubble with the color of the material.
+- “Groups”: only keep the marks of some groups of the parts list.
+- “Size”: the height of the text on paper, 3 mm by default.
+
+<!-- src: 6efe49eede83 -->
+Drag a bubble to move it. “Reposition” puts all the bubbles back in their automatic positions.
+
+<!-- src: b574ac246066 -->
+If two different parts in the view have the same number, the entity info tells you: “Duplicates”.
+Click the button next to it to number the parts continuously through the whole list.
+
+<!-- src: 565097ea5af9 -->
+## Placing the parts list
+
+<!-- src: 4e1c6e94dee5 -->
+“Parts List”, in the “Parts” group, places a table of the parts shown in the selected view, with the
+same numbers as its part marks. Click the sheet to place the top left corner of the table.
+
+<!-- src: bf6a968400fa -->
+In its entity info, “Columns” sets which columns appear. “By group” makes one table for each group
+of the parts list (a material and its thickness), and “Groups” only keeps some of the groups.
+
+<!-- src: f09d3810e8e3 -->
+A view, its dimensions, its part marks and its parts list belong together. When you select one of
+them, dashed lines surround the others. “Contents”, in the entity info of any of them, changes the
+parts of the view, and all the others are updated.
+
+<!-- src: b43b650b42cc -->
+To get a sheet with its views, dimensions, part marks and parts list all at once, start from the
+[parts list](parts.md#laying-out).
 
 <!-- src: 532ff67f4d70 -->
 ## Printing

@@ -78,11 +78,12 @@ the tool. It applies to every tool that selects parts.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: c7b8f0425508 -->
+<!-- src: 9e9e2f88db54 -->
 - If there is a guide near the pointer, a click selects the guide rather than the part under it.
 - Inside the part you have opened, clicking and dragging a rectangle work the same way, but select
   its bodies, both blanks and machinings ([Grouping and ungrouping](bodies.md)).
-- “Select All” (⌘A) selects everything at the level you have opened ([Editing](editing.md)).
+- “Select All” (⌘A) selects everything at the level you have opened ([Editing](editing.md)). It is
+  also in the menu of the “Selection” group: click the name of the group, below the buttons.
 - Changing the “Selection” option clears the selection.
 
 <!-- src: 77c43a270dc4 -->

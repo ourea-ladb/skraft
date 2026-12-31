@@ -19,13 +19,16 @@ Palette”](palette.md).
 <!-- src: ec068d16be2e -->
 ![The “File” menu](../images/en/files-02-menu.png)
 
-<!-- src: 0b80b4b83e8e -->
+<!-- src: 904ff26175fe -->
 - “New” opens an empty document in a new tab.
 - “Open” opens a Skraft file (`.skraft`).
 - “Import” opens a STEP file, a format that CAD software can read, or a SketchUp file (`.skp`),
   including its modules. Anything hidden in SketchUp, either directly or by its tag, is also hidden
   in Skraft. You can show it from the “Navigator” (see [The view](view.md)). It is not counted in
-  the “Parts list” as long as it stays hidden.
+  the “Parts list” as long as it stays hidden. The allowances, the number of layers and the
+  “Symmetric” setting given to a part in OpenCutList are imported with it. As in OpenCutList, the
+  largest dimension of a part becomes its length and the smallest its thickness, unless its axes are
+  locked there. You can change them afterward with “Reorient”.
 - “Save” and “Save As” save the document to a `.skraft` file.
 - “Close Tab” closes the document. If it has unsaved changes, Skraft offers to save them.
 - “About Skraft” shows the version and the license, and “User Guide” opens this guide.

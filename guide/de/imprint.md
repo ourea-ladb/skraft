@@ -10,11 +10,11 @@ eingearbeitet wird, Teil **B** das Teil, dessen Form eingeprägt wird.
 <!-- src: aab31af6e6e6 -->
 In diesem Beispiel ragt ein Boden 10 mm tief in eine Korpusseite.
 
-<!-- src: f426e863e1d6 -->
-1. “Einprägen” auf der Registerkarte “Zusammenstellen” in der Gruppe “Komponenten” wählen.
+<!-- src: f0ce2caf008b -->
+1. “Einprägen” auf der Registerkarte “Zusammenstellen” in der Gruppe “Verbinden” wählen.
 
-<!-- src: 15ce62d9399e -->
-   ![“Einprägen” in der Gruppe “Komponenten” des Menübands](../images/de/imprint-01-tool.png)
+<!-- src: f89a90ac1ee8 -->
+   ![“Einprägen” in der Gruppe “Verbinden” des Menübands](../images/de/imprint-01-tool.png)
 
 <!-- src: 1a2887450a1d -->
 2. Teil A anklicken, in das das andere hineinragt, hier die Korpusseite.
@@ -74,6 +74,9 @@ Soll eine Form ein für alle Mal und ohne Verknüpfung eingearbeitet werden, ver
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen
 
-<!-- src: e5b575163152 -->
+<!-- src: bd865dc2f2f2 -->
+- Das “Spiel in der Tiefe” wird nur in der Richtung hinzugefügt, in der Teil B eindringt. Reicht der
+  Abdruck auch bis an eine Schmalfläche, erhält das Ende gegenüber dieser Schmalfläche das “Spiel
+  der Öffnung”.
 - “Einprägen” arbeitet nur mit ganzen Teilen. In einem geöffneten Teil ist das Werkzeug nicht
   verfügbar, weil sich dort nur Körper auswählen lassen.

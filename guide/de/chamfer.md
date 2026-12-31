@@ -19,9 +19,9 @@ ist standardmäßig nicht belegt.
 <!-- src: e01b6cb062a1 -->
    ![“Anfasen” in der Gruppe “Umgestalten” des Menübands](../images/de/chamfer-01-tool.png)
 
-<!-- src: b1864628e8a3 -->
-2. Die Kanten anklicken, die angefast werden sollen. Ein Doppelklick auf eine Kante wählt auch alle
-   Kanten aus, die sie ohne Knick fortsetzen.
+<!-- src: 80184cadaefb -->
+2. Die Kanten anklicken, die angefast werden sollen. Ein Klick wählt auch die Kanten aus, die die
+   angeklickte Kante ohne Knick fortsetzen.
 3. Den Abstand eingeben, hier `10`, und mit der Eingabetaste bestätigen. Das Ergebnis ist als
    Vorschau zu sehen, bevor es angewendet wird.
 4. Die Fase mit der Eingabetaste anwenden.
@@ -29,12 +29,18 @@ ist standardmäßig nicht belegt.
 <!-- src: 51c195b40641 -->
    ![Die Tischplatte mit angefasten Enden](../images/de/chamfer-02-chamfered.png)
 
-<!-- src: 336891a4c843 -->
+<!-- src: 7448a814a18c -->
+Wenn Sie den Mauszeiger auf eine Kante bewegen, leuchten alle Kanten auf, die ein Klick auswählen
+würde. Um nur eine einzige Kante auszuwählen oder aus der Auswahl zu entfernen, sie bei gedrückter
+Umschalttaste anklicken.
+
+<!-- src: d047d7620dc6 -->
 Alle ausgewählten Kanten müssen zum selben Teil gehören oder, in einem geöffneten Teil, zum selben
 Körper. Die Fase lässt sich später ändern. Öffnen Sie dazu das Teil: In den Elementinfos der Fase
 können Sie den Abstand ändern oder über “Bearbeiten” andere Kanten auswählen. Ein Doppelklick auf
 die Fase bietet außerdem “Fase bearbeiten” an sowie “Körper … bearbeiten”, um an den angefasten
-Körper selbst zu gelangen.
+Körper selbst zu gelangen. Während der Bearbeitung übernimmt ein Klick außerhalb des gestrichelten
+Rahmens oder die Eingabetaste die Änderungen und schließt die Fase. Esc verwirft sie.
 
 <!-- src: 6ee82696f5f4 -->
 Sollen die Kanten wieder scharf werden, das Teil öffnen, mit der rechten Maustaste auf die Fase
@@ -68,9 +74,9 @@ für die nächste Verwendung gespeichert.
 3. **“Geltungsbereich”: “Nur diese”**: Nur die angeklickte Instanz ändert sich. Sie wird zu einem
    eigenen Teil.
 
-<!-- src: cd8a6e484f82 -->
-Hat ein Teil nur eine Instanz, wird der “Geltungsbereich” nicht angezeigt. In einem geöffneten Teil
-gilt der Geltungsbereich, der in der linken Karte für dieses Teil eingestellt ist.
+<!-- src: 57504a587714 -->
+Hat ein Teil nur eine Instanz, ist der “Geltungsbereich” ausgegraut. In einem geöffneten Teil gilt
+der Geltungsbereich, der in der linken Karte für dieses Teil eingestellt ist.
 
 <!-- src: 033ee144f2c9 -->
 ## Tasten
@@ -78,14 +84,16 @@ gilt der Geltungsbereich, der in der linken Karte für dieses Teil eingestellt i
 <!-- src: f727f17f62bf -->
 Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 
-<!-- src: 04eaa003366d -->
+<!-- src: a6b6a98809dd -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
-| Kanten auswählen | Klick | Eine Kante hinzufügen oder eine bereits ausgewählte Kante entfernen |
-| Kanten auswählen | Doppelklick | Die Kante und alle Kanten auswählen, die sie ohne Knick fortsetzen |
+| Kanten auswählen | Klick | Eine Kante und die Kanten, die sie fortsetzen, hinzufügen oder, wenn sie bereits ausgewählt sind, entfernen |
+| Kanten auswählen | Umschalt + Klick | Eine einzige Kante hinzufügen oder entfernen |
 | Kanten auswählen | Cmd kurz drücken | Den “Geltungsbereich” auf “Nur diese” umschalten und zurück |
 | Kanten auswählen | Eingabe | Die Fase anwenden |
 | Kanten auswählen | Esc | Die Auswahl aller Kanten aufheben |
+| Fase bearbeiten | Eingabe, Klick außerhalb des Rahmens | Die Änderungen übernehmen |
+| Fase bearbeiten | Esc | Die Änderungen verwerfen |
 
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen

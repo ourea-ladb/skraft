@@ -10,11 +10,11 @@ out, and part **B** is the part whose shape is imprinted.
 <!-- src: aab31af6e6e6 -->
 In this example, a shelf goes 10 mm into an upright.
 
-<!-- src: f426e863e1d6 -->
-1. In the “Compose” tab, “Components” group, choose “Imprint”.
+<!-- src: f0ce2caf008b -->
+1. In the “Compose” tab, “Joints” group, choose “Imprint”.
 
-<!-- src: 15ce62d9399e -->
-   ![“Imprint” in the ribbon's “Components” group](../images/en/imprint-01-tool.png)
+<!-- src: f89a90ac1ee8 -->
+   ![“Imprint” in the ribbon's “Joints” group](../images/en/imprint-01-tool.png)
 
 <!-- src: 1a2887450a1d -->
 2. Click part A, which the other part goes into: the upright.
@@ -73,6 +73,8 @@ instead.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: e5b575163152 -->
+<!-- src: bd865dc2f2f2 -->
+- The “Depth clearance” is only added in the direction in which part B goes in. If the imprint also
+  opens onto an edge, the end opposite that edge gets the “Opening clearance”.
 - “Imprint” works on whole parts. The tool is not available while a part is open, because you can
   only select its bodies.

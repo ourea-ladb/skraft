@@ -125,10 +125,11 @@ für die nächste Verwendung gespeichert.
    ist. Das ist die Standardeinstellung.
 8. **“Zentriert”**: Beide Enden verschieben sich um das gleiche Maß, in entgegengesetzte Richtungen.
 
-<!-- src: da5c542216c3 -->
-Hat das Teil mehrere Instanzen, erscheint zusätzlich die Option “Geltungsbereich”. “Alle Instanzen”
-streckt das Teil selbst, sodass sich alle seine Instanzen ändern. “Nur diese” streckt nur die
-ausgewählten Instanzen, die dadurch zu einem eigenen Teil werden.
+<!-- src: c677f1b8f83d -->
+Hat das Teil mehrere Instanzen, legt der “Geltungsbereich” fest, welche sich ändern. “Alle
+Instanzen” streckt das Teil selbst, sodass sich alle seine Instanzen ändern. “Nur diese” streckt nur
+die ausgewählten Instanzen, die dadurch zu einem eigenen Teil werden. Hat das Teil nur eine Instanz,
+ist die Option ausgegraut.
 
 <!-- src: 033ee144f2c9 -->
 ## Tasten

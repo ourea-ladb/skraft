@@ -67,12 +67,12 @@ This command is also available for a composition.
 <!-- src: 67afc8caedac -->
 ## Seeing a body from the “Navigator”
 
-<!-- src: f7514eef818e -->
+<!-- src: 35cc7d88c48f -->
 When a part is closed, expand its row in the “Navigator” to list its bodies. Hover over a body to
 see it through the part in the view. It is filled with a color that shows what it is: red for a
-machining, the material of the part for a blank. Its edges are solid where they are visible, and
-dashed where material hides them. For a composition, you see the resulting shape. For a “Profile”,
-you only see its outline.
+machining, gray for a blank. Its edges are solid where they are visible, and dashed where material
+hides them. For a composition, you see the resulting shape. For a “Profile”, you only see its
+outline.
 
 <!-- src: 8043c51757fb -->
 ![Hovering over a hole in the “Navigator” shows it through the rail](../images/en/bodies-05-hover.png)

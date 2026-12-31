@@ -99,13 +99,13 @@ dem Punkt. Um die Neigung zu ändern, ziehen Sie den Punkt:
 <!-- src: c833ff3420b2 -->
 ### Verjüngung nachträglich ändern
 
-<!-- src: 02dbb361897a -->
+<!-- src: 38806e331433 -->
 Die Verjüngung lässt sich später ändern. Öffnen Sie dazu das Teil: In den Elementinfos der
 Verjüngung können Sie den Winkel oder den Einzug ändern oder über “Bearbeiten” andere Flächen
 auswählen. Ein Doppelklick auf die Verjüngung bietet außerdem “Verjüngung bearbeiten” an sowie
-“Körper … bearbeiten”, um an den geneigten Körper selbst zu gelangen. Während der Bearbeitung genügt
-ein Klick ins Leere außerhalb des gestrichelten Rahmens, um die Verjüngung zu bestätigen und zu
-schließen.
+“Körper … bearbeiten”, um an den geneigten Körper selbst zu gelangen. Während der Bearbeitung
+übernimmt ein Klick außerhalb des gestrichelten Rahmens oder die Eingabetaste die Änderungen und
+schließt die Verjüngung. Esc verwirft sie.
 
 <!-- src: af389ccb4df8 -->
 Sollen die Flächen wieder gerade werden, das Teil öffnen, mit der rechten Maustaste auf die
@@ -145,11 +145,12 @@ für die nächste Verwendung gespeichert.
 3. **“Einzug”** (oder **“Winkel”**): Der Wert der Neigung. `×` setzt ihn auf 2 mm (oder 3°) zurück.
 4. **“max. 35°”**, zum Beispiel: Die stärkste mögliche Neigung. Ein Klick übernimmt sie.
 
-<!-- src: 9c814576de4b -->
+<!-- src: cb4fbd07a550 -->
 Hat das Teil mehrere Instanzen, legt der **“Geltungsbereich”** fest, welche sich ändern. “Alle
 Instanzen” (Standard) verjüngt das Teil selbst. “Nur diese” ändert nur die angeklickte Instanz, die
-dadurch zu einem eigenen Teil wird. In einem geöffneten Teil gilt der “Geltungsbereich”, der in der
-linken Karte für dieses Teil eingestellt ist.
+dadurch zu einem eigenen Teil wird. Hat das Teil nur eine Instanz, ist die Option ausgegraut. In
+einem geöffneten Teil gilt der “Geltungsbereich”, der in der linken Karte für dieses Teil
+eingestellt ist.
 
 <!-- src: 033ee144f2c9 -->
 ## Tasten
@@ -157,7 +158,7 @@ linken Karte für dieses Teil eingestellt ist.
 <!-- src: f727f17f62bf -->
 Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 
-<!-- src: 9aebdc1281cd -->
+<!-- src: a459be8ebbd4 -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
 | Feste Fläche auswählen | Klick | Die feste Fläche auswählen |
@@ -172,6 +173,8 @@ Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 | Flächen auswählen | Cmd kurz drücken | Den “Geltungsbereich” auf “Nur diese” umschalten und zurück |
 | Flächen auswählen | Eingabe | Die Verjüngung anwenden |
 | Flächen auswählen | Esc | Die Auswahl der zu neigenden Flächen aufheben, danach die der festen Fläche |
+| Verjüngung bearbeiten | Eingabe, Klick außerhalb des Rahmens | Die Änderungen übernehmen |
+| Verjüngung bearbeiten | Esc | Die Änderungen verwerfen |
 
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen

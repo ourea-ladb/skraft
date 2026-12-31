@@ -8,13 +8,13 @@ The other pages of this guide refer to the areas of the window shown here. In th
 <!-- src: 334881b2ac47 -->
 ![The Skraft window with its areas numbered](../images/en/screen-01-window.png)
 
-<!-- src: e102bc252878 -->
+<!-- src: 09c4a821e043 -->
 1. **The ribbon.** The workspaces are on the left: “Modeling” to draw, “Parts list” to count the
-   parts and “Drawing” to prepare sheets for printing. On the right are the “Build”, “Compose” and
-   “Inspect” tabs, where the tools are arranged in groups such as “Draw”, “Manipulate” and
-   “Reshape”. The active tool is highlighted. If you cannot see it, the place where it is found is
-   highlighted instead: the name of the group if the tool is only in the group's menu, or the name
-   of the tab if another tab is open.
+   parts and “Drawing” to prepare sheets for printing. On the right are the “Build”, “Compose”,
+   “Inspect” and “Export” tabs, where the tools are arranged in groups such as “Draw”, “Manipulate”
+   and “Reshape”. The active tool is highlighted. If you cannot see it, the place where it is found
+   is highlighted instead: the name of the group if the tool is only in the group's menu, or the
+   name of the tab if another tab is open.
 2. **The tool options.** These are the settings of the active tool, so they change when you change
    tools. For the “Cuboid”, they include the “Offset” and the “Fillet”. If the window is too narrow
    to show all the options, the remaining ones move to the "»" menu at the end of the bar.
@@ -36,8 +36,8 @@ The other pages of this guide refer to the areas of the window shown here. In th
 10. **The remote control icon.** It is pale when remote control is off. Click it to open a menu
     where you can turn remote control on for a script or an [AI assistant](ai-assistant.md) (see
     [Remote control](advanced.md#remote-control)).
-11. **The “Preferences”.** The settings of the app, in six tabs: “General”, “Model”, “Navigation”,
-    “Interface”, “Rendering” and “Shortcuts”.
+11. **The [“Preferences”](preferences.md).** The settings of the app, in six tabs: “General”,
+    “Model”, “Navigation”, “Interface”, “Rendering” and “Shortcuts”.
 
 <!-- src: 9023fd36bcdc -->
 The **view** in the middle shows the model in 3D with its three axes: red, green and blue (the

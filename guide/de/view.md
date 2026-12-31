@@ -1,10 +1,10 @@
 <!-- src: c5c9205c85a9 -->
 # Die Ansicht
 
-<!-- src: ee229a7f241f -->
+<!-- src: fba0aadc9421 -->
 Die Ansicht zeigt das Modell in 3D. Mit der Maus oder dem Trackpad können Sie rotieren, zoomen und
-schwenken. Welche Gesten dafür gelten, hängt vom Navigationsstil ab, der in den “Einstellungen”
-gewählt ist.
+schwenken. Welche Gesten dafür gelten, hängt vom Navigationsstil ab, der in den
+[“Einstellungen”](preferences.md#navigation) gewählt ist.
 
 <!-- src: 3100d593f6b8 -->
 ## Rotieren, zoomen, schwenken
@@ -165,10 +165,10 @@ das ein, was noch sichtbar ist.
 <!-- src: 2d44fa87c923 -->
 ## Kombiniertes Ergebnis anzeigen
 
-<!-- src: 132bacbc9e03 -->
-In einem geöffneten Teil sind die [Körper](bodies.md) transparent: die Rohlinge sehr hell, die
-Bearbeitungen rot. So lassen sie sich gut auswählen, aber das fertige Teil ist schlecht zu erkennen.
-Das Beispiel zeigt ein Brett mit einer Tasche und einer Nut.
+<!-- src: 700954170e7c -->
+In einem geöffneten Teil sind die [Körper](bodies.md) transparent: die Rohlinge hellgrau, die
+Bearbeitungen rot, unabhängig vom Material des Teils. So lassen sie sich gut auswählen, aber das
+fertige Teil ist schlecht zu erkennen. Das Beispiel zeigt ein Brett mit einer Tasche und einer Nut.
 
 <!-- src: 7dcb542ae75f -->
 ![Die Körper des geöffneten Bretts](../images/de/view-09-bodies.png)
@@ -195,12 +195,13 @@ Einstellung wird mit dem Dokument gespeichert.
 Folgende Befehle befinden sich in der Ansichtsleiste unter ▾ und in der
 [“Befehlspalette”](palette.md):
 
-<!-- src: 4b17a6cfed1b -->
+<!-- src: 8288d7f79166 -->
 - “Raster” zeigt ein Raster auf dem Boden an.
 - “Achsen” blendet die Achsen ein oder aus.
 - “Hilfslinien” blendet die Hilfslinien ein oder aus.
 - “Silhouetten” zeichnet die sichtbare Kontur gekrümmter Flächen, zum Beispiel der Mantelfläche
   eines Zylinders.
+- “Schatten” beleuchtet das Modell wie von der Sonne, mit den Schatten, die es wirft.
 
 <!-- src: 5f4c60a784f6 -->
 **Tangentiale Kanten** liegen zwischen zwei Flächen, die ohne Knick ineinander übergehen, zum
@@ -216,6 +217,20 @@ Kanten” gewählt: “Sichtbar” (wie die anderen Kanten), “Abgeschwächt”
 Auch bei “Ausgeblendet” bleiben sie überall dort abgeschwächt sichtbar, wo das Modell transparent
 ist, also an den Körpern eines geöffneten Teils und in der “Röntgenansicht”. Sonst wäre die Form
 einer Abrundung nicht mehr zu erkennen. Die Einstellung wird mit dem Dokument gespeichert.
+
+<!-- src: dd05b882a3a4 -->
+**Schatten** lassen ein offenes Möbelstück plastischer wirken. Die Tiefe eines Fachs oder der
+Überstand einer Platte ist auf einen Blick zu erkennen. Die Sonne steht fest vor dem Modell, etwas
+rechts und weiter oben. Die Schatten bewegen sich deshalb nicht, wenn Sie die Ansicht drehen. Die
+Kanten erhalten dabei die Farbe ihres Teils, nur dunkler.
+
+<!-- src: b0ee3559da5f -->
+![Ein offener Korpus mit eingeschalteten “Schatten”](../images/de/shadows-01-cabinet.png)
+
+<!-- src: 06ed1bb0146a -->
+Was ein Schnitt entfernt, wirft keinen Schatten mehr. Was transparent zu sehen ist
+(“Röntgenansicht”, die Körper eines geöffneten Teils), wirft ebenfalls keinen. Die Einstellung wird
+mit dem Dokument gespeichert.
 
 <!-- src: 7b7f67863420 -->
 **Das Raster** liegt auf dem Boden des Elements, das Sie gerade bearbeiten. Es umgibt die
@@ -259,10 +274,15 @@ erscheinen transparent und lassen sich wie alle anderen anklicken.
 <!-- src: b2b3e521cfae -->
 ![Der ausgeblendete Zylinder, jetzt transparent dargestellt](../images/de/view-06-show-hidden.png)
 
-<!-- src: a26aaaa9fa36 -->
+<!-- src: 534e2dbb985e -->
 Um ein Teil wieder einzublenden, es mit “Löschen” bei gedrückter Umschalttaste anklicken. Schon wenn
 Sie den Mauszeiger bei gedrückter Umschalttaste auf das Teil bewegen, sieht es so aus wie nach dem
-Einblenden. “Alles einblenden” macht alle Teile wieder sichtbar.
+Einblenden. “Alles einblenden” macht alle Teile auf einmal wieder sichtbar. Der Befehl befindet sich
+in der Ansichtsleiste unter ▾ und in der [“Befehlspalette”](palette.md). Ist nichts ausgeblendet,
+ist er ausgegraut.
+
+<!-- src: efd63486c3e3 -->
+![“Alles einblenden” in der Ansichtsleiste unter ▾](../images/de/view-15-show-all.png)
 
 <!-- src: 1b6dbf5dae1a -->
 ## Menü eines Teils

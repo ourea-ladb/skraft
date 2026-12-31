@@ -94,11 +94,12 @@ is too short. Drag the dot to change the slope:
 <!-- src: c833ff3420b2 -->
 ### Editing the taper
 
-<!-- src: 02dbb361897a -->
+<!-- src: 38806e331433 -->
 You can edit the taper later. Open the part to find it, then change its angle or inset in the entity
 info, or click “Edit” there to change the selected faces. You can also double-click the taper and
 choose “Edit the Taper”, or “Edit the Body” to get to the body it tilts. While you edit the taper,
-click an empty area outside the dashed frame to confirm and close it.
+click outside the dashed frame or press Enter to apply the changes and close it. Press Esc to
+discard them.
 
 <!-- src: af389ccb4df8 -->
 To restore the straight faces, open the part, right-click the taper and choose “Remove the Taper”.
@@ -135,11 +136,11 @@ the tool.
 3. **“Inset”** (or **“Angle”**): the value of the slope. Click `×` to reset it to 2 mm (or 3°).
 4. **“35° max”**, for example: the steepest slope that can be built. Click it to use it.
 
-<!-- src: 9c814576de4b -->
+<!-- src: cb4fbd07a550 -->
 If the part has several instances, **“Scope”** sets which of them change. “All Instances” (the
 default) tapers the part itself. “This One” only changes the instance you click, which becomes a
-separate part. When a part is open, the tool uses the “Scope” of that part, which is in the card on
-the left.
+separate part. “Scope” is grayed out if the part has only one instance. When a part is open, the
+tool uses the “Scope” of that part, which is in the card on the left.
 
 <!-- src: 033ee144f2c9 -->
 ## Keys
@@ -147,7 +148,7 @@ the left.
 <!-- src: f727f17f62bf -->
 The alternate key is Cmd on a Mac and Alt on other systems.
 
-<!-- src: 9aebdc1281cd -->
+<!-- src: a459be8ebbd4 -->
 | Step | Key | Effect |
 |---|---|---|
 | Selecting the fixed face | Click | Select the fixed face |
@@ -162,6 +163,8 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 | Selecting faces | Tap Cmd | Switch the “Scope” to or from “This One” |
 | Selecting faces | Enter | Apply the taper |
 | Selecting faces | Esc | Deselect the faces to tilt, then the fixed face |
+| Editing the taper | Enter, click outside the frame | Apply the changes |
+| Editing the taper | Esc | Discard the changes |
 
 <!-- src: af1b7967e28a -->
 ## Good to know

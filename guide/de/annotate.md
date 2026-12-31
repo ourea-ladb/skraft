@@ -9,9 +9,9 @@ verschieben und löschen.
 <!-- src: e27a0ba4e310 -->
 ## Maße
 
-<!-- src: 158d99149f77 -->
-Die Gruppe “Bemaßen” enthält fünf Werkzeuge. Bei allen beendet die Leertaste das Werkzeug, und mit
-Esc lässt sich ein Schritt zurückgehen.
+<!-- src: 579988f4923a -->
+Die Gruppe “Bemaßen” auf der Registerkarte “Beschriften” enthält sieben Werkzeuge. Bei allen beendet
+die Leertaste das Werkzeug, und mit Esc lässt sich ein Schritt zurückgehen.
 
 <!-- src: 104d58ca9ed5 -->
 - “Maß”: Zwei Eckpunkte einer Ansicht anklicken, dann die Stelle, an der das Maß stehen soll. Eine
@@ -55,8 +55,9 @@ Esc lässt sich ein Schritt zurückgehen.
   die Fase zwei Abstände, die keinen glatten Winkel ergeben, werden beide Abstände angegeben, zum
   Beispiel “7 × 4”.
 
-<!-- src: 2cdff3c2f2a3 -->
+<!-- src: 9873cdb44fa9 -->
   ![Die Maße einer Abrundung und einer Fase in der Vorderansicht und der Draufsicht](../images/de/annotate-08-blends.png)
+- “Steigende Bemaßung” und “Hinweistext”: siehe [unten](#steigende-bemaßung).
 
 <!-- src: fab771f5b66a -->
 Bemaßen lässt sich nur, was in der Ansicht zu sehen ist. Im Stil “Sichtbare und verdeckte Kanten”
@@ -117,6 +118,59 @@ Bogens. Durch Ziehen lässt sich der Text oder der Bogen verschieben. Beim Platz
 rastet die Maßlinie an der Linie eines benachbarten parallelen Maßes ein, sodass beide in einer
 Flucht liegen. Andernfalls rastet sie am Raster des Blatts ein.
 
+<!-- src: 3b236635ecb5 -->
+### Steigende Bemaßung
+
+<!-- src: 17230a11dcdb -->
+“Steigende Bemaßung” bemaßt mehrere Punkte von einem gemeinsamen Ursprung aus auf einer einzigen
+Linie. Das ist praktisch zum Anreißen und Bohren, weil sich Fehler nicht summieren.
+
+<!-- src: 87b0302c6701 -->
+1. Den Ursprung anklicken, also einen Eckpunkt oder Mittelpunkt einer Ansicht. Ein kleiner Kreis
+   markiert ihn.
+2. Die Punkte anklicken, die bemaßt werden sollen. Ein Klick auf einen bereits bemaßten Punkt
+   entfernt ihn wieder.
+3. Daneben klicken, um die Linie zu setzen. Je nach Position des Mauszeigers verläuft sie waagerecht
+   oder senkrecht. Sie rastet an der Linie eines benachbarten Maßes ein.
+
+<!-- src: 45cbffb7ba67 -->
+Um eine vorhandene steigende Bemaßung zu ändern, das Werkzeug wählen und ihre Linie anklicken. Dann
+lassen sich Punkte hinzufügen oder entfernen, und die Linie lässt sich neu setzen. Mit Esc bleibt
+alles, wie es war.
+
+<!-- src: 113129a17fc0 -->
+![Eine steigende Bemaßung, der die rechte Kante der Platte bei 720 hinzugefügt wird](../images/de/machinings-03-run.png)
+
+<!-- src: 2718f5e351c2 -->
+Die Werte haben kein Vorzeichen, außer wenn Punkte auf beiden Seiten des Ursprungs liegen. Dann sind
+die Werte links oder unterhalb des Ursprungs negativ. In einer isometrischen oder perspektivischen
+Ansicht lässt sich mit diesem Werkzeug nichts anklicken.
+
+<!-- src: a7a4c22f8239 -->
+### Hinweistexte
+
+<!-- src: ef3382659361 -->
+“Hinweistext” schreibt einen Text an das Ende eines Pfeils. Zuerst anklicken, worauf der Pfeil
+zeigen soll (ein Eckpunkt, ein Mittelpunkt, eine Kante oder eine Kontur), dann die Stelle für den
+Text.
+
+<!-- src: f939462005ae -->
+- Bei einer Bohrung, einer Nut, einem Falz oder einer Tasche gibt der Text von selbst an, worum es
+  sich handelt und wie oft es im Teil vorkommt, zum Beispiel "8 × Ø5, 12 tief". Er wird
+  aktualisiert, wenn sich das Modell ändert.
+- In allen anderen Fällen den “Text” in den Elementinfos eingeben. Die Eingabetaste beginnt eine
+  neue Zeile, ein Klick daneben bestätigt die Eingabe.
+
+<!-- src: b6e344dac4fe -->
+![Der Text eines Hinweistextes in zwei Zeilen](../images/de/machinings-04-note-text.png)
+
+<!-- src: 80df83d0dccc -->
+![Der Hinweistext auf dem Blatt](../images/de/machinings-05-note.png)
+
+<!-- src: b74780a7eb90 -->
+Wenn Sie den Text einer Bearbeitung durch einen eigenen ersetzen, wird er nicht mehr an das Modell
+angepasst. Wird das Feld geleert, erscheint wieder der Text der Bearbeitung.
+
 <!-- src: 0f785763846c -->
 ## Formen und Texte
 
@@ -127,10 +181,10 @@ anklicken oder die Form in einem Zug ziehen. Die Abmessungen lassen sich auch in
 eingeben. “Text” platziert mit einem Klick einen Text, dessen Inhalt und Größe in den Elementinfos
 eingegeben werden.
 
-<!-- src: ad0e7679b0b5 -->
+<!-- src: e17b4450b77c -->
 Der Mauszeiger rastet an den Ecken, Mittelpunkten, Endpunkten und Mitten der Elemente und an den
 Eckpunkten der Ansichten ein, ebenso am Blatt selbst: an seinen Ecken, den Mitten seiner Seiten,
-seinem Mittelpunkt und an denselben Punkten seines Rahmens. Ist keiner dieser Punkte nah genug,
+seinem Mittelpunkt und an denselben Punkten seiner Umrandung. Ist keiner dieser Punkte nah genug,
 richtet sich der Mauszeiger an ihnen aus, und eine rot oder grün gestrichelte Linie erscheint. So
 lässt sich zum Beispiel ein Titel auf dem Blatt zentrieren. Andernfalls folgt der Mauszeiger dem
 Raster des Blatts.
@@ -149,6 +203,10 @@ Feld anlegen, zum Beispiel für den Kunden. Sein Wert wird unter “Werte” ein
 Elementinfos des Dokuments, einer Präsentation, eines Blatts oder einer Instanz einer Komposition.
 Gibt es mehrere Werte, gilt der Wert der Ebene, die dem Text am nächsten ist.
 
+<!-- src: 578e36706e0a -->
+Mit “Zentriert” in den Elementinfos bleibt die Mitte des Textes an ihrem Platz, wenn sich der Inhalt
+ändert. Das ist nützlich für einen Titel, der aus einem Feld besteht.
+
 <!-- src: 59dfeeaf8672 -->
 ![Ein Text und seine Einstellungen in den Elementinfos](../images/de/annotate-02-text.png)
 
@@ -158,14 +216,14 @@ Gibt es mehrere Werte, gilt der Wert der Ebene, die dem Text am nächsten ist.
 <!-- src: 680f5828dd1d -->
 ## Kompositionen
 
-<!-- src: 973af71759c5 -->
+<!-- src: 880ac4bdeab4 -->
 Eine Komposition fasst Elemente zusammen, damit sie sich an anderer Stelle wiederverwenden lassen,
 zum Beispiel ein Schriftfeld auf jedem Blatt. Die Elemente auswählen, etwa mit einem von links nach
-rechts gezogenen Rechteck, und “Gruppieren” wählen (Gruppe “Anordnen”, Tastenkürzel G). Die
-Komposition erscheint in der “Bibliothek” und lässt sich von dort auf ein anderes Blatt ziehen. “Auf
-dem Blatt platzieren” im Menü der Komposition setzt sie an dieselbe Stelle wie ihre erste Instanz,
-ein Schriftfeld also in seine Ecke. Im “Navigator” setzt “Eine Kopie platzieren” im Menü einer
-Instanz eine weitere Instanz daneben.
+rechts gezogenen Rechteck, und “Gruppieren” wählen (Registerkarte “Zusammenstellen”, Gruppe
+“Anordnen”, Tastenkürzel G). Die Komposition erscheint in der “Bibliothek” und lässt sich von dort
+auf ein anderes Blatt ziehen. “Auf dem Blatt platzieren” im Menü der Komposition setzt sie an
+dieselbe Stelle wie ihre erste Instanz, ein Schriftfeld also in seine Ecke. Im “Navigator” setzt
+“Eine Kopie platzieren” im Menü einer Instanz eine weitere Instanz daneben.
 
 <!-- src: bbaa860ad6d6 -->
 In den Elementinfos einer Instanz bindet “Verankerung” die Instanz an eine Ecke des Papiers (“Unten

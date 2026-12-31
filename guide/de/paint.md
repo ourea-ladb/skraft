@@ -73,10 +73,11 @@ für die nächste Verwendung gespeichert.
 4. **“Geltungsbereich”: “Nur diese”**: Nur die eingefärbten Instanzen ändern sich. Sie werden zu
    einem eigenen Teil.
 
-<!-- src: 54916a7de2e7 -->
+<!-- src: 1df5b7058b3c -->
 Bei einer “Oberflächenbehandlung” gibt es zusätzlich die Option “Einfärben” mit der Wahl zwischen
-“Das Teil” und “Die Fläche”. Beim Einfärben von Flächen entfällt die Option “Geltungsbereich”, weil
-eine Fläche immer bei allen Instanzen ihres Teils eingefärbt wird.
+“Das Teil” und “Die Fläche”. Der “Geltungsbereich” ist ausgegraut, wenn das Teil nur eine Instanz
+hat oder wenn Flächen eingefärbt werden, denn eine Fläche wird immer bei allen Instanzen ihres Teils
+eingefärbt.
 
 <!-- src: 033ee144f2c9 -->
 ## Tasten

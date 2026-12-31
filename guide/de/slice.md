@@ -143,7 +143,7 @@ für die nächste Verwendung gespeichert.
 <!-- src: f727f17f62bf -->
 Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 
-<!-- src: 84e2c5810784 -->
+<!-- src: 4602c4ef25db -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
 | Auswahl der Teile | Klick | Ein Teil oder alle Teile eines Moduls auswählen |
@@ -160,6 +160,7 @@ Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 | Alle | Tab | Zum anderen “Bezug” wechseln |
 | Alle | Esc | Einen Schritt zurückgehen |
 | Bearbeiten der Schnitte | Eingabe, Klick außerhalb des Rahmens | Die Änderungen übernehmen |
+| Bearbeiten der Schnitte | Esc | Das Setzen der Ebene abbrechen, sonst die Änderungen verwerfen |
 
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen

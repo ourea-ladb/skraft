@@ -120,10 +120,10 @@ the tool.
    the default.
 8. **“Centered”**: both ends move apart by the same distance.
 
-<!-- src: da5c542216c3 -->
-If the part has several instances, the “Scope” option also appears. “All Instances” stretches the
+<!-- src: c677f1b8f83d -->
+If the part has several instances, “Scope” sets which of them change. “All Instances” stretches the
 part itself, so all its instances change. “This One” only stretches the instances you selected,
-which become a separate part.
+which become a separate part. “Scope” is grayed out if the part has only one instance.
 
 <!-- src: 033ee144f2c9 -->
 ## Keys

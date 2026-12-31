@@ -8,14 +8,14 @@ Alle Seiten des Handbuchs beziehen sich auf die Bereiche dieses Fensters. Im Bil
 <!-- src: 334881b2ac47 -->
 ![Das Fenster von Skraft mit nummerierten Bereichen](../images/de/screen-01-window.png)
 
-<!-- src: e102bc252878 -->
+<!-- src: 09c4a821e043 -->
 1. **Das Menüband.** Links wird der Arbeitsbereich gewählt: “Modellierung” zum Zeichnen,
    “Stückliste” zum Zählen der Teile und “Zeichnung” für Blätter zum Drucken. Rechts befinden sich
-   die Registerkarten “Bauen”, “Zusammenstellen” und “Prüfen”. Darin sind die Werkzeuge in Gruppen
-   geordnet: “Zeichnen”, “Handhaben”, “Umgestalten”… Das aktive Werkzeug ist hervorgehoben. Ist es
-   gerade nicht zu sehen, ist stattdessen die Stelle hervorgehoben, an der es sich befindet: der
-   Name der Gruppe, wenn das Werkzeug nur in deren Menü steht, oder der Name der Registerkarte, wenn
-   eine andere angezeigt wird.
+   die Registerkarten “Bauen”, “Zusammenstellen”, “Prüfen” und “Exportieren”. Darin sind die
+   Werkzeuge in Gruppen geordnet: “Zeichnen”, “Handhaben”, “Umgestalten”… Das aktive Werkzeug ist
+   hervorgehoben. Ist es gerade nicht zu sehen, ist stattdessen die Stelle hervorgehoben, an der es
+   sich befindet: der Name der Gruppe, wenn das Werkzeug nur in deren Menü steht, oder der Name der
+   Registerkarte, wenn eine andere angezeigt wird.
 2. **Die Optionen des Werkzeugs.** Hier stehen die Einstellungen des aktiven Werkzeugs, beim
    “Quader” zum Beispiel “Versatz” und “Abrundung”. Sie wechseln mit dem Werkzeug. Ist das Fenster
    zu schmal für alle Optionen, stehen die übrigen im Menü "»" am Ende der Leiste.
@@ -44,8 +44,9 @@ Alle Seiten des Handbuchs beziehen sich auf die Bereiche dieses Fensters. Im Bil
     Klick öffnet ein Menü, in dem sie sich für ein Skript oder einen
     [KI-Assistenten](ai-assistant.md) einschalten lässt (siehe [Die
     Fernsteuerung](advanced.md#fernsteuerung)).
-11. **Die “Einstellungen”.** Hier wird die Anwendung eingestellt, auf den Registerkarten
-    “Allgemein”, “Modell”, “Navigation”, “Benutzeroberfläche”, “Rendern” und “Tastenkürzel”.
+11. **Die [“Einstellungen”](preferences.md).** Hier wird die Anwendung eingestellt, auf den
+    Registerkarten “Allgemein”, “Modell”, “Navigation”, “Benutzeroberfläche”, “Rendern” und
+    “Tastenkürzel”.
 
 <!-- src: 9023fd36bcdc -->
 In der Mitte zeigt die **Ansicht** das Modell in 3D mit seinen drei Achsen: Rot, Grün und Blau (die
