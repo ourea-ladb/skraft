@@ -100,9 +100,12 @@ with the last settings and the presets of that format, less the origin, then the
   the spacing as the spacing, without changing the one kept for the tool. Only a bore stays whole:
   a disc cut short is none.
 - **A bent part is written [laid flat](../model/projection.md#bent-sheets)**, as the diagram draws it.
+- **A part in [layers](../ui/parts-list.md#layers)** keeps its outline and what runs through it
+  (`Projection::through_only`); a bent one is written as its cutting rectangle.
 - **The parts are seen by the kernel**, a few at a time (`Editor::see_for_files`), once a component, then the files are
   written (`write_sheets`); another document opened in its place meanwhile gives them up. Each is seen from its other side too, only to tell of machinings there.
-- **Warned about**, the files written all the same: machinings on the other side, a cut stopped at the
+- **Warned about**, the files written all the same: machinings on the other side, those of a part in layers to be made once
+  they are glued up, a cut stopped at the
   spacing (`Machining::stopped`), a bore reaching past it, a part some of whose faces could not be read, a part whose shape cannot be read or does not fit its rectangle
   (written as its rectangle).
 - **One file** is saved where the user says; **several** go to a new folder in the one picked, never over

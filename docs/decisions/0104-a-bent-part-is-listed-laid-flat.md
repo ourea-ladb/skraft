@@ -1,6 +1,6 @@
 # A bent part is listed laid flat
 
-- Status: accepted (2026-12-30; built)
+- Status: accepted (2026-12-30; built; amended 2026-12-31 by [0106](0106-a-bent-part-lies-by-its-axes-alone.md))
 - Design: [Bent parts](../ui/parts-list.md#bent-parts)
 - Follows [0102](0102-materials-have-a-core.md) (a bent sheet is read from its shape)
 

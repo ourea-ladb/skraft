@@ -679,6 +679,10 @@ the caller adds none (`add_space`).
 - **A choice among values** is a list (`list`, their help in its note; `list_icons`, each value its icon, the chosen one's in the field: a material's types; `list_mixed`, several things whose values differ: « Plusieurs valeurs » in the field, none marked). A check box goes in the
   fields' column (`row`). A list's menu is as wide as its field, its frame included
   (`style::menu_under`).
+- **A number with a value to go back to** (`count`): its « × » puts that value back.
+- **A sum** (`sum`, under `sum_titles`, a title and its icon over each half): a value set elsewhere, greyed
+  (`fixed_field`), its pencil opening where it is set, then « + » and the field of what is added here.
+- **A row whose value has a mark elsewhere**, in a table or on a drawing, has the mark's icon before its label.
 - **What the values make** (`note`): a small faint line in the fields' column.
 - **A list of rows** has one mould (`list_frame`): each row exactly as wide, then the same room
   and its « − » (none on a default row: its « ? » there); « + » under the rows' right end, the

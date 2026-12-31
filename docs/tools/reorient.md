@@ -32,6 +32,11 @@ As SmartAxes, the tool shows the target **as it is**: highlighted with the other
 component, its axes, a white arrow along its length on its back (dashed, hidden when behind) and
 on its front, its box dotted. A tooltip gives its name, material and size, and how many occurrences the change reaches.
 
+A part bent from a sheet is read laid flat, as the parts list reads it
+([Bent parts](../ui/parts-list.md#bent-parts)): its size, its arrows and what a swap or a half turn does follow
+the way the sheet lies in the part's axes (`Flat::lie`), not its box. A part standing on its edge therefore has
+its arrows on its two faces.
+
 What a click would give is drawn over that, in magenta:
 
 - **Longueur ↔ Largeur**: a small curved arrow in the corner of the face towards the eye, from
