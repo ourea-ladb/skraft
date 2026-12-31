@@ -134,6 +134,8 @@ mod tests {
                 dims: Some([l, w, t]),
                 paths: (0..n).map(|k| EntityPath::root(Id(1000 + 10 * i as u64 + k as u64))).collect(),
                 elsewhere: 0,
+                layers: 1,
+                counted: None,
                 cut: [if i == 1 { 30.0 } else { 20.0 }, 5.0, 0.0].into(),
                 own_cut: [if i == 1 { 10.0 } else { 0.0 }, 0.0, 0.0].into(),
                 suspect: false,

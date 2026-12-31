@@ -42,6 +42,7 @@ const APART: &[&str] = &[
     "SetSource",
     "SetSymmetric",
     "SetAllowances",
+    "SetLayers",
     "SetComponentNotes",
     "SetSettings",
     "SetProps",

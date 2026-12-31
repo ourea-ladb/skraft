@@ -208,6 +208,7 @@ fn components(e: &Editor) -> Answer {
                 "url": c.url,
                 "symmetric": c.symmetric,
                 "allowances": c.as_part().map(|p| p.allowances),
+                "layers": c.as_part().map(|p| p.layers),
                 "count": count.unwrap_or(0),
                 "unused": count.is_none(),
             })
@@ -343,6 +344,12 @@ fn component_edit(e: &mut Editor, p: &ComponentEditParams) -> Outcome {
         };
         ops.push(Operation::SetAllowances { part: component, allowances });
     }
+    if let Some(layers) = p.layers {
+        if !c.is_part() {
+            return Err(Error::Failed(format!("component {} is a module: only a part has layers", p.component)));
+        }
+        ops.push(Operation::SetLayers { part: component, layers });
+    }
     apply_all(e, "model.components.edit", ops)?;
     let c = e.document().component(component).map_err(|err| Error::Failed(err.to_string()))?;
     Ok(Answer::Json(json!({
@@ -353,6 +360,7 @@ fn component_edit(e: &mut Editor, p: &ComponentEditParams) -> Outcome {
         "source": c.source,
         "symmetric": c.symmetric,
         "allowances": c.as_part().map(|p| p.allowances),
+        "layers": c.as_part().map(|p| p.layers),
     })))
 }
 
@@ -1723,6 +1731,9 @@ mod tests {
         let own = json_of(&mut e, "model.components.edit", json!({ "component": component, "allowances": { "length": 30.0 } }));
         assert_eq!(own["allowances"], json!({ "length": 30.0, "width": 0.0, "thickness": 0.0 }));
         assert!(failed(&mut e, "model.components.edit", json!({ "component": component, "allowances": { "width": -1.0 } })));
+        let glued = json_of(&mut e, "model.components.edit", json!({ "component": component, "layers": 2 }));
+        assert_eq!((glued["layers"].clone(), glued["allowances"]["length"].clone()), (json!(2), json!(30.0)));
+        assert!(failed(&mut e, "model.components.edit", json!({ "component": component, "layers": 0 })));
         assert!(failed(&mut e, "model.components.edit", json!({ "component": component, "name": " " })));
         assert!(failed(&mut e, "model.components.edit", json!({ "component": 999, "name": "x" })));
         assert!(bad(&mut e, "model.components.edit", json!({ "component": component })), "nothing to change");

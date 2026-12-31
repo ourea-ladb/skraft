@@ -493,13 +493,13 @@ impl Document {
     }
 
     /// A part named `name` of the content `piece`, with what `from` is besides its bodies:
-    /// its material, its finish, its allowances, its properties, its source, its name given or not.
+    /// its material, its finish, its allowances, its layers, its properties, its source, its name given or not.
     fn piece_of(&mut self, from: &Component, name: &str, piece: Part) -> Result<Id> {
-        let (material, finish, allowances) = match &from.kind {
-            ComponentKind::Part(p) => (p.material, p.finish, p.allowances),
+        let making = match &from.kind {
+            ComponentKind::Part(p) => p.making(),
             ComponentKind::Module(_) => Default::default(),
         };
-        let piece = Part { material, finish, allowances, ..piece };
+        let piece = piece.made(making);
         let id = self.insert_component(name, from.named, ComponentKind::Part(piece));
         let c = self.component_mut(id)?;
         (c.props, c.source, c.description, c.url) = (from.props.clone(), from.source, from.description.clone(), from.url.clone());

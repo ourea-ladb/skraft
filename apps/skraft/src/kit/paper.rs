@@ -531,6 +531,8 @@ pub enum Mark {
     Mirror,
     /// A bent strip (a part bent from a sheet).
     Bent,
+    /// Two sheets over one another (a part glued up in layers).
+    Layers,
     /// A dashed square in a plain one (a dimension cut larger by the part's own allowance), a
     /// full one within when its `material` adds one too.
     Allowance { material: bool },
@@ -567,6 +569,11 @@ pub fn mark(c: &mut dyn Canvas, mark: Mark, r: Rect, ink: Color32) {
             line.extend(arc(3.5).rev());
             line.extend([at(3.0, 9.5), at(3.0, 4.0), at(11.0, 4.0)]);
             c.line(&line, stroke);
+        }
+        Mark::Layers => {
+            // assets/icons/options/layers.svg.
+            c.line(&[at(12.0, 3.0), at(21.5, 9.25), at(12.0, 15.5), at(2.5, 9.25), at(12.0, 3.0), at(21.5, 9.25)], stroke);
+            c.line(&[at(5.6, 12.7), at(2.5, 14.75), at(12.0, 21.0), at(21.5, 14.75), at(18.4, 12.7)], stroke);
         }
         Mark::Allowance { material } => {
             // assets/icons/options/allowance_part.svg and allowance_both.svg.

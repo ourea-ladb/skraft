@@ -80,6 +80,7 @@ impl Document {
             material: None,
             finish: None,
             allowances: Default::default(),
+            layers: 1,
             coverings: Default::default(),
             faces: Default::default(),
         };

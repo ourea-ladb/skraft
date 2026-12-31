@@ -183,7 +183,7 @@ pub(super) fn seen(solid: &Solid, frame: &DAffine3) -> Result<Seen> {
     let skins = mesh.skins().ok_or_else(no_place)?;
     let section = mesh.section(&skins).ok_or_else(no_place)?;
     let (x, z) = (frame.matrix3.x_axis, frame.matrix3.z_axis);
-    let lying = crate::Flat { axis: section.axis, normal: mesh.facing(&skins), developed: 0.0, along: 0.0 };
+    let lying = crate::Flat { axis: section.axis, normal: mesh.facing(&skins), developed: 0.0, along: 0.0, turn: 0.0 };
     // Its front, or its back when seen from behind.
     let outer_up = (lying.normal[lying.lie().thickness] < 0.0) == (z.element_sum() < 0.0);
     let length_along_bend = lying.length_along_bend();

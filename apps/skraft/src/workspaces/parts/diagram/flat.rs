@@ -36,6 +36,8 @@ struct PartLaid {
     mirrored: bool,
     /// Its length and width.
     size: DVec2,
+    /// One layer of a part in several: what does not run through is made once they are glued up.
+    layered: bool,
 }
 
 /// A sheet laid, from its lower left corner, Y up (mm).
@@ -102,7 +104,7 @@ pub fn sheets(
     let sheets = laid.collect::<Option<Vec<_>>>().ok_or_else(|| t!("parts_list.diagram.flat_bars"))?;
     let rows = group.rows.iter().map(|r| {
         let [l, w, _] = r.dims.unwrap_or_default();
-        PartLaid { component: r.component, letter: r.number_text(), mirrored: r.mirrored, size: DVec2::new(l, w) }
+        PartLaid { component: r.component, letter: r.number_text(), mirrored: r.mirrored, size: DVec2::new(l, w), layered: r.layers > 1 }
     });
     let title = super::title(&group, &editor.document().settings().units, checked);
     Ok(FlatSheets { title, side: settings.shapes, spacing: settings.spacing, sheets, rows: rows.collect() })
@@ -125,9 +127,15 @@ impl FlatSheets {
     /// whole is written as the rectangle it is cut in, as the diagram draws it.
     pub fn write(&self, seen: &HashMap<Id, Result<FilePart, String>>, layout: &FlatLayout) -> Written {
         let laid_on = |k: usize| self.sheets.iter().flat_map(|(s, _)| &s.pieces).any(|p| p.row == k);
-        let parts: Vec<Option<(&FilePart, (DVec2, DVec2))>> = (self.rows.iter())
-            .map(|r| {
-                let part = seen.get(&r.component)?.as_ref().ok()?;
+        let whole = |r: &PartLaid| seen.get(&r.component)?.as_ref().ok();
+        let left = |r: &PartLaid| r.layered && whole(r).is_some_and(|p| p.behind || p.seen.has_depths());
+        // One layer has its part's shape and what runs through it alone.
+        let through: Vec<Option<FilePart>> = (self.rows.iter())
+            .map(|r| whole(r).filter(|_| r.layered).map(|p| FilePart { seen: p.seen.through_only(), behind: false }))
+            .collect();
+        let parts: Vec<Option<(&FilePart, (DVec2, DVec2))>> = (self.rows.iter().zip(&through))
+            .map(|(r, through)| {
+                let part = through.as_ref().or_else(|| whole(r))?;
                 let (lo, hi) = part.seen.bounds()?;
                 (hi - lo).abs_diff_eq(r.size, SAME_SIZE).then_some((part, (lo, hi)))
             })
@@ -156,11 +164,13 @@ impl FlatSheets {
         let told = |of: &dyn Fn(usize) -> bool| (0..self.rows.len()).filter(|k| laid_on(*k) && of(*k)).count();
         let by_rectangle = if self.side == PartShapes::Rectangle { 0 } else { told(&|k| parts[k].is_none()) };
         let behind = told(&|k| parts[k].is_some_and(|(p, _)| p.behind));
+        let glued = told(&|k| left(&self.rows[k]));
         let missed = told(&|k| parts[k].is_some_and(|(p, _)| !p.seen.missed.faces.is_empty()));
         let over = told(&|k| parts[k].is_some_and(|(p, b)| runs_over(&p.seen, b) > self.spacing + 1e-6));
         let stopped = told(&|k| parts[k].is_some_and(|(p, _)| p.seen.machinings.iter().any(|m| m.stopped)));
         let warnings = [
             (by_rectangle > 0).then(|| tp!("parts_list.diagram.flat_rectangles", by_rectangle)),
+            (glued > 0).then(|| tp!("parts_list.diagram.flat_glued", glued)),
             (missed > 0).then(|| tp!("parts_list.diagram.flat_missed", missed)),
             (behind > 0).then(|| tp!("parts_list.diagram.flat_behind", behind)),
             (stopped > 0).then(|| tp!("parts_list.diagram.flat_stopped", stopped)),
@@ -186,6 +196,7 @@ fn runs_over(p: &Projection, (lo, hi): (DVec2, DVec2)) -> f64 {
 #[cfg(test)]
 mod tests {
     use skraft_model::kernel::flat_file::FlatFormat;
+    use skraft_model::kernel::projection::Machining;
 
     use super::*;
 
@@ -210,8 +221,13 @@ mod tests {
     fn a_part_not_seen_is_its_rectangle() {
         let piece = |row, turned| Piece { row, middle: DVec2::new(200.0, 100.0), turned, size: DVec2::new(100.0, 50.0) };
         let sheet = |row| SheetLaid { size: DVec2::new(1000.0, 500.0), pieces: vec![piece(row, false)], offcuts: vec![], cuts: vec![] };
-        let row =
-            |id: u64, letter: &str| PartLaid { component: Id(id), letter: letter.into(), mirrored: false, size: DVec2::new(100.0, 50.0) };
+        let row = |id: u64, letter: &str| PartLaid {
+            component: Id(id),
+            letter: letter.into(),
+            mirrored: false,
+            size: DVec2::new(100.0, 50.0),
+            layered: false,
+        };
         let mut flat = FlatSheets {
             title: String::new(),
             side: PartShapes::Face,
@@ -227,6 +243,14 @@ mod tests {
         assert_eq!(names, ["(x3).dxf", "02.dxf"]);
         // The part laid on no sheet is not told of.
         assert_eq!(written.warnings, [tp!("parts_list.diagram.flat_rectangles", 1), tp!("parts_list.diagram.flat_behind", 1)]);
+        // One layer of a part in several: what does not run through is told, not written.
+        let pocket = Machining { depth: 5.0, through: false, open: false, trace: vec![], cuts: vec![], stopped: false, askew: false };
+        let seen = Projection { machinings: vec![pocket], ..rectangle(DVec2::new(100.0, 50.0)) };
+        let glued = HashMap::from([(Id(1), Ok(FilePart { seen, behind: false }))]);
+        flat.sheets.truncate(1);
+        assert!(flat.write(&glued, &layout).warnings.is_empty());
+        flat.rows[0].layered = true;
+        assert_eq!(flat.write(&glued, &layout).warnings, [tp!("parts_list.diagram.flat_glued", 1)]);
         flat.side = PartShapes::Rectangle;
         assert!(flat.parts().is_empty() && flat.write(&HashMap::new(), &layout).warnings.is_empty());
     }

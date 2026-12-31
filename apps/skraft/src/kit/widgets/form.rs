@@ -87,12 +87,19 @@ impl Form<'_> {
     /// A row: `label` against the fields' column, where `field` draws. What it answers, and
     /// where the label is.
     pub(crate) fn row<R>(&mut self, label: &str, lit: bool, field: impl FnOnce(&mut egui::Ui) -> R) -> (R, egui::Rect) {
-        self.row_help(label, lit, "", field)
+        self.row_help(None, label, lit, "", field)
     }
 
     /// A [`row`](Self::row), what it is for under a « ? » in the last column (empty: none), as a
-    /// list's.
-    fn row_help<R>(&mut self, label: &str, lit: bool, help: &str, field: impl FnOnce(&mut egui::Ui) -> R) -> (R, egui::Rect) {
+    /// list's; `icon` before its label, the mark that tells its value elsewhere.
+    fn row_help<R>(
+        &mut self,
+        icon: Option<egui::ImageSource<'static>>,
+        label: &str,
+        lit: bool,
+        help: &str,
+        field: impl FnOnce(&mut egui::Ui) -> R,
+    ) -> (R, egui::Rect) {
         let faint = self.under;
         self.first = false;
         let (labels, fields) = (self.labels, self.fields);
@@ -101,7 +108,7 @@ impl Form<'_> {
         let layout = egui::Layout::left_to_right(egui::Align::Center);
         ui.allocate_ui_with_layout(row, layout, |ui| {
             let spacing = std::mem::take(&mut ui.spacing_mut().item_spacing.x);
-            let label = label_column(ui, labels, label, lit, faint);
+            let label = label_column(ui, labels, icon, label, lit, faint);
             ui.spacing_mut().item_spacing.x = spacing;
             let inner = ui.allocate_ui_with_layout(egui::vec2(fields, OPTION_HEIGHT), layout, field).inner;
             if !help.is_empty() {
@@ -146,7 +153,7 @@ impl Form<'_> {
         self.ui
             .horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
-                label_column(ui, labels - room, label, false, faint);
+                label_column(ui, labels - room, None, label, false, faint);
                 ui.add_space(room);
                 ui.allocate_ui_with_layout(egui::vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), fields).inner
             })
@@ -156,7 +163,21 @@ impl Form<'_> {
     /// A number (`text`, in the egui field `id`), its unit within the field, across the fields'
     /// column as every field. Where its label is, for a figure's leader to it.
     pub(crate) fn number(&mut self, id: egui::Id, text: &mut String, f: FormField) -> egui::Rect {
-        self.row_help(f.label, f.lit, f.help, |ui| number_field(ui, id, text, None, &f)).1
+        self.row_help(None, f.label, f.lit, f.help, |ui| number_field(ui, id, text, None, "0", &f)).1
+    }
+
+    /// A [`number`](Self::number) of things, one at least: its « × » puts 1 back. `hint`: shown
+    /// while the field is empty (several values). `icon`: before its label, the mark that tells
+    /// it elsewhere.
+    pub(crate) fn count(
+        &mut self,
+        icon: Option<egui::ImageSource<'static>>,
+        id: egui::Id,
+        text: &mut String,
+        hint: Option<&str>,
+        f: FormField,
+    ) {
+        self.row_help(icon, f.label, f.lit, f.help, |ui| number_field(ui, id, text, hint, "1", &f));
     }
 
     /// The titles of the two columns of the [`sum`](Self::sum)s under it, each its icon before it.
@@ -195,10 +216,10 @@ impl Form<'_> {
             let stroke = egui::Stroke::new(1.4, ui.visuals().text_color());
             ui.painter().hline(at.center().x - 5.0..=at.center().x + 5.0, at.center().y, stroke);
             ui.painter().vline(at.center().x, at.center().y - 5.0..=at.center().y + 5.0, stroke);
-            number_field(ui, id, text, hint, &f);
+            number_field(ui, id, text, hint, "0", &f);
             edit
         };
-        self.row_help(f.label, f.lit, f.help, row).0
+        self.row_help(None, f.label, f.lit, f.help, row).0
     }
 
     /// A choice among values listed, across the fields' column (`values[chosen]` shown): the
@@ -286,9 +307,16 @@ impl Form<'_> {
     }
 }
 
-/// A row's label in its column, `width` wide with its room to the fields' column: where the
-/// label is.
-fn label_column(ui: &mut egui::Ui, width: f32, label: &str, lit: bool, faint: bool) -> egui::Rect {
+/// A row's label in its column, `icon` before it, `width` wide with its room to the fields'
+/// column: where the label is.
+fn label_column(
+    ui: &mut egui::Ui,
+    width: f32,
+    icon: Option<egui::ImageSource<'static>>,
+    label: &str,
+    lit: bool,
+    faint: bool,
+) -> egui::Rect {
     let mut text = egui::RichText::new(label);
     if lit {
         let size = egui::TextStyle::Body.resolve(ui.style()).size;
@@ -301,7 +329,13 @@ fn label_column(ui: &mut egui::Ui, width: f32, label: &str, lit: bool, faint: bo
     let rect = ui
         .allocate_ui_with_layout(column, egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.set_min_width(width);
-            ui.add(egui::Label::new(text).truncate()).rect
+            let rect = ui.add(egui::Label::new(text).truncate()).rect;
+            if let Some(icon) = icon {
+                ui.add_space(TITLE_GAP);
+                let ink = ui.visuals().text_color();
+                ui.add(egui::Image::new(icon).tint(ink).fit_to_exact_size(egui::Vec2::splat(TITLE_ICON)));
+            }
+            rect
         })
         .inner;
     ui.add_space(LABEL_GAP);
@@ -313,8 +347,8 @@ fn sum_half(ui: &egui::Ui) -> f32 {
     ((ui.available_width() - SUM_SIGN) / 2.0).floor()
 }
 
-/// A form's number, across what `ui` has left.
-fn number_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, hint: Option<&str>, f: &FormField) {
+/// A form's number, across what `ui` has left; `least`, what its « × » puts back.
+fn number_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, hint: Option<&str>, least: &'static str, f: &FormField) {
     let look = FieldLook {
         hint,
         tip: None,
@@ -327,8 +361,7 @@ fn number_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, hint: Option
         // No unit after a hint: its words take the room.
         unit: if hint.is_some() && text.is_empty() { "" } else { f.unit },
         handle: Some(f.handle.to_owned()),
-        // A number: its « × » puts 0 back.
-        reset: Reset::To("0"),
+        reset: Reset::To(least),
     };
     live_field(ui, id, text, look);
 }

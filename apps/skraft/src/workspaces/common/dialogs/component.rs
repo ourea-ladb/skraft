@@ -49,6 +49,9 @@ pub struct Dialog {
     /// (or emptied), each part keeps its own.
     allowances: Vec<(Id, Allowance3)>,
     opened: [String; 3],
+    /// The same of the layers each is glued up from.
+    layers: Vec<(Id, u32)>,
+    opened_layers: String,
     /// The document as the box has changed it, and how.
     draft: DraftOps,
     texts: Texts,
@@ -111,6 +114,21 @@ struct Texts {
     url: String,
     /// Its own allowances: along its length, its width, its thickness.
     allowances: [String; 3],
+    /// How many layers it is glued up from.
+    layers: String,
+}
+
+/// The layers of the parts among `components`, and the text showing them: their number when they
+/// share it, else empty.
+fn layers_of(document: &Document, components: &[Id]) -> (Vec<(Id, u32)>, String) {
+    let layers: Vec<(Id, u32)> = components.iter().filter_map(|id| document.part(*id).ok().map(|p| (*id, p.layers))).collect();
+    let text = common_by(&layers, |(_, n)| *n).map(|n| n.to_string()).unwrap_or_default();
+    (layers, text)
+}
+
+/// A number of layers typed.
+fn layers(text: &str) -> Option<u32> {
+    text.trim().parse().ok().filter(|n| (1..=skraft_model::MAX_LAYERS).contains(n))
 }
 
 /// The own allowances of the parts among `components`.
@@ -138,7 +156,14 @@ impl Dialog {
         }
         let allowances = allowances_of(document, &[component]);
         let opened = allowance_texts(document, &allowances);
-        let texts = Texts { name: c.name.clone(), description: c.description.clone(), url: c.url.clone(), allowances: opened.clone() };
+        let (layers, opened_layers) = layers_of(document, &[component]);
+        let texts = Texts {
+            name: c.name.clone(),
+            description: c.description.clone(),
+            url: c.url.clone(),
+            allowances: opened.clone(),
+            layers: opened_layers.clone(),
+        };
         let (yaw, pitch) = view_angles(View::Iso);
         Some(Dialog {
             doc,
@@ -147,6 +172,8 @@ impl Dialog {
             notes: (texts.description.clone(), texts.url.clone()),
             allowances,
             opened,
+            layers,
+            opened_layers,
             draft: DraftOps::new(document.clone(), Vec::new()),
             texts,
             page: Page::General,
@@ -179,7 +206,9 @@ impl Dialog {
         d.allowances = allowances_of(document, &ids);
         d.opened = allowance_texts(document, &d.allowances);
         let allowances = d.opened.clone();
-        d.texts = Texts { name: String::new(), description: shared(|c| &c.description), url: shared(|c| &c.url), allowances };
+        (d.layers, d.opened_layers) = layers_of(document, &ids);
+        let layers = d.opened_layers.clone();
+        d.texts = Texts { name: String::new(), description: shared(|c| &c.description), url: shared(|c| &c.url), allowances, layers };
         d.notes = (d.texts.description.clone(), d.texts.url.clone());
         d.others = ids[1..].to_vec();
         Some(d)
@@ -198,7 +227,8 @@ impl Dialog {
             | (Operation::SetComponentNotes { .. }, Operation::SetComponentNotes { .. })
             | (Operation::SetSource { .. }, Operation::SetSource { .. })
             | (Operation::SetSymmetric { .. }, Operation::SetSymmetric { .. })
-            | (Operation::SetAllowances { .. }, Operation::SetAllowances { .. }) => true,
+            | (Operation::SetAllowances { .. }, Operation::SetAllowances { .. })
+            | (Operation::SetLayers { .. }, Operation::SetLayers { .. }) => true,
             (Operation::PaintPart { layer: x, .. }, Operation::PaintPart { layer: y, .. }) => x == y,
             _ => false,
         };
@@ -208,7 +238,7 @@ impl Dialog {
             | Operation::SetComponentNotes { component, .. }
             | Operation::SetSource { component, .. }
             | Operation::SetSymmetric { component, .. } => Some(*component),
-            Operation::PaintPart { part, .. } | Operation::SetAllowances { part, .. } => Some(*part),
+            Operation::PaintPart { part, .. } | Operation::SetAllowances { part, .. } | Operation::SetLayers { part, .. } => Some(*part),
             _ => None,
         };
         let same = |a: &Operation, b: &Operation| same(a, b) && target(a) == target(b);
@@ -243,6 +273,12 @@ impl Dialog {
         shown.map(|(t, _)| t).any(|t| !t.trim().is_empty() && allowance(t, self.draft.document()).is_none())
     }
 
+    /// Whether the number of layers cannot be read: empty, it leaves each part its own.
+    fn bad_layers(&self) -> bool {
+        let text = &self.texts.layers;
+        self.takes_layers() && !text.trim().is_empty() && layers(text).is_none()
+    }
+
     /// Draws the box: what was answered, and what its rows asked (applied to the draft by the
     /// app).
     pub fn show(
@@ -275,14 +311,14 @@ impl Dialog {
         if !pages.contains(&self.page) {
             self.page = Page::General;
         }
-        let (bad_name, bad_allowance) = (self.bad_name(), self.bad_allowance());
-        let bad = bad_name || bad_allowance;
+        let (bad_name, bad_cutting) = (self.bad_name(), self.bad_allowance() || self.bad_layers());
+        let bad = bad_name || bad_cutting;
         let mut picked = None;
         let modal = ModalBox::form(egui::Id::unique(ID), WIDTH, title).show(ctx, |parts| {
             if pages.len() > 1 {
                 let of = |p: &Page| match p {
                     Page::General => (t!("component_box.page.general"), "general", bad_name),
-                    Page::Cutting => (t!("material_box.tab.cutting"), "cutting", bad_allowance),
+                    Page::Cutting => (t!("material_box.tab.cutting"), "cutting", bad_cutting),
                     Page::Properties => (t!("component_box.page.properties"), "properties", false),
                 };
                 let labels: Vec<String> = pages.iter().map(|p| of(p).0).collect();
@@ -547,18 +583,25 @@ impl Dialog {
         });
     }
 
-    /// Each part's material's allowances, and where they count: nowhere for what is not made.
-    fn material_allowances(&self) -> Vec<(Allowance3, [bool; 3])> {
+    /// What the part `id` is cut from: none for what is not made.
+    fn cut_from(&self, id: Id) -> Option<&skraft_model::MaterialSpec> {
         let doc = self.draft.document();
-        let of = |(id, _): &(Id, Allowance3)| {
-            let c = doc.component(*id).ok()?;
-            let material = c.as_part()?.material.and_then(|m| doc.material(m).ok());
-            Some(match material.map(|m| &m.spec) {
-                Some(Spec::Material { kind, .. }) if c.source == Source::Made => (kind.allowances(), kind.takes_allowance()),
-                _ => Default::default(),
-            })
-        };
-        self.allowances.iter().filter_map(of).collect()
+        let c = doc.component(id).ok().filter(|c| c.source == Source::Made)?;
+        match &doc.material(c.as_part()?.material?).ok()?.spec {
+            Spec::Material { kind, .. } => Some(kind),
+            _ => None,
+        }
+    }
+
+    /// Each part's material's allowances, and where they count: nowhere for what is not cut.
+    fn material_allowances(&self) -> Vec<(Allowance3, [bool; 3])> {
+        let of = |(id, _): &(Id, Allowance3)| self.cut_from(*id).map(|k| (k.allowances(), k.takes_allowance())).unwrap_or_default();
+        self.allowances.iter().map(of).collect()
+    }
+
+    /// Can one of the parts at least be glued up in layers?
+    fn takes_layers(&self) -> bool {
+        self.layers.iter().any(|(id, _)| self.cut_from(*id).is_some_and(|k| k.takes_layers()))
     }
 
     /// Along which dimensions an allowance counts for one of the parts at least.
@@ -567,7 +610,8 @@ impl Dialog {
         [0, 1, 2].map(|k| its.iter().any(|(_, takes)| takes[k]))
     }
 
-    /// « Options de débit »: what is added to the part to cut it, after its material's
+    /// « Options de débit »: how many layers the part is glued up from
+    /// (docs/ui/parts-list.md#layers); what is added to the part to cut it, after its material's
     /// (docs/ui/parts-list.md#allowances), whose pencil opens its box; only along the
     /// dimensions its material takes one.
     fn cutting(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -585,9 +629,16 @@ impl Dialog {
         let material = common_by(&self.allowances, |(id, _)| doc.part(*id).ok().and_then(|p| p.material)).flatten();
         let edit = t!("component_box.allowance_edit");
         let differ = [0, 1, 2].map(|k| common_by(&self.allowances, |(_, a)| a.to_array()[k]).is_none());
-        let texts = &mut self.texts.allowances;
+        let glued = self.takes_layers().then(|| (self.bad_layers(), common_by(&self.layers, |(_, n)| *n).is_none()));
+        let (texts, layers) = (&mut self.texts.allowances, &mut self.texts.layers);
         let icon = crate::kit::icons::option;
         form(ui, |f| {
+            if let Some((bad, differ)) = glued {
+                let (label, help) = (t!("component_box.layers"), t!("component_box.layers_tip"));
+                let field = FormField { label: &label, unit: "", lit: false, bad, handle: &format!("{ID}:layers"), help: &help };
+                f.count(icon("layers"), egui::Id::unique("component_box.layers"), layers, differ.then_some(mixed.as_str()), field);
+                f.divider();
+            }
             f.sum_titles([
                 (icon("allowance_material"), t!("component_box.allowance_material")),
                 (icon("allowance_part"), t!("component_box.allowance_part")),
@@ -632,11 +683,22 @@ impl Dialog {
         self.allowances.iter().filter_map(changed).collect()
     }
 
+    /// The layers typed, on each part: left as the box opened or emptied, its own.
+    fn read_layers(&self) -> Vec<Operation> {
+        let doc = self.draft.document();
+        let typed = Some(&self.texts.layers).filter(|t| **t != self.opened_layers).and_then(|t| layers(t));
+        let changed = |&(part, own): &(Id, u32)| {
+            let layers = typed.unwrap_or(own);
+            (doc.part(part).ok()?.layers != layers).then_some(Operation::SetLayers { part, layers })
+        };
+        self.layers.iter().filter_map(changed).collect()
+    }
+
     /// What the texts read as, applied to the draft where they change it: its name, its
-    /// description and URL, its allowances. An empty name or another's is left (the box says so). Several
+    /// description and URL, its allowances and layers. An empty name or another's is left (the box says so). Several
     /// components: a note typed set on each, one left as it opened each keeping its own.
     fn read(&mut self) {
-        for op in self.read_allowances() {
+        for op in self.read_allowances().into_iter().chain(self.read_layers()) {
             self.apply(op);
         }
         if !self.others.is_empty() {
@@ -797,6 +859,15 @@ mod tests {
         h.apply(d.operation().unwrap()).unwrap();
         let of = |c: Id| h.document().part(c).unwrap().allowances.to_array();
         assert_eq!((of(a), of(b)), ([30.0, 4.0, 0.0], [30.0, 0.0, 0.0]));
+        // The layers too: typed on both; the one of the two bought is not cut, but keeps it.
+        let mut d = Dialog::edit_many(DocId::default(), h.document(), &[a, b]).unwrap();
+        d.texts.layers = "0".into();
+        d.read();
+        assert!(d.bad_layers() && d.operation().is_none());
+        d.texts.layers = "2".into();
+        d.read();
+        h.apply(d.operation().unwrap()).unwrap();
+        assert_eq!([a, b].map(|c| h.document().part(c).unwrap().layers), [2, 2]);
         // Typed back as it opened: nothing to apply.
         let mut d = Dialog::edit(DocId::default(), h.document(), a).unwrap();
         for typed in ["50", "30"] {

@@ -31,6 +31,7 @@ use crate::kit::paper::Canvas;
 use crate::kit::style::Tip;
 use crate::kit::widgets::MenuEntry;
 use crate::kit::widgets::title_button;
+use crate::workspaces::common::parts_table::made_marks;
 use crate::workspaces::parts::dialogs::print::Output;
 use draw::{Frame, Kerf, Look, mm};
 use skraft_model::kernel::flat_file::FlatFormat;
@@ -366,6 +367,9 @@ struct Shapes {
     flat: Vec<Option<Arc<FlatPart>>>,
     /// Those of which something is not drawn, by the group's row.
     untold: Vec<bool>,
+    /// Those in layers with something left to make once they are glued up, not drawn: no depth in
+    /// it is one layer's, by the group's row.
+    glued: Vec<bool>,
     /// Those machined from their other side too, by the group's row.
     behind: Vec<bool>,
     /// The parts not seen from their other side yet.
@@ -393,10 +397,16 @@ fn shapes(editor: &Editor, group: &Group, instance: &Instance, side: PartShapes)
         if behind.is_none() {
             out.missing_behind.push(r.component);
         }
-        out.behind.push(behind.flatten().is_some_and(|f| f.machined));
+        let behind = behind.flatten().is_some_and(|f| f.machined);
+        let layered = r.layers > 1;
+        out.behind.push(behind && !layered);
         let whole = |f: &&Arc<FlatPart>| r.dims.is_some_and(|[l, w, _]| f.size.abs_diff_eq(DVec2::new(l, w), SAME_SIZE));
         let drawn = flat.flatten().filter(whole).cloned();
-        out.untold.push(flat.is_some() && drawn.as_ref().is_none_or(|f| f.partial));
+        // The layers of a bent part are longer than it is: rectangles, trimmed once glued up.
+        let laminated = layered && r.bent.is_some_and(|b| b.flat) && drawn.is_none();
+        let left = flat.flatten().is_some_and(|f| behind || f.has_depths() || (laminated && !f.is_rectangle()));
+        out.glued.push(layered && left);
+        out.untold.push(flat.is_some() && !laminated && drawn.as_ref().is_none_or(|f| f.partial));
         out.flat.push(drawn);
     }
     out
@@ -500,12 +510,18 @@ impl Ctx<'_> {
     /// The shape row `row` is drawn by, `turned` in its sheet; none: its rectangle.
     fn shape(&self, row: usize, turned: bool, floors: bool) -> Option<draw::Shape<'_>> {
         let flat = self.shapes.flat.get(row)?.as_deref()?;
-        Some(draw::Shape { flat, turned, mirrored: self.group.rows[row].mirrored, floors })
+        let r = &self.group.rows[row];
+        Some(draw::Shape { flat, turned, mirrored: r.mirrored, floors, depths: r.layers == 1 })
     }
 
     /// Is something of row `row` not drawn?
     fn untold(&self, row: usize) -> bool {
         self.shapes.untold.get(row).is_some_and(|u| *u)
+    }
+
+    /// Is something of row `row` to be made once its layers are glued up, and not drawn?
+    fn glued(&self, row: usize) -> bool {
+        self.shapes.glued.get(row).is_some_and(|g| *g)
     }
 
     /// Is row `row` machined from its other side too, which its drawing does not show?
@@ -516,17 +532,18 @@ impl Ctx<'_> {
     /// The shape of row `row`, when it has places hatched or borders dashed.
     fn hatched(&self, row: usize) -> Option<&FlatPart> {
         let flat = self.shapes.flat.get(row)?.as_deref()?;
-        (!flat.shaped.is_empty() || !flat.borders.is_empty()).then_some(flat)
+        let drawn = flat.shaped.iter().any(|s| s.through || self.group.rows[row].layers == 1);
+        (drawn || !flat.borders.is_empty()).then_some(flat)
     }
 
     /// What its drawing says that a glance does not: what its hatches are, and how deep; what is
     /// not drawn.
     fn notes(&self, row: usize) -> Vec<String> {
-        let mut out: Vec<String> = self.group.rows[row].bent.iter().map(|b| super::table::bent_told(b, self.units)).collect();
+        let mut out: Vec<String> = super::table::made_told(&self.group.rows[row], self.units).into_iter().map(|(_, told)| told).collect();
         if let Some(flat) = self.hatched(row) {
             out.push(if flat.laid_flat { t!("parts_list.diagram.shaped_bent") } else { t!("parts_list.diagram.shaped") });
             let mut depths: Vec<String> = Vec::new();
-            for s in flat.shaped.iter().filter(|s| !s.steep) {
+            for s in flat.shaped.iter().filter(|s| !s.steep && (s.through || self.group.rows[row].layers == 1)) {
                 let [lo, hi] = s.depths.map(|d| self.units.format((d * 10.0).round() / 10.0));
                 let told = match (s.through, lo == hi) {
                     (true, _) => t!("parts_list.diagram.shaped_through"),
@@ -545,6 +562,9 @@ impl Ctx<'_> {
         }
         if self.behind(row) {
             out.push(t!("parts_list.diagram.behind"));
+        }
+        if self.glued(row) {
+            out.push(t!("parts_list.diagram.glued"));
         }
         if self.untold(row) {
             out.push(t!("parts_list.diagram.untold"));
@@ -651,7 +671,7 @@ fn draw_bin(
         let response = if notes.is_empty() { response.on_hover_text(name) } else { response.tip_more(&name, &notes.join("\n")) };
         // Hovered: its occurrence marked in the view, on each identical bin.
         if response.hovered() {
-            *hovered = Some(set.iter().filter_map(|s| row.paths.get(copy[*s][j]).cloned()).collect());
+            *hovered = Some(set.iter().filter_map(|s| row.occurrence_of(copy[*s][j]).cloned()).collect());
         }
         if response.clicked() {
             actions.push(Action::EditComponent(row.component));
@@ -1145,15 +1165,18 @@ fn bin_group(bins: &dyn Bins, ctx: &Ctx, set: &[usize], copy: &[Vec<usize>]) -> 
         let i = match group.rows.iter().position(|r| r.key() == row.key()) {
             Some(i) => i,
             None => {
-                group.rows.push(Row { paths: Vec::new(), ..row.clone() });
+                group.rows.push(Row { paths: Vec::new(), counted: Some(0), ..row.clone() });
                 marks.push((row.key(), Vec::new()));
                 group.rows.len() - 1
             }
         };
-        if let Some(p) = row.paths.get(copy[k][j]) {
-            group.rows[i].paths.push(p.clone());
+        let r = &mut group.rows[i];
+        r.counted = r.counted.map(|n| n + 1);
+        // Two layers of one occurrence: it once.
+        if let Some(p) = row.occurrence_of(copy[k][j]).filter(|p| !r.paths.contains(p)) {
+            r.paths.push(p.clone());
         }
-        marks[i].1.extend(set.iter().filter_map(|s| row.paths.get(copy[*s][j]).cloned()));
+        marks[i].1.extend(set.iter().filter_map(|s| row.occurrence_of(copy[*s][j]).cloned()));
     }
     (group, marks)
 }
@@ -1375,7 +1398,7 @@ impl Bins for Sheets {
             if p.turned {
                 draw::turned(c, look, r, origin);
             }
-            draw::marks(c, look, r, origin, ctx.untold(self.rows[p.item]), row.bent.is_some());
+            draw::marks(c, look, r, origin, ctx.untold(self.rows[p.item]) || ctx.glued(self.rows[p.item]), made_marks(row));
         }
         // The saw's cuts, over the parts: a guillotine solution's.
         if let Some(kerfs) = self.kerfs(k, ctx.settings) {

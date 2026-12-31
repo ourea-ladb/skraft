@@ -94,6 +94,17 @@ impl FlatArea {
 }
 
 impl FlatPart {
+    /// Has it machinings that do not run through?
+    pub fn has_depths(&self) -> bool {
+        self.machined || !self.floors.is_empty() || self.shaped.iter().any(|s| !s.through)
+    }
+
+    /// Does it fill its length by its width, no corner cut nor hole through?
+    pub fn is_rectangle(&self) -> bool {
+        let corner = |p: &Vec2| (p.abs().as_dvec2() * 2.0).abs_diff_eq(self.size, 1e-2);
+        self.outline.rings.len() == 1 && self.outline.points.iter().all(corner)
+    }
+
     /// None when it covers nothing that can be drawn.
     fn of(p: &Projection, laid_flat: bool) -> Option<FlatPart> {
         let bounds = p.outline.iter().flat_map(Region2::loops).map(loop_bounds);

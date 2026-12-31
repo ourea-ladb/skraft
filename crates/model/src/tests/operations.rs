@@ -271,6 +271,10 @@ fn samples() -> Vec<Sample> {
             Operation::SetAllowances { part: part_of(h, a), allowances: Allowance3 { length: 30.0, ..Default::default() } }
         },
         |h| {
+            let a = board(h);
+            Operation::SetLayers { part: part_of(h, a), layers: 2 }
+        },
+        |h| {
             let mut settings = h.document().settings().clone();
             settings.display.grid = !settings.display.grid;
             Operation::SetSettings(settings)

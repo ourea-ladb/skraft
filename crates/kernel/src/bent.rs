@@ -30,6 +30,8 @@ pub struct Flat {
     pub developed: f64,
     /// Its size along them (mm).
     pub along: f64,
+    /// By how much it turns from one end to the other (radians): none for an S.
+    pub turn: f64,
 }
 
 /// Which of a part's axes (0 red, 1 green, 2 blue) its length, its width and its thickness lie
@@ -81,9 +83,18 @@ impl Flat {
 impl Bent {
     /// The length, width and thickness of the sheet laid flat, by the part's axes ([`Flat::lie`]).
     pub fn size(&self) -> Option<[f64; 3]> {
+        self.layer_size(1)
+    }
+
+    /// The length, width and thickness of what each of `layers` glued up over one another is cut
+    /// to, all as long as the longest, the farthest out: at the middle of the whole, those outside
+    /// it would be short.
+    pub fn layer_size(&self, layers: u32) -> Option<[f64; 3]> {
         let f = self.flat?;
-        let [l, w] = if f.length_along_bend() { [f.along, f.developed] } else { [f.developed, f.along] };
-        Some([l, w, self.thickness])
+        let thickness = self.thickness / f64::from(layers.max(1));
+        let developed = f.developed + f.turn * (self.thickness - thickness) / 2.0;
+        let [l, w] = if f.length_along_bend() { [f.along, developed] } else { [developed, f.along] };
+        Some([l, w, thickness])
     }
 }
 
@@ -156,7 +167,7 @@ impl Mesh {
     fn laid_flat(&self, skins: &Skins) -> Option<Bent> {
         let s = self.section(skins)?;
         let size = |[lo, hi]: [f64; 2]| hi - lo;
-        let flat = Flat { axis: s.axis, normal: self.facing(skins), developed: size(s.across), along: size(s.along) };
+        let flat = Flat { axis: s.axis, normal: self.facing(skins), developed: size(s.across), along: size(s.along), turn: s.turn() };
         Some(Bent { thickness: s.thickness, flat: Some(flat) })
     }
 
@@ -295,6 +306,13 @@ impl Mesh {
 }
 
 impl Section {
+    /// By how much the sheet turns from one end to the other (radians).
+    fn turn(&self) -> f64 {
+        let mut along: Vec<(f64, DVec2)> = self.points.iter().map(|p| (p.at, if p.outer { p.n } else { -p.n })).collect();
+        along.sort_by(|a, b| a.0.total_cmp(&b.0));
+        along.windows(2).map(|w| w[0].1.angle_to(w[1].1)).sum::<f64>().abs()
+    }
+
     fn new([axis, x, y]: [DVec3; 3], points: Vec<Point>, thickness: f64, across: [f64; 2], along: [f64; 2]) -> Section {
         // The mesh joins a point to many others, by edges over one another in the section: from
         // each to the next is enough, a little farther than a hole's border puts them.
@@ -506,6 +524,10 @@ mod tests {
     /// Bent one way, then the other: outside on one half, inside on the next.
     #[test]
     fn an_s_adds_its_two_bends() {
+        is(&s_bend(), 18.0, 2.0 * 209.0, 300.0);
+    }
+
+    fn s_bend() -> Solid {
         // About the origin from the angle 0 to 1, 200 to 218; then about a centre past it.
         let u = DVec2::from_angle(1.0);
         let c = u * 418.0;
@@ -519,7 +541,7 @@ mod tests {
             Corner::arc(u * 200.0, -b),
             Corner::new(DVec2::new(200.0, 0.0)),
         ];
-        is(&Solid::new_prism(DVec3::ZERO, &p, 300.0).unwrap(), 18.0, 2.0 * 209.0, 300.0);
+        Solid::new_prism(DVec3::ZERO, &p, 300.0).unwrap()
     }
 
     /// A slot across the whole height cuts the outer skin in two: the sheet is as long as before.
@@ -537,11 +559,24 @@ mod tests {
         is(&s, 19.0, 390.5 * 1.7, 500.0);
     }
 
+    /// Laminated: every layer as long as the outermost one, along its own middle; all alike in an S.
+    #[test]
+    fn a_layer_is_as_long_as_the_outermost() {
+        for (r, sweep, flat) in [(300.0, 1.57, 200.0), (400.0, 4.0, 0.0), (2000.0, 0.3, 0.0)] {
+            let [l, w, t] = read(&bent(r, 18.0, sweep, flat)).unwrap().layer_size(6).unwrap();
+            let is = |a: f64, b: f64| assert!((a - b).abs() < 1e-3, "{a}, not {b}");
+            is(t, 3.0);
+            is(l.max(w), ((r - 1.5) * sweep + 2.0 * flat).max(500.0));
+            is(l.min(w), ((r - 1.5) * sweep + 2.0 * flat).min(500.0));
+        }
+        assert!(read(&s_bend()).unwrap().flat.unwrap().turn < 1e-3);
+    }
+
     /// By the axes alone: every way a sheet can stand in them.
     #[test]
     fn a_bent_sheet_lies_by_its_axes() {
         let lie = |axis, normal| {
-            let l = Flat { axis, normal, developed: 1.0, along: 2.0 }.lie();
+            let l = Flat { axis, normal, developed: 1.0, along: 2.0, turn: 0.0 }.lie();
             [l.length, l.width, l.thickness]
         };
         assert_eq!(lie(DVec3::X, DVec3::NEG_Z), [0, 1, 2], "bent across its length");

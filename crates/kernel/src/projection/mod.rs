@@ -235,6 +235,25 @@ impl Projection {
         self.machinings.iter().any(|m| !m.through) || !(self.slopes.is_empty() && self.cones.is_empty()) || curved
     }
 
+    /// Is there something in it that does not go right through, from this side or its edges?
+    pub fn has_depths(&self) -> bool {
+        self.machined_here() || !(self.cross_bores.is_empty() && self.undercuts.is_empty())
+    }
+
+    /// What goes right through alone: a part glued up in layers is machined once it is, and no
+    /// depth in it is one layer's.
+    pub fn through_only(&self) -> Projection {
+        Projection {
+            machinings: self.machinings.iter().filter(|m| m.through).cloned().collect(),
+            slopes: Vec::new(),
+            cones: Vec::new(),
+            rounds: Vec::new(),
+            cross_bores: Vec::new(),
+            undercuts: Vec::new(),
+            ..self.clone()
+        }
+    }
+
     /// All that is no machining of one depth cut square from the view: slopes, countersinks,
     /// rounds, undercuts, bores in the edges, and the machinings whose walls lean.
     pub fn shaped(&self) -> Vec<Shaped> {

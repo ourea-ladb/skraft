@@ -188,6 +188,7 @@ fn legend(bins: &dyn Bins, ctx: &Ctx, k: usize) -> String {
     let told = [
         (!behind.is_empty()).then(|| t!("parts_list.diagram.legend_behind", parts = numbers())),
         rows.iter().any(|r| ctx.hatched(*r).is_some()).then(|| t!("parts_list.diagram.legend_shaped")),
+        rows.iter().any(|r| ctx.glued(*r)).then(|| t!("parts_list.diagram.legend_glued")),
         rows.iter().any(|r| ctx.untold(*r)).then(|| t!("parts_list.diagram.legend_untold")),
     ];
     told.into_iter().flatten().collect::<Vec<_>>().join(paper::SEP)
@@ -304,6 +305,8 @@ mod tests {
                 dims: Some([l, w, 18.0]),
                 paths: (0..n).map(|k| EntityPath::root(Id(1000 + 10 * i as u64 + k as u64))).collect(),
                 elsewhere: 0,
+                layers: 1,
+                counted: None,
                 cut: Default::default(),
                 own_cut: Default::default(),
                 suspect: false,

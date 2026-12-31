@@ -196,12 +196,12 @@ impl Document {
         })
     }
 
-    /// Are the parts `a` and `b` alike besides their shapes: material, finish, allowances, properties,
+    /// Are the parts `a` and `b` alike besides their shapes: material, finish, allowances, layers, properties,
     /// description, link, their names given or not?
     fn alike(&self, a: Id, b: Id) -> bool {
         let (Ok(ca), Ok(cb)) = (self.component(a), self.component(b)) else { return false };
         let (ComponentKind::Part(pa), ComponentKind::Part(pb)) = (&ca.kind, &cb.kind) else { return false };
-        (pa.material, pa.finish, pa.allowances) == (pb.material, pb.finish, pb.allowances)
+        pa.making() == pb.making()
             && (&ca.props, ca.source, &ca.description, &ca.url, ca.named) == (&cb.props, cb.source, &cb.description, &cb.url, cb.named)
     }
 

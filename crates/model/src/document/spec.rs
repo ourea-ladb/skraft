@@ -671,6 +671,11 @@ impl MaterialSpec {
         }
     }
 
+    /// Is what is cut from it glued up in layers, over one another in the part's thickness?
+    pub fn takes_layers(&self) -> bool {
+        matches!(self, MaterialSpec::Solid { .. } | MaterialSpec::Sheet { .. })
+    }
+
     /// The standard a part of `dims` (length, width, thickness along its axes, mm) is cut
     /// from, `tolerance` near (mm: the document's precision), and how it fits: a sheet's
     /// thickness among its thicknesses; a profile's section among its sections, either way

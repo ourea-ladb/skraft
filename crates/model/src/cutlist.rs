@@ -165,9 +165,14 @@ pub struct Row {
     pub material_name: Option<String>,
     /// A part or a module bought: no material of its own (« — »), in the bought items' group.
     pub article: bool,
-    /// Length, width, thickness (along its axes), a bent sheet's laid flat ([`Row::bent`]); none
-    /// while its shape is not known yet.
+    /// Length, width, thickness (along its axes), a bent sheet's laid flat ([`Row::bent`]), one
+    /// layer's of a part in several ([`Row::layers`]); none while its shape is not known yet.
     pub dims: Option<[f64; 3]>,
+    /// How many layers it is glued up from, each a piece to cut (docs/ui/parts-list.md#layers).
+    pub layers: u32,
+    /// How many pieces to cut are counted when not all its own are: those on one sheet of a
+    /// diagram.
+    pub counted: Option<usize>,
     /// What is added to its length, width and thickness to cut it (mm), its material's
     /// allowances and its own, and its own among them: zero where its material takes none.
     pub cut: Allowance3,
@@ -204,8 +209,19 @@ impl Row {
         RowKey { component: self.component, mirrored: self.mirrored }
     }
 
-    pub fn quantity(&self) -> usize {
+    /// How many the model places.
+    pub fn placed(&self) -> usize {
         self.paths.len() + self.elsewhere
+    }
+
+    /// How many pieces are cut for it, one for each layer: what the list and the diagrams count.
+    pub fn quantity(&self) -> usize {
+        self.counted.unwrap_or(self.placed() * self.layers as usize)
+    }
+
+    /// The occurrence its `k`-th piece cut is for.
+    pub fn occurrence_of(&self, k: usize) -> Option<&EntityPath> {
+        self.paths.get(k / self.layers.max(1) as usize)
     }
 
     /// Its length and width as cut, its allowances added; none while its size is not known yet.
@@ -274,12 +290,12 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
                 _ => None,
             };
             let bent = shape.and_then(|s| s.known_bent()).zip(stands);
-            let laid = bent.and_then(|(b, _)| b.size());
-            let dims = laid.or(stands);
-            let (cut, own_cut) = match &c.kind {
-                ComponentKind::Part(p) => cut_of(doc, material, p.allowances),
-                ComponentKind::Module(_) => Default::default(),
+            let (cut, own_cut, layers) = match &c.kind {
+                ComponentKind::Part(p) => cut_of(doc, material, p),
+                ComponentKind::Module(_) => (Allowance3::default(), Allowance3::default(), 1),
             };
+            let laid = bent.and_then(|(b, _)| b.layer_size(layers));
+            let dims = laid.or(stands.map(|[l, w, t]| [l, w, t / f64::from(layers)]));
             let suspect = !article && dims.is_some_and(|d| d[2] > d[1] + PRECISION);
             out.push(Row {
                 component: c.id,
@@ -289,6 +305,8 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
                 material_name,
                 article,
                 dims,
+                layers,
+                counted: None,
                 cut,
                 own_cut,
                 paths: Vec::new(),
@@ -306,14 +324,16 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
     out
 }
 
-/// What is added to a part in `material` to cut it: the material's allowances and the part's
-/// `own` where the material takes one, and the part's among them (docs/ui/parts-list.md#allowances).
-fn cut_of(doc: &Document, material: Option<Id>, own: Allowance3) -> (Allowance3, Allowance3) {
+/// How `part`, in `material`, is cut: what is added to it, the material's allowances and the
+/// part's own where the material takes one, and the part's among them
+/// (docs/ui/parts-list.md#allowances); its layers.
+fn cut_of(doc: &Document, material: Option<Id>, part: &crate::Part) -> (Allowance3, Allowance3, u32) {
     let spec = material.and_then(|m| doc.material(m).ok()).map(|m| &m.spec);
-    let Some(Spec::Material { kind, .. }) = spec else { return Default::default() };
-    let (its, own, takes) = (kind.allowances().to_array(), own.to_array(), kind.takes_allowance());
+    let Some(Spec::Material { kind, .. }) = spec else { return (Allowance3::default(), Allowance3::default(), 1) };
+    let (its, own, takes) = (kind.allowances().to_array(), part.allowances.to_array(), kind.takes_allowance());
     let own = [0, 1, 2].map(|k| if takes[k] { own[k] } else { 0.0 });
-    ([0, 1, 2].map(|k| its[k] + own[k]).into(), own.into())
+    let layers = if kind.takes_layers() { part.layers } else { 1 };
+    ([0, 1, 2].map(|k| its[k] + own[k]).into(), own.into(), layers)
 }
 
 /// Is `material` a sheet's? What is bent in it is one sheet; solid wood is cut out of its box.
@@ -549,7 +569,7 @@ pub fn shown(
         let paths = std::mem::take(&mut alone.paths);
         let mut placed: Vec<Row> = all.iter().flat_map(|g| &g.rows).filter(|r| r.component == *c).cloned().collect();
         for r in &mut placed {
-            (r.elsewhere, r.paths) = (r.quantity(), Vec::new());
+            (r.elsewhere, r.paths) = (r.placed(), Vec::new());
         }
         match placed.first_mut() {
             Some(first) => (first.elsewhere, first.paths) = (first.elsewhere - paths.len(), paths),
@@ -628,7 +648,7 @@ struct Share {
     cost: Option<f64>,
 }
 
-/// A row's share of its group's totals, its occurrences' (docs/decisions/0064-material-standards-and-parts-list-groups.md):
+/// A row's share of its group's totals, all its pieces' (docs/decisions/0064-material-standards-and-parts-list-groups.md):
 /// the stock they take at their cutting dimensions ([`Row::cut_size`]) — a sheet's area at its thickness, solid wood's volume at its rough thickness, a
 /// profile's length at its section, a generic part's own volume —, its mass and cost from the
 /// material's densities and prices at the group's standard, the stock's dimensions bringing
@@ -985,6 +1005,51 @@ mod tests {
         assert_eq!(h.document().part(copy).unwrap().allowances, own);
     }
 
+    /// Glued up in layers, a part counts as many pieces, each its thickness shared out and its
+    /// thickness allowance added (docs/ui/parts-list.md#layers).
+    #[test]
+    fn a_part_in_layers_is_as_many_pieces() {
+        let mut h = History::new(Document::new());
+        let root = h.document().root();
+        let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(800.0, 300.0, 36.0) };
+        let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+        let o = h.apply(op).unwrap().created[0];
+        let part = h.document().module(root).unwrap().child(o).unwrap().component;
+        let place =
+            Operation::PlaceOccurrence { context: root, component: part, transform: glam::DAffine3::from_translation(DVec3::Y * 900.0) };
+        h.apply(place).unwrap();
+        h.apply(Operation::SetLayers { part, layers: 2 }).unwrap();
+        let group = |h: &History| groups(h.document(), rows(h.document(), |s| s.vertex_bounds()), 0.5).remove(0);
+        assert_eq!((group(&h).quantity(), group(&h).rows[0].dims), (2, Some([800.0, 300.0, 36.0])), "nothing cut without material");
+
+        let paint = |h: &mut History, kind: MaterialSpec| {
+            let spec = Some(TypeSpec::Material(kind));
+            let material = h.apply(Operation::AddMaterial { name: "M".into(), color: [1, 2, 3], kind: None, spec }).unwrap().material;
+            h.apply(Operation::PaintPart { part, layer: crate::Family::Material, material }).unwrap();
+        };
+        let sheet = MaterialSpec::Sheet { thicknesses: vec![18.0], formats: vec![], allowances: Allowance2::default(), directed: false };
+        paint(&mut h, sheet);
+        let g = group(&h);
+        let r = &g.rows[0];
+        assert_eq!((r.dims, r.placed(), g.quantity()), (Some([800.0, 300.0, 18.0]), 2, 4));
+        assert!(matches!(g.kind, GroupKind::Material { dim: StdDim::Thickness(18.0), fit: Fit::Standard, .. }));
+        assert_eq!(g.total, Some(Total::Area(4.0 * 800.0 * 300.0)));
+        // Two pieces for each occurrence, one after the other.
+        assert_eq!([0, 1, 2, 3].map(|k| r.occurrence_of(k) == Some(&r.paths[k / 2])), [true; 4]);
+        assert_eq!(r.occurrence_of(4), None);
+
+        // The allowance is each layer's.
+        let its = Allowance3 { thickness: 5.0, ..Default::default() };
+        paint(&mut h, MaterialSpec::Solid { thicknesses: vec![27.0, 45.0], allowances: its, directed: true });
+        assert!(matches!(group(&h).kind, GroupKind::Material { dim: StdDim::Thickness(27.0), .. }), "18 + 5, not 36 + 5");
+        paint(&mut h, MaterialSpec::Profile { sections: vec![], lengths: vec![], allowance: 0.0 });
+        assert_eq!(group(&h).quantity(), 2, "a profile is bought at its section");
+
+        for layers in [0, crate::MAX_LAYERS + 1] {
+            assert!(matches!(h.apply(Operation::SetLayers { part, layers }), Err(crate::Error::Invalid(crate::Refusal::BadLayers))));
+        }
+    }
+
     /// Bent in a sheet, a part counts as the sheet laid flat; in solid wood, as its box
     /// (docs/ui/parts-list.md#bent-parts).
     #[test]
@@ -1010,16 +1075,20 @@ mod tests {
         // Standing on its edge: what runs along red is the developed size, shorter or not.
         shape.keep_bent(Some(Bent {
             thickness: 19.0,
-            flat: Some(skraft_kernel::Flat { axis: DVec3::NEG_Z, normal: DVec3::Y, developed: 450.0, along: 500.0 }),
+            flat: Some(skraft_kernel::Flat { axis: DVec3::NEG_Z, normal: DVec3::Y, developed: 450.0, along: 500.0, turn: 1.0 }),
         }));
         let r = row(&sheet);
         assert_eq!(r.dims, Some([450.0, 500.0, 19.0]));
         assert_eq!((r.bent, r.suspect, r.pending), (Some(BentRow { stands, flat: true }), false, false));
+        let mut laminated = History::new(sheet.clone());
+        laminated.apply(Operation::SetLayers { part: r.component, layers: 2 }).unwrap();
+        assert_eq!(row(laminated.document()).dims, Some([454.75, 500.0, 9.5]), "each as long as the outermost");
         let r = row(&solid);
         assert_eq!((r.dims, r.bent), (Some(stands), None), "cut out of its box");
 
         let laid = |axis| {
-            Bent { thickness: 19.0, flat: Some(skraft_kernel::Flat { axis, normal: DVec3::Y, developed: 450.0, along: 500.0 }) }.size()
+            Bent { thickness: 19.0, flat: Some(skraft_kernel::Flat { axis, normal: DVec3::Y, developed: 450.0, along: 500.0, turn: 1.0 }) }
+                .size()
         };
         assert_eq!(laid(DVec3::X), Some([500.0, 450.0, 19.0]), "bent across its length");
         assert_eq!(laid(DVec3::Y), Some([450.0, 500.0, 19.0]), "bent along it");

@@ -51,6 +51,11 @@ pub struct Part {
     /// docs/ui/parts-list.md#allowances).
     #[serde(default, skip_serializing_if = "Allowance3::is_zero")]
     pub allowances: Allowance3,
+    /// How many layers it is glued up from, over one another in its thickness: only where its
+    /// material takes them ([`MaterialSpec::takes_layers`](super::MaterialSpec::takes_layers),
+    /// docs/ui/parts-list.md#layers).
+    #[serde(default = "one_layer", skip_serializing_if = "is_one_layer")]
+    pub layers: u32,
     /// The veneers and edges of single faces of the shape, by their index in its record. A
     /// boolean renumbers faces: an index may then name another face, or none (ignored).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -61,7 +66,41 @@ pub struct Part {
     pub faces: BTreeMap<u32, Id>,
 }
 
+/// The most layers a part is glued up from.
+pub const MAX_LAYERS: u32 = 100;
+
+fn one_layer() -> u32 {
+    1
+}
+
+fn is_one_layer(layers: &u32) -> bool {
+    *layers == 1
+}
+
+/// What a part is besides its shape: what a part made from it keeps.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Making {
+    material: Option<Id>,
+    finish: Option<Id>,
+    allowances: Allowance3,
+    layers: u32,
+}
+
+impl Default for Making {
+    fn default() -> Self {
+        Making { material: None, finish: None, allowances: Allowance3::default(), layers: 1 }
+    }
+}
+
 impl Part {
+    pub(crate) fn making(&self) -> Making {
+        Making { material: self.material, finish: self.finish, allowances: self.allowances, layers: self.layers }
+    }
+
+    pub(crate) fn made(self, Making { material, finish, allowances, layers }: Making) -> Part {
+        Part { material, finish, allowances, layers, ..self }
+    }
+
     /// A part of the single positive body `solid`, unplaced: its body `body`, the occurrence
     /// `id`.
     pub fn new(body: Id, id: Id, solid: Arc<Solid>) -> Self {
@@ -80,6 +119,7 @@ impl Part {
             material: None,
             finish: None,
             allowances: Allowance3::default(),
+            layers: 1,
             coverings: BTreeMap::new(),
             faces: BTreeMap::new(),
         }
@@ -223,6 +263,7 @@ impl Part {
             material: self.material,
             finish: self.finish,
             allowances: self.allowances,
+            layers: self.layers,
             coverings: BTreeMap::new(),
             faces: BTreeMap::new(),
         };

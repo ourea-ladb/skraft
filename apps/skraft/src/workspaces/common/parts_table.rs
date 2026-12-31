@@ -231,8 +231,13 @@ pub(crate) fn rows_table(g: &Group, units: &Units) -> Table {
     table_of(g.rows.iter().map(|r| (g, r)), &columns(g), units)
 }
 
+/// How a part is made, as marks: bent from a sheet, glued up in layers.
+pub(crate) fn made_marks(r: &Row) -> impl Iterator<Item = Mark> {
+    [r.bent.map(|_| Mark::Bent), (r.layers > 1).then_some(Mark::Layers)].into_iter().flatten()
+}
+
 /// A table of `rows`, each with its group, under the columns `cols`: a part's number in bold, a
-/// mirrored or bent part's mark at its name's end, a cutting dimension larger than its own in bold, marked when the
+/// mirrored part's mark and what it is made by ([`made_marks`]) at its name's end, a cutting dimension larger than its own in bold, marked when the
 /// part has an allowance of its own, the name's column taking the room left.
 pub(crate) fn table_of<'a>(rows: impl Iterator<Item = (&'a Group, &'a Row)>, cols: &[Column], units: &Units) -> Table {
     let cell = |g: &Group, r: &Row, c: Column| {
@@ -240,8 +245,8 @@ pub(crate) fn table_of<'a>(rows: impl Iterator<Item = (&'a Group, &'a Row)>, col
         match c {
             Column::Number => TableCell::strong(text),
             Column::Name => {
-                let marks = [r.mirrored.then_some(Mark::Mirror), r.bent.map(|_| Mark::Bent)];
-                TableCell { marks: marks.into_iter().flatten().collect(), ..TableCell::new(text) }
+                let mirror = r.mirrored.then_some(Mark::Mirror);
+                TableCell { marks: mirror.into_iter().chain(made_marks(r)).collect(), ..TableCell::new(text) }
             }
             _ if c.larger(r) => {
                 let marks = c.own_allowance(r).map(|[its, _]| Mark::Allowance { material: its > 0.0 });

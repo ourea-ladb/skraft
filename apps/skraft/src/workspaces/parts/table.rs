@@ -10,13 +10,14 @@
 
 use egui::{Align, Layout, Sense, vec2};
 use egui_extras::{Column as TableColumn, TableBuilder};
-use skraft_i18n::t;
+use skraft_i18n::{t, tp};
 use skraft_model::{EntityPath, FastSet, Fit, Operation, Spec, StdDim, TypeSpec, Units};
 use skraft_tools::Editor;
 
 use crate::commands::Action;
+use crate::kit::paper::Mark;
 use crate::kit::style::{Tip, bold};
-use crate::workspaces::common::parts_table::{Column, columns, group_title, spans, swatch, title};
+use crate::workspaces::common::parts_table::{Column, columns, group_title, made_marks, spans, swatch, title};
 
 use skraft_model::cutlist::{BentRow, Category, Group, GroupKind, PartsOptions, Row, RowKey, Total, dim_key, part_of, rows, whole};
 
@@ -1337,17 +1338,36 @@ fn mirrored(ui: &mut egui::Ui) {
 }
 
 /// What the mark of a part bent from a sheet says: what its dimensions are, and its box in place.
-pub(super) fn bent_told(b: &BentRow, units: &Units) -> String {
+/// In layers, those tell the dimensions.
+fn bent_told(b: &BentRow, layered: bool, units: &Units) -> String {
     let stands = b.stands.map(|d| units.format(d)).join(" x ");
-    if b.flat { t!("parts_list.bent_tip", dims = stands) } else { t!("parts_list.bent_box_tip", dims = stands) }
+    if b.flat && layered {
+        t!("parts_list.bent_layered_tip", dims = stands)
+    } else if b.flat {
+        t!("parts_list.bent_tip", dims = stands)
+    } else {
+        t!("parts_list.bent_box_tip", dims = stands)
+    }
 }
 
-/// The mark of a part bent from a sheet.
-fn bent(ui: &mut egui::Ui, b: &BentRow, units: &Units) {
-    let tip = bent_told(b, units);
-    if let Some(icon) = crate::kit::icons::option("bent") {
-        crate::kit::widgets::info_mark(ui, icon, tip);
-    }
+/// How a part is made ([`made_marks`]), told: bent from a sheet, glued up in layers.
+pub(super) fn made_told(r: &Row, units: &Units) -> Vec<(Mark, String)> {
+    let told = |mark| match (mark, &r.bent) {
+        (Mark::Bent, Some(b)) => bent_told(b, r.layers > 1, units),
+        _ => {
+            let thickness = r.dims.map_or_else(|| "—".to_owned(), |[_, _, t]| units.format(t));
+            let text = t!("parts_list.layers_tip", count = r.layers, thickness = thickness);
+            let longest = r.bent.is_some_and(|b| b.flat).then(|| t!("parts_list.layers_bent_tip"));
+            std::iter::once(text).chain(longest).collect::<Vec<_>>().join(". ")
+        }
+    };
+    made_marks(r).map(|m| (m, told(m))).collect()
+}
+
+/// What the quantity of a part in layers is: its pieces to cut; none when it is its parts'.
+fn quantity_told(r: &Row) -> Option<String> {
+    let parts = r.placed();
+    (r.layers > 1 && r.counted.is_none()).then(|| tp!("parts_list.quantity_layers_tip", parts, layers = r.layers, total = r.quantity()))
 }
 
 /// A block's title: its eye first, its swatch, its material and its dimension in bold
@@ -1597,7 +1617,16 @@ fn block_row(
                     let text = if c.larger(r) { bold(ui, text) } else { egui::RichText::new(text) };
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_space(CELL_PAD);
-                        ui.add(egui::Label::new(text).selectable(false));
+                        let mut shown = ui.add(egui::Label::new(text).selectable(false));
+                        if let Some(told) = (c == Column::Quantity).then(|| quantity_told(r)).flatten() {
+                            // Computed, OpenCutList's asterisk: before the number, told by both.
+                            ui.spacing_mut().item_spacing.x = 1.0;
+                            if let Some(icon) = crate::kit::icons::option("calculated") {
+                                let ink = crate::kit::widgets::info_ink(ui);
+                                shown |= ui.add(egui::Image::new(icon).tint(ink).fit_to_exact_size(egui::Vec2::splat(12.0)));
+                            }
+                            shown.tip_more(&told, &t!("parts_list.quantity_layers_more_tip"));
+                        }
                         if let Some(added) = c.own_allowance(r) {
                             // At the cell's left end: the digits stay under one another.
                             ui.with_layout(Layout::left_to_right(Align::Center), |ui| allowance_mark(ui, added, units));
@@ -1729,16 +1758,20 @@ fn name_cell(
             actions.push(edit_action(r, many));
         }
         // What it is, at the right end before the actions, a small
-        // separator between (OpenCutList's): mirrored, bent, and a
+        // separator between (OpenCutList's): mirrored, how it is made, and a
         // warning in its colour (its axes to check).
-        if r.mirrored || r.suspect || r.bent.is_some() {
+        let made = made_told(r, cx.units);
+        if r.mirrored || r.suspect || !made.is_empty() {
             crate::kit::widgets::info_separator(ui);
         }
         if r.mirrored {
             mirrored(ui);
         }
-        if let Some(b) = &r.bent {
-            bent(ui, b, cx.units);
+        for (mark, tip) in made {
+            let icon = if mark == Mark::Bent { "bent" } else { "layers" };
+            if let Some(icon) = crate::kit::icons::option(icon) {
+                crate::kit::widgets::info_mark(ui, icon, tip);
+            }
         }
         if r.suspect {
             crate::kit::widgets::warning_mark(ui, t!("parts_list.suspect_tip"));
@@ -1790,6 +1823,8 @@ mod tests {
             dims: Some([100.0, 50.0, 18.0]),
             paths: vec![],
             elsewhere: 0,
+            layers: 1,
+            counted: None,
             cut: Default::default(),
             own_cut: Default::default(),
             suspect: false,
@@ -1849,6 +1884,8 @@ mod tests {
             dims: Some(dims),
             paths: vec![EntityPath::new(Vec::new(), Id(1)); n],
             elsewhere: 0,
+            layers: 1,
+            counted: None,
             cut: Default::default(),
             own_cut: Default::default(),
             suspect: false,
@@ -1922,6 +1959,8 @@ mod tests {
             dims: Some([length, 50.0, 18.0]),
             paths: vec![EntityPath::new(Vec::new(), Id(1))],
             elsewhere: 0,
+            layers: 1,
+            counted: None,
             cut: Default::default(),
             own_cut: Default::default(),
             suspect: false,

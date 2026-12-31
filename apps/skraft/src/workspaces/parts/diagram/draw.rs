@@ -13,7 +13,7 @@ use skraft_packing::sheet::guillotine::SawCut;
 use skraft_theme::{Mode, part_colors, to_srgba8};
 use skraft_tools::{FlatArea, FlatPart};
 
-use crate::kit::paper::{Canvas, ink_of};
+use crate::kit::paper::{Canvas, Mark, ink_of};
 
 /// The solver's lengths (tenths of a millimetre) in mm.
 pub(super) fn mm(x: i64) -> f64 {
@@ -252,6 +252,8 @@ pub(super) struct Shape<'a> {
     pub mirrored: bool,
     /// Its machinings drawn too.
     pub floors: bool,
+    /// Those that do not run through too: not on one layer of a part in several.
+    pub depths: bool,
 }
 
 /// How much of its colours the rectangle around a shape keeps.
@@ -274,7 +276,7 @@ pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32
     let mut area = |a: &FlatArea, fill, stroke| c.area(on(&a.points), &a.rings, &a.triangles, fill, stroke);
     let borders = &shape.flat.borders;
     area(&shape.flat.outline, fill, if borders.is_empty() { Stroke::new(line, outline) } else { Stroke::NONE });
-    if shape.floors {
+    if shape.floors && shape.depths {
         for floor in &shape.flat.floors {
             area(floor, outline.gamma_multiply(FLOOR), Stroke::new(line * 0.6, outline));
         }
@@ -284,7 +286,7 @@ pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32
         if *askew { c.dashed(&points, stroke, DASH, GAP) } else { c.line(&points, stroke) }
     }
     if shape.floors {
-        for s in &shape.flat.shaped {
+        for s in shape.flat.shaped.iter().filter(|s| s.through || shape.depths) {
             let points = on(&s.area.points);
             let rings: Vec<Vec<Pos2>> = s.area.rings.iter().map(|r| points[r.clone()].to_vec()).collect();
             hatches(c, &rings, HATCH, Stroke::new(line * 0.6, outline.gamma_multiply(HATCHED)));
@@ -297,27 +299,31 @@ pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32
 }
 
 /// The marks of a part in its corner across from the origin's: something of it is not drawn
-/// (`untold`), then beside it, it is bent from a sheet (`bent`, the parts list's mark).
-pub(super) fn marks(c: &mut dyn Canvas, look: &Look, r: Rect, origin: Origin, untold: bool, bent: bool) {
+/// (`untold`), then beside it, how it is made (`made`, the parts list's marks).
+pub(super) fn marks(c: &mut dyn Canvas, look: &Look, r: Rect, origin: Origin, untold: bool, made: impl Iterator<Item = Mark>) {
     if r.width() < 24.0 || r.height() < 16.0 {
         return;
     }
     let mut r = r;
+    let take = |r: &mut Rect, width: f32| if origin.right() { r.min.x += width + 3.0 } else { r.max.x -= width + 3.0 };
     if untold {
         self::untold(c, look, r, origin);
-        let taken = UNTOLD.x + 3.0;
-        if origin.right() { r.min.x += taken } else { r.max.x -= taken }
+        take(&mut r, UNTOLD.x);
     }
-    if bent && r.width() >= 24.0 {
-        let half = Vec2::splat(BENT / 2.0);
+    for mark in made {
+        if r.width() < 24.0 {
+            return;
+        }
+        let half = Vec2::splat(MADE / 2.0);
         let at = Rect::from_center_size(across_corner(r, half, origin), half * 2.0);
-        crate::kit::paper::mark(c, crate::kit::paper::Mark::Bent, at, look.info);
+        crate::kit::paper::mark(c, mark, at, look.info);
+        take(&mut r, MADE);
     }
 }
 
 /// The size of the marks (points).
 const UNTOLD: Vec2 = vec2(10.0, 9.0);
-const BENT: f32 = 12.0;
+const MADE: f32 = 12.0;
 
 /// Where a mark of half size `half` stands in the corner of `r` across from the origin's: its middle.
 fn across_corner(r: Rect, half: Vec2, origin: Origin) -> Pos2 {

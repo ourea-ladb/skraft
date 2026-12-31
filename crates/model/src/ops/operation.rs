@@ -489,6 +489,9 @@ pub enum Operation {
     /// (docs/ui/parts-list.md#allowances); never the model. Changes in a row to one part undo
     /// in one go.
     SetAllowances { part: Id, allowances: Allowance3 },
+    /// How many layers a part is glued up from, 1 at least (docs/ui/parts-list.md#layers); never
+    /// the model. Changes in a row to one part undo in one go.
+    SetLayers { part: Id, layers: u32 },
     /// Sets a part's or a module's description and URL, each optional (empty: none); changes
     /// in a row to one component undo in one go
     /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
@@ -867,6 +870,7 @@ impl Operation {
             Operation::SetSource { .. } => t!("operation.set_source"),
             Operation::SetSymmetric { .. } => t!("operation.set_symmetric"),
             Operation::SetAllowances { .. } => t!("operation.set_allowances"),
+            Operation::SetLayers { .. } => t!("operation.set_layers"),
             Operation::SetComponentNotes { .. } => t!("operation.set_component_notes"),
             Operation::SetProfile { .. } => t!("operation.set_profile"),
             Operation::Blend { blend: Blend::Round, .. } => t!("operation.round"),
@@ -946,6 +950,7 @@ impl Operation {
             (Operation::SetMaterialNotes { material: a, .. }, Operation::SetMaterialNotes { material: b, .. }) => a == b,
             (Operation::SetComponentNotes { component: a, .. }, Operation::SetComponentNotes { component: b, .. }) => a == b,
             (Operation::SetAllowances { part: a, .. }, Operation::SetAllowances { part: b, .. }) => a == b,
+            (Operation::SetLayers { part: a, .. }, Operation::SetLayers { part: b, .. }) => a == b,
             (Operation::SetCoat { material: a, .. }, Operation::SetCoat { material: b, .. }) => a == b,
             (Operation::SetMaterialSpec { material: a, .. }, Operation::SetMaterialSpec { material: b, .. }) => a == b,
             (Operation::SetMaterialRates { material: a, .. }, Operation::SetMaterialRates { material: b, .. }) => a == b,

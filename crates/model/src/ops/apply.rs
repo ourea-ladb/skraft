@@ -1012,6 +1012,13 @@ impl Document {
                 self.part_mut(*part)?.allowances = *allowances;
                 Ok(Outcome::default())
             }
+            Operation::SetLayers { part, layers } => {
+                if !(1..=crate::MAX_LAYERS).contains(layers) {
+                    return Err(Error::Invalid(Refusal::BadLayers));
+                }
+                self.part_mut(*part)?.layers = *layers;
+                Ok(Outcome::default())
+            }
             Operation::SetComponentNotes { component, description, url } => {
                 let c = self.component_mut(*component)?;
                 c.description = description.trim().to_owned();

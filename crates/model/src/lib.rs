@@ -39,9 +39,9 @@ pub use dimensions::{
 pub use document::{
     Allowance2, Allowance3, AtStd, Behavior, BlendMode, Body, BodyComposition, BodyOccurrence, BodySource, Catalog, Component,
     ComponentKind, ComponentOccurrence, Core, CoveringSpec, Density, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath,
-    GuideShape, Id, Listed, MAX_DEPTH, MassUnit, Material, MaterialKind, MaterialSpec, Module, Nature, Part, Per, PlacedGuide, PlacedPart,
-    Price, Rated, Rates, RawCache, RawCell, Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, listed_within,
-    name_base,
+    GuideShape, Id, Listed, MAX_DEPTH, MAX_LAYERS, MassUnit, Material, MaterialKind, MaterialSpec, Module, Nature, Part, Per, PlacedGuide,
+    PlacedPart, Price, Rated, Rates, RawCache, RawCell, Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec,
+    listed_within, name_base,
 };
 pub use drawing::{
     Border, Container, Corner, Crop, Direction, Drawing, DrawnSheet, EXPLODE_MAX, Element, ElementComposition, ElementKind, FieldOn, Frame,
@@ -146,6 +146,8 @@ pub enum Refusal {
     BadMaterialSpec,
     /// An allowance of a part that is not one: negative (docs/ui/parts-list.md#allowances).
     BadAllowance,
+    /// A number of layers out of its range (docs/ui/parts-list.md#layers).
+    BadLayers,
     /// A texture given to a finish, which has its colour alone
     /// (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
     FinishTexture,
@@ -356,6 +358,7 @@ impl std::fmt::Display for Refusal {
             Refusal::MaterialLayer => t!("error.model.material_layer"),
             Refusal::BadMaterialSpec => t!("error.model.bad_material_spec"),
             Refusal::BadAllowance => t!("error.model.bad_allowance"),
+            Refusal::BadLayers => t!("error.model.bad_layers", max = MAX_LAYERS),
             Refusal::FinishTexture => t!("error.model.finish_texture"),
             Refusal::NoCore => t!("error.model.no_core"),
             Refusal::NoBodies => t!("error.model.no_bodies"),

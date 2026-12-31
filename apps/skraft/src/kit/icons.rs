@@ -333,6 +333,8 @@ pub fn option(name: &str) -> Option<ImageSource<'static>> {
         "copy_measure_inside",
         "mirror",
         "bent",
+        "layers",
+        "calculated",
         "allowance_material",
         "allowance_part",
         "allowance_both",

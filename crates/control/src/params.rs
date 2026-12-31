@@ -43,6 +43,10 @@ pub struct ComponentEditParams {
     /// them, the others kept (docs/ui/parts-list.md#allowances).
     #[serde(default)]
     pub allowances: Option<AllowancesParams>,
+    /// How many layers a part is glued up from, 1 at least: that many pieces cut, as thick as
+    /// its thickness shared out (docs/ui/parts-list.md#layers).
+    #[serde(default)]
+    pub layers: Option<u32>,
 }
 
 /// A part's own cutting allowances (mm).

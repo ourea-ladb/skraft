@@ -587,6 +587,9 @@ component_box:
   allowance_material: "Material"
   allowance_part: "Part"
   allowance_edit: "Edit the allowance in the material"
+  # How many layers over one another the part is glued up from.
+  layers: "Number of layers"
+  layers_tip: "The part is cut as that many pieces, then glued together through its thickness. The allowances are added to each of them"
   allowance_tip: "Extra size added to the part for cutting, on top of the allowance of its material"
   allowance_thickness_tip: "Added to the thickness of the part, on top of the allowance of its material, before the rough thickness is chosen"
   view:
@@ -1364,13 +1367,17 @@ parts_list:
     flat_behind_plural: "%{count} parts have machinings on their other side, which are not in the files"
     flat_missed: "%{count} part has faces that could not be read, so some of its machinings may be missing from the files"
     flat_missed_plural: "%{count} parts have faces that could not be read, so some of their machinings may be missing from the files"
+    flat_glued: "%{count} part is glued up in layers, so the machinings to make afterwards are missing from the files"
+    flat_glued_plural: "%{count} parts are glued up in layers, so the machinings to make afterwards are missing from the files"
     # What a part's dashed and hatched places are, in its tip.
     shaped: "Hatched: no single depth, or not visible from this side"
     shaped_bent: "Hatched or dashed: to be machined or trimmed after bending"
     behind: "Also machined on its other side, not drawn here"
+    glued: "Incomplete drawing: the rest of its machinings are to be made once its layers are glued up"
     # The same on paper, at a sheet's foot.
     legend_behind: "Other side machined too: %{parts}"
     legend_shaped: "Hatched or dashed: no single depth, hidden, or to be trimmed after bending"
+    legend_glued: "Triangle: machinings to make once the layers are glued up, not drawn"
     legend_untold: "Triangle: incomplete drawing, shape partly unreadable"
     shaped_depths: "Depths"
     shaped_range: "%{from} to %{to}"
@@ -1443,7 +1450,14 @@ parts_list:
   suspect_tip: "This part is thicker than it is wide. Check its axes (Reorient)"
   # A row of a part bent from a sheet; %{dims}: its box as it stands, « 435 x 81 x 500 ».
   bent_tip: "This part is bent. Its dimensions are those of the flat sheet, developed at mid-thickness. Once bent, it fits in %{dims}"
+  bent_layered_tip: "This part is bent. Once bent, it fits in %{dims}"
   bent_box_tip: "This part is bent, but Skraft cannot lay it flat. Its dimensions are those of the box around it, %{dims}"
+  # A row of a part glued up in layers; each of its layers when bent; its quantity.
+  layers_tip: "This part is glued up from %{count} layers, each %{thickness} thick"
+  layers_bent_tip: "Every layer is as long as the longest one, on the outside of the bend"
+  quantity_layers_tip: "%{count} part x %{layers} layers = %{total}"
+  quantity_layers_tip_plural: "%{count} parts x %{layers} layers = %{total}"
+  quantity_layers_more_tip: "The quantity is the number of pieces to cut to make all the layers"
   # A row of occurrences placed mirrored (OpenCutList's flipped part).
   mirrored_tip: "This part is a mirror image of its definition"
   print_tip: "Print the parts list"
@@ -2897,6 +2911,7 @@ operation:
   # A part or a module declared its own mirror image (docs/ui/parts-list.md#rows).
   set_symmetric: "Symmetry"
   set_allowances: "Part Allowances"
+  set_layers: "Part Layers"
   set_component_notes: "Description"
   set_profile: "Edit Profile"
   round: "Round"
@@ -3075,6 +3090,7 @@ error:
     material_layer: "this material cannot be used there"
     bad_material_spec: "a standard dimension must be positive and an allowance cannot be negative"
     bad_allowance: "an allowance cannot be negative"
+    bad_layers: "a part must have between 1 and %{max} layers"
     finish_texture: "a finish has no texture, only a color"
     no_core: "only a sheet or solid wood can look different where it is cut"
     no_bodies: "no bodies were given"
