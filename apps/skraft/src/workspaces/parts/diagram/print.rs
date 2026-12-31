@@ -303,7 +303,7 @@ mod tests {
                 paths: (0..n).map(|k| EntityPath::root(Id(1000 + 10 * i as u64 + k as u64))).collect(),
                 elsewhere: 0,
                 suspect: false,
-                bent: None,
+                bent: (i == 0).then_some(skraft_model::cutlist::BentRow { stands: [600.0, 200.0, w], flat: true }),
                 pending: false,
                 number: i,
                 numbered: Default::default(),

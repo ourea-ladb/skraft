@@ -376,8 +376,10 @@ solvers lay rectangles whatever it is.
   border: slopes, rounds, grooves and bores in the edges, and in a bent part what is to be made or trimmed
   after bending. A stretch of the outline whose walls lean is dashed too. The part's tip says what the
   hatches mean and how deep they go (`Ctx::notes`), and that the part is also machined from its other side.
-- **A warning mark** (`draw::untold`), in the corner opposite the origin's, tells that something is not
+- **A warning mark** (`draw::marks`), in the corner opposite the origin's, tells that something is not
   drawn: a face could not be read, or the whole shape, and the rectangle stands in for it.
+- **A bent part** has the list's mark in that same corner, beside the warning mark when it has both
+  (`draw::marks`), in color on the screen and in ink on paper. Its tip says what the list's does.
 - **Its hand is kept**: turned with the part, it is mirrored for a part's other hand alone
   (`Row::mirrored`), never to the diagram's origin (`draw::laid`). « Contre-face » turns the part over
   in its width, its length kept along X, as the flat export's tools do (`along_part`).
