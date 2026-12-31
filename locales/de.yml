@@ -2918,6 +2918,8 @@ error:
     # The largest size that builds, in mm.
     blend_too_large: "zu groß: höchstens %{size} mm"
     blend_no_room: "zu groß für diese Flächen"
+    # An edge whose two faces are tangent: nothing to round.
+    blend_smooth: "die Flächen einer Kante gehen dort bereits glatt ineinander über"
     blend_failed: "der Kernel kann es nicht erzeugen: %{error}"
     taper_lost: "%{count} Fläche existiert nicht mehr"
     taper_lost_plural: "%{count} Flächen existieren nicht mehr"

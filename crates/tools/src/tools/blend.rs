@@ -5,6 +5,7 @@
 
 use glam::DVec3;
 use skraft_i18n::t;
+use skraft_model::kernel::SnapEdge;
 use skraft_model::kernel::names::{Blend, BlendOp, NodeOp, edges_named};
 use skraft_model::{EntityPath, Id, Operation, RawCache};
 
@@ -116,7 +117,7 @@ impl BlendTool {
         if self.size_typed { self.size } else { op.size }
     }
 
-    /// The edge under the cursor: in a node opened, of its children's result; else, once one
+    /// The edge under the cursor with something to round (a round's border has nothing): in a node opened, of its children's result; else, once one
     /// is picked, only of its body or part — the others still hiding what lies behind them.
     fn edge(&self, cx: &Cx<'_>, px: glam::DVec2) -> Option<EdgeHit> {
         if Self::node(cx).is_some() {
@@ -130,7 +131,7 @@ impl BlendTool {
                 && node_tool::linked(cx, o.piece).is_none()
                 && first.is_none_or(|f| *o.path == f.path && o.piece == f.piece)
         };
-        edge_at(cx.scene, cx.camera, cx.size, px, &keep, &|o| node_tool::keeps(cx, o))
+        edge_at(cx.scene, cx.camera, cx.size, px, &keep, &SnapEdge::blendable, &|o| node_tool::keeps(cx, o))
     }
 
     /// Why no edge is taken at `px`: the linked body whose edge is there, its source named.
@@ -140,7 +141,7 @@ impl BlendTool {
         }
         let mut name = None;
         let keep = |o: &Owner<'_>| node_tool::keeps(cx, o) && node_tool::linked(cx, o.piece).is_some();
-        let hit = edge_at(cx.scene, cx.camera, cx.size, px, &keep, &|o| node_tool::keeps(cx, o))?;
+        let hit = edge_at(cx.scene, cx.camera, cx.size, px, &keep, &SnapEdge::blendable, &|o| node_tool::keeps(cx, o))?;
         if let Piece::Blank(id) | Piece::Tool(id) = hit.piece {
             name = cx.linked_body(id);
         }

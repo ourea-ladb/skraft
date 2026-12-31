@@ -302,6 +302,8 @@ pub enum NodeRefusal {
     NoEdge,
     /// The size is too large: `size` is the largest that builds, when the kernel says.
     TooLarge { size: Option<f64> },
+    /// An edge's faces meet tangentially: nothing to round or chamfer.
+    Smooth,
     /// The kernel refused it otherwise.
     Kernel(String),
     /// A taper's names that no longer match a face.

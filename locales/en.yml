@@ -3136,6 +3136,8 @@ error:
     # The largest size that builds, in mm.
     blend_too_large: "too large: the maximum is %{size} mm"
     blend_no_room: "too large for these faces"
+    # An edge whose two faces are tangent: nothing to round.
+    blend_smooth: "the faces of one of the edges already meet smoothly"
     blend_failed: "the kernel cannot build it: %{error}"
     taper_lost: "%{count} face no longer exists"
     taper_lost_plural: "%{count} faces no longer exist"

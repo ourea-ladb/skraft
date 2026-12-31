@@ -100,6 +100,18 @@ fn a_size_too_large_is_refused_with_the_largest() {
     assert!((volume(&r.solid) - sharp).abs() < 1e-6);
 }
 
+/// Issue #80: where a round meets the face beside it, there is nothing to round.
+#[test]
+fn an_edge_between_tangent_faces_is_refused_as_smooth() {
+    let b = board(100.0, 50.0, 20.0);
+    let solid = Arc::new(b.build().unwrap());
+    let first = node(vec![solid], vec![leaf(1, false, DVec3::ZERO, 0, Some(b))], round(5.0, Vec::new()), vec![[50.0, 0.0, 20.0]]);
+    assert_eq!(first.refusal, None);
+    let leaves = vec![leaf(1, false, DVec3::ZERO, 0, None)];
+    let r = node(vec![Arc::new(first.solid)], leaves, round(2.0, Vec::new()), vec![[50.0, 5.0, 20.0]]);
+    assert_eq!(r.refusal, Some(NodeRefusal::Smooth));
+}
+
 #[test]
 fn a_name_whose_faces_are_gone_is_lost() {
     let (inputs, children) = board_and_pocket(35.0);

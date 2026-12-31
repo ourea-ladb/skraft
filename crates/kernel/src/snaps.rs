@@ -52,6 +52,13 @@ pub struct SnapEdge {
     pub join: Join,
 }
 
+impl SnapEdge {
+    /// Has it something to round or chamfer: its faces not tangent all along it?
+    pub fn blendable(&self) -> bool {
+        self.join != Join::Smooth
+    }
+}
+
 /// How an edge's two faces meet along it: what a chain of edges to round runs on along
 /// (docs/tools/rounds.md#picking-the-edges).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
