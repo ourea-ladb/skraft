@@ -3,7 +3,8 @@
 # preferences of its own (the language asked, light theme, nothing reopened, no update check:
 # the user's preferences and window untouched), as a user sees it (SKRAFT_GUIDE_SHOTS: no build
 # badge, no control mark, no toasts), plays the guide's scenarios against it and
-# writes each shot to guide/images/<language>/<shot>.png, then quits it.
+# writes each shot to guide/images/<language>/<shot>.png, then quits it. On a Mac, its window is
+# first put on the main screen, and nothing is launched while the screen is locked.
 #
 #   scripts/guide-shots.sh [--language <language>] [scenario…]
 #                       all the scenarios, or the ones named; French by default
@@ -22,6 +23,47 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# A locked Mac gives an app no window.
+screen_locked() {
+  [ "$(uname)" = Darwin ] && [[ "$(ioreg -n Root -d1)" == *'"CGSSessionScreenIsLocked"=Yes'* ]]
+}
+stop_if_locked() {
+  if screen_locked; then
+    echo "the screen is locked: unlock it, then run this again" >&2
+    exit 1
+  fi
+}
+
+# This launch's window only, on the main screen: a second screen of density 1 blurs the shots.
+place_window() {
+  local error=""
+  for _ in $(seq 1 40); do
+    if error="$(osascript 2>&1 <<OSA
+tell application "System Events" to tell (first process whose unix id is $app_pid)
+  set position of window 1 to {200, 100}
+  set size of window 1 to {1280, 800}
+end tell
+OSA
+    )"; then
+      sleep 1
+      return
+    fi
+    # The terminal is not allowed to move windows: the shots can still be made.
+    case "$error" in
+      *-1743* | *-25211*)
+        echo "warning: the window stays where it opened (allow this terminal in System Settings >" \
+          "Privacy & Security > Accessibility and Automation); on a second screen, check the images are sharp" >&2
+        return
+        ;;
+    esac
+    sleep 0.5
+  done
+  stop_if_locked
+  echo "the app's window cannot be placed: $error" >&2
+  exit 1
+}
+
+stop_if_locked
 cargo build --workspace --quiet
 
 work="$(mktemp -d)"
@@ -55,5 +97,7 @@ for _ in $(seq 1 60); do
   fi
   sleep 0.5
 done
+
+if [ "$(uname)" = Darwin ]; then place_window; fi
 
 SKRAFT_CONTROL_TOKEN="$token" target/debug/skraft-guide shots --port "$port" --language "$language" ${scenarios[@]+"${scenarios[@]}"}

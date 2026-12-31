@@ -64,6 +64,11 @@ fixed data of the guide's (`apps/guide/community/`, read as `file://` through
 The app's window must stay visible during the run: once another window covers it, a shot fails
 with "the window is hidden (minimized or covered)". Run that scenario again.
 
+On a Mac, the script puts the window on the main screen before the shots, since a second screen
+of density 1 blurs them. The terminal must be allowed to do it (System Settings, Privacy &
+Security, Accessibility and Automation); otherwise a warning says that the window stays where
+it opened. A locked screen gives the app no window, so the script stops and says so.
+
 The images are committed with the pages: whoever reads `guide/` on GitHub sees them. A change
 makes again, in French, the images of the scenarios it touches or whose look it changes
 (`scripts/guide-shots.sh <scenario>…`), never all of them; the other languages' at the
