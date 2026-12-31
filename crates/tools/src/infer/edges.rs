@@ -3,7 +3,7 @@
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_model::EntityPath;
-use skraft_model::kernel::{Join, SnapCurve, Snaps};
+use skraft_model::kernel::{Join, SnapCurve, SnapEdge, Snaps};
 
 use super::curves::{drawn, on_curve};
 use super::{APERTURE_PX, Curve, near_ray};
@@ -58,14 +58,16 @@ fn hit(path: &EntityPath, piece: Piece, t: &DAffine3, snaps: &Snaps, e: usize) -
     })
 }
 
-/// The edge nearest the cursor `px` within the aperture, among the shapes `keep` accepts, and
-/// seen: nothing `hide` accepts in front of it (what is shown, `keep`'s at least).
+/// The edge nearest the cursor `px` within the aperture, among those `take` accepts of the
+/// shapes `keep` accepts, and seen: nothing `hide` accepts in front of it (what is shown,
+/// `keep`'s at least).
 pub fn edge_at(
     scene: &DisplayScene,
     camera: &Camera,
     size: DVec2,
     px: DVec2,
     keep: &dyn Fn(&Owner<'_>) -> bool,
+    take: &dyn Fn(&SnapEdge) -> bool,
     hide: &dyn Fn(&Owner<'_>) -> bool,
 ) -> Option<EdgeHit> {
     let ray = camera.ray(px, size);
@@ -77,7 +79,7 @@ pub fn edge_at(
             continue;
         }
         let t = &place.transform;
-        for (i, e) in part.snaps.edges.iter().enumerate() {
+        for (i, e) in part.snaps.edges.iter().enumerate().filter(|(_, e)| take(e)) {
             near.extend(Near::of(&e.curve, t, &ray, &screen, px, (place, part, piece, i)));
         }
     }
@@ -180,12 +182,12 @@ pub fn tangent_chain(scene: &DisplayScene, of: &EdgeHit) -> Vec<EdgeHit> {
 fn chain_in(snaps: &Snaps, of: &EdgeHit) -> Vec<EdgeHit> {
     let edges = &snaps.edges;
     let Some(start) = edges.iter().position(|e| e.id == of.edge) else { return vec![of.clone()] };
-    if edges[start].join == Join::Smooth {
+    if !edges[start].blendable() {
         return vec![of.clone()];
     }
     // The edges with something to round and their ends, read once: walked at each hover.
     let open: Vec<(usize, Vec<DVec3>)> =
-        edges.iter().enumerate().filter(|(_, e)| e.join != Join::Smooth).map(|(i, e)| (i, e.curve.ends())).collect();
+        edges.iter().enumerate().filter(|(_, e)| e.blendable()).map(|(i, e)| (i, e.curve.ends())).collect();
     let alike = |a: Join, b: Join| a == b || a == Join::Unknown || b == Join::Unknown;
     let mut chain = vec![start];
     let mut ends: Vec<(usize, DVec3)> = edges[start].curve.ends().into_iter().map(|at| (start, at)).collect();
@@ -216,12 +218,12 @@ pub struct EdgesOn<'a> {
 }
 
 impl EdgesOn<'_> {
-    /// The edge nearest the cursor `px` within the aperture and seen: nothing `hide` accepts
-    /// in front of it.
+    /// The edge nearest the cursor `px` within the aperture with something to round, and seen:
+    /// nothing `hide` accepts in front of it.
     pub fn at(&self, scene: &DisplayScene, camera: &Camera, size: DVec2, px: DVec2, hide: &dyn Fn(&Owner<'_>) -> bool) -> Option<EdgeHit> {
         let ray = camera.ray(px, size);
         let screen = camera.projector(size);
-        let near = self.snaps.edges.iter().enumerate();
+        let near = self.snaps.edges.iter().enumerate().filter(|(_, e)| e.blendable());
         let near = near.filter_map(|(i, e)| Near::of(&e.curve, &self.transform, &ray, &screen, px, i)).collect();
         let i = nearest_seen(near, &|p| seen(scene, camera, size, p, hide))?;
         hit(self.path, Piece::Shape, &self.transform, self.snaps, i)
