@@ -53,6 +53,10 @@ pub struct SkpDefinition {
     pub group: bool,
     /// SketchUp's `Behavior#no_scale_mask` (bits: X, Y, Z, XY, XZ, YZ, uniform).
     pub no_scale_mask: u8,
+    /// OpenCutList's attributes of it (`ladb_opencutlist`), as texts by key, as
+    /// [`SkpMaterial::ocl`]: the part's own allowances, its layers, `symmetrical`…
+    #[serde(default)]
+    pub ocl: Vec<(String, String)>,
 }
 
 /// A material: its name and colour (a texture's average colour), its texture.
@@ -124,7 +128,7 @@ pub(crate) mod read {
     use std::sync::atomic::{AtomicU32, Ordering};
 
     use glam::{DAffine3, DMat3, DVec3};
-    use skpwright::{DefinitionKind, Model};
+    use skpwright::{DefinitionKind, Model, Owner};
 
     use super::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart, SkpTexture};
     use solidcore_record::brep::Loop;
@@ -241,6 +245,8 @@ pub(crate) mod read {
         let name_of: HashMap<u32, &str> =
             model.instances.iter().filter(|i| i.pid != 0).filter_map(|i| Some((i.pid, i.name.as_deref()?))).collect();
 
+        let ocl_of = ocl_attributes(model);
+
         let mut index: HashMap<u32, usize> = HashMap::new();
         let queue: std::cell::RefCell<Vec<u32>> = Default::default();
         let materials: std::cell::RefCell<HashMap<usize, usize>> = Default::default();
@@ -249,7 +255,7 @@ pub(crate) mod read {
             let m = *material_of.get(&slot).filter(|_| slot != 0)?;
             Some(*materials.borrow_mut().entry(m).or_insert_with(|| {
                 let mut record = material_record(&model.materials[m]);
-                record.ocl = ocl_attributes(model, m).or_else(|| ocl.get(&record.name).cloned()).unwrap_or_default();
+                record.ocl = ocl_of.get(&Owner::Material(m)).cloned().or_else(|| ocl.get(&record.name).cloned()).unwrap_or_default();
                 record.ocl_type = ocl_type(&record.ocl);
                 out.materials.push(record);
                 out.materials.len() - 1
@@ -272,6 +278,7 @@ pub(crate) mod read {
                         group: def.kind == DefinitionKind::Group,
                         // The u32 after the behaviour bits: the mask, checked against SketchUp.
                         no_scale_mask: (def.behaviour.extra & 0x7f) as u8,
+                        ocl: ocl_of.get(&Owner::Definition(k)).cloned().unwrap_or_default(),
                     });
                     queue.borrow_mut().push(defref);
                     out.definitions.len() - 1
@@ -475,11 +482,9 @@ pub(crate) mod read {
         text.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
     }
 
-    /// The attributes of material `m`'s dictionary `ladb_opencutlist`, as texts by key (a
-    /// boolean `1` or `0`); none without that dictionary.
-    fn ocl_attributes(model: &Model, m: usize) -> Option<Vec<(String, String)>> {
-        let owner = model.dictionaries.iter().find(|a| a.owner == skpwright::Owner::Material(m))?;
-        let dictionary = owner.dictionaries.iter().find(|d| d.name == "ladb_opencutlist")?;
+    /// The dictionaries `ladb_opencutlist` of the materials and definitions that have one, as
+    /// texts by key (a boolean `1` or `0`).
+    fn ocl_attributes(model: &Model) -> HashMap<Owner, Vec<(String, String)>> {
         let text = |v: &skpwright::Value| match v {
             skpwright::Value::Int(n) => Some(n.to_string()),
             skpwright::Value::Double(x) => Some(x.to_string()),
@@ -488,7 +493,14 @@ pub(crate) mod read {
             skpwright::Value::Text(t) => Some(t.clone()),
             _ => None,
         };
-        Some(dictionary.entries.iter().filter_map(|(k, v)| Some((k.clone(), text(v)?))).collect())
+        let owners = model.dictionaries.iter().filter(|a| matches!(a.owner, Owner::Material(_) | Owner::Definition(_)));
+        owners
+            .filter_map(|a| {
+                let dictionary = a.dictionaries.iter().find(|d| d.name == "ladb_opencutlist")?;
+                let entries = dictionary.entries.iter().filter_map(|(k, v)| Some((k.clone(), text(v)?)));
+                Some((a.owner, entries.collect()))
+            })
+            .collect()
     }
 
     /// OpenCutList's type in its attributes (`type`: an integer, or its text from older

@@ -224,3 +224,31 @@ fn hidden_faces_close_their_solids_hidden_strays_are_left_out() {
     }
     assert_eq!(doc.listed().len(), 5, "nothing hidden on the instances");
 }
+
+/// `ocl-parts.skp` and `ocl-parts-2017.skp`, `cabinet.skp` written by skpwright (as releases 2026
+/// and 2017) with OpenCutList's attributes on two definitions, their axes not locked: « Planche »
+/// (600 × 300 × 18) with 50 mm in length, 20 in width, three layers, symmetrical; « Pied »
+/// (10 × 10 × 50, its length along its blue axis) with 30 mm in length and two layers.
+#[test]
+fn opencutlist_cutting_options_come_on_their_parts() {
+    let files: [&[u8]; 2] = [
+        include_bytes!("../../../kernel/tests/fixtures/ocl-parts.skp"),
+        include_bytes!("../../../kernel/tests/fixtures/ocl-parts-2017.skp"),
+    ];
+    for bytes in files {
+        let (doc, report) = import(bytes);
+        let parts = |name: &str| -> Vec<_> {
+            let named = doc.components().filter(|c| c.name.starts_with(name));
+            named.filter_map(|c| c.as_part().map(|p| (p.allowances.to_array(), p.layers, c.symmetric))).collect()
+        };
+        // Every part « Planche » gave: another scale, another material.
+        let boards = parts("Planche");
+        assert!(boards.len() > 1, "{boards:?}");
+        assert!(boards.iter().all(|p| *p == ([50.0, 20.0, 0.0], 3, true)), "{boards:?}");
+        // Its length is along the blue axis: the allowance goes there, the layers do not.
+        assert_eq!(parts("Pied"), [([0.0, 0.0, 30.0], 1, false)]);
+        assert_eq!(report.layers_left, ["Pied"]);
+        assert_eq!(parts("Socle").len(), 1);
+        assert_eq!(parts("Socle")[0], ([0.0; 3], 1, false));
+    }
+}

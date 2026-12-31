@@ -121,12 +121,35 @@ its side facing out — a face SketchUp holds reversed shows its back —, none 
 side is painted (unseen in SketchUp too). The kernel finds each face again in the built solid by
 its vertices (`painted` in `crates/kernel/src/skp.rs`).
 
+## Parts' cutting options
+
+What OpenCutList sets on a definition (its dictionary `ladb_opencutlist`,
+`SkpDefinition::ocl`, in the records of every release) comes on the part of its faces
+(`ocl_part`, `crates/model/src/io/skp.rs`), at each of its scales and in each of its materials:
+
+- its allowances (`length_increase`, `width_increase`, `thickness_increase`), the part's own
+  ([Allowances](../ui/parts-list.md#allowances)), never scaled; one that is negative or does not
+  read is 0;
+- its layers (`thickness_layer_count`), the part's [layers](../ui/parts-list.md#layers);
+- `symmetrical`, the component's `symmetric`.
+
+**OpenCutList does not always read a part along its axes**: unless they are locked
+(`orientation_locked_on_axis`), it calls length the largest dimension and thickness the smallest.
+An allowance goes to the axis OpenCutList means, so the same side of the part grows, under
+another name here when the two differ. Layers have the blue axis only: where OpenCutList's
+thickness is along another one, the part comes as one layer and a warning names it
+(`ImportReport::layers_left`). The axes themselves are not changed. OpenCutList's option that
+turns this reading by size off for a whole model is not read.
+
+A definition without faces of its own is a module here, and its attributes are left out, though
+OpenCutList counts it as one part when its faces are in groups inside it.
+
 ## In the app
 
 As a STEP import: the loading window while the kernel reads (« Lecture du fichier », then the
 solids built, « Lecture des corps »), cancellable; a toast with the parts imported (under it,
 the occurrences that come hidden), then a warning toast with the count of definitions
-excluded. `skraft-import model.skp [out.skraft]` (`apps/import`) does the same from the command
+excluded, and one for the parts whose layers were left out. `skraft-import model.skp [out.skraft]` (`apps/import`) does the same from the command
 line, into an empty model, and prints counts, timings (reading, building, the slowest builds),
 the occurrences hidden and what was left out.
 
@@ -137,6 +160,6 @@ cores, 1527 placed parts.
 
 - **Curves stay facets**: a hole of 24 segments is 24 planar faces, as SketchUp draws it,
   though the file gives the arcs (`Curve::arc`).
-- **Not carried**: tags, faces hidden throughout their set, attributes (OCL's included), edges
+- **Not carried**: tags, faces hidden throughout their set, attributes (OpenCutList's others included: grain, tags, price…), edges
   alone, images, texts, dimensions, a texture's placement on each face (Skraft projects it on
   the part's box).

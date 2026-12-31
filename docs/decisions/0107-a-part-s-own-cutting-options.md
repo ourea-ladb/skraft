@@ -39,4 +39,5 @@ has both options on the part.
 - The quantity of a part in layers is computed. The list marks it with an asterisk, and its tip gives the
   sum.
 - The mass follows what is cut, as for every part, not the finished part.
-- The allowances and layers set per part in OpenCutList are not imported from a `.skp` file yet.
+- The allowances and layers set per part in OpenCutList come with a `.skp` file
+  ([SketchUp import](../io/skp-import.md#parts-cutting-options)).
