@@ -18,8 +18,9 @@ d'« Importer un fichier STEP ou SKP », et liste les « Fichiers récents ». O
   ses modules. Ce qui est masqué dans SketchUp, directement ou par son tag, arrive masqué : on
   l'affiche depuis le « Navigateur » ([La vue](view.md)), et il ne compte pas dans la « Liste
   des pièces » tant qu'il reste masqué. Les surcotes, le nombre de couches et le réglage
-  « Symétrique » donnés à une pièce dans OpenCutList viennent avec elle ; si son épaisseur n'est
-  pas sur l'axe bleu, elle arrive en une seule couche, et un message la nomme.
+  « Symétrique » donnés à une pièce dans OpenCutList viennent avec elle. Comme dans OpenCutList,
+  la plus grande dimension d'une pièce devient sa longueur et la plus petite son épaisseur, sauf si
+  ses axes y sont verrouillés ; « Réorienter » permet d'en changer ensuite.
 - « Enregistrer » et « Enregistrer sous » écrivent le document dans un fichier `.skraft`.
 - « Fermer l'onglet » ferme le document ; s'il a des changements non enregistrés, Skraft
   propose de les enregistrer.

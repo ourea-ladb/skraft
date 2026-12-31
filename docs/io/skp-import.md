@@ -76,6 +76,20 @@ instances a module; both: a module whose first occurrence is the part of its fac
 (« Name (faces) »). The fragment's root, named after the file, holds the model's own faces (a
 part) and its top instances; [`Operation::Insert`](step-import.md#insertion) places it.
 
+## Axes
+
+OpenCutList reads a part by the sizes of its box, whatever its axes: the largest is its length, the
+smallest its thickness, unless the part's axes are locked (`orientation_locked_on_axis`). **A part
+imported takes these axes** ([decision 0108](../decisions/0108-skp-parts-take-opencutlist-s-axes.md)):
+red along its largest size, blue along its smallest, equal ones in the file's order
+(`orient::axes_by_size`). Locked, or already so, it keeps the file's. Groups and files without
+OpenCutList's data follow the same rule. A module keeps the file's axes.
+
+It is a quarter turn about the component's origin. The kernel builds the solid in its final axes, so
+the part stays plain and costs nothing more; `SkpPart::axes` goes back to the file's, and the model
+places the part through it: nothing moves. The stretch locks turn with the axes. OpenCutList's option
+that turns this reading off for a whole model is not read.
+
 ## Materials
 
 A material used by an instance or a face becomes an item of the document's catalog
@@ -133,13 +147,7 @@ What OpenCutList sets on a definition (its dictionary `ladb_opencutlist`,
 - its layers (`thickness_layer_count`), the part's [layers](../ui/parts-list.md#layers);
 - `symmetrical`, the component's `symmetric`.
 
-**OpenCutList does not always read a part along its axes**: unless they are locked
-(`orientation_locked_on_axis`), it calls length the largest dimension and thickness the smallest.
-An allowance goes to the axis OpenCutList means, so the same side of the part grows, under
-another name here when the two differ. Layers have the blue axis only: where OpenCutList's
-thickness is along another one, the part comes as one layer and a warning names it
-(`ImportReport::layers_left`). The axes themselves are not changed. OpenCutList's option that
-turns this reading by size off for a whole model is not read.
+They need no conversion, the part's axes being those OpenCutList reads it along ([Axes](#axes)).
 
 A definition without faces of its own is a module here, and its attributes are left out, though
 OpenCutList counts it as one part when its faces are in groups inside it.
@@ -149,7 +157,7 @@ OpenCutList counts it as one part when its faces are in groups inside it.
 As a STEP import: the loading window while the kernel reads (« Lecture du fichier », then the
 solids built, « Lecture des corps »), cancellable; a toast with the parts imported (under it,
 the occurrences that come hidden), then a warning toast with the count of definitions
-excluded, and one for the parts whose layers were left out. `skraft-import model.skp [out.skraft]` (`apps/import`) does the same from the command
+excluded. `skraft-import model.skp [out.skraft]` (`apps/import`) does the same from the command
 line, into an empty model, and prints counts, timings (reading, building, the slowest builds),
 the occurrences hidden and what was left out.
 

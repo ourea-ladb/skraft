@@ -37,7 +37,15 @@ fn boxes(defs: usize, length: impl Fn(usize) -> f64) -> skraft_kernel::SkpImport
         };
         let solid = skraft_kernel::Solid::from_polyhedron(&poly).map_err(|e| e.to_string());
         skp.definitions.push(SkpDefinition { name: format!("P{k}"), ..Default::default() });
-        skp.parts.push(SkpPart { definition: Some(k), loose: false, faces: 6, solid, painted: Vec::new(), time: Default::default() });
+        skp.parts.push(SkpPart {
+            definition: Some(k),
+            axes: glam::DMat3::IDENTITY,
+            loose: false,
+            faces: 6,
+            solid,
+            painted: Vec::new(),
+            time: Default::default(),
+        });
         skp.nodes.push(SkpNode { definition: Some(k), part: Some(k), children: Vec::new() });
         for c in 0..4 {
             let t = DVec3::new((k % 100) as f64 * 300.0, ((k / 100) * 4 + c) as f64 * 80.0, 0.0);

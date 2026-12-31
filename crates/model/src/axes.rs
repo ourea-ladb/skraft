@@ -149,7 +149,7 @@ fn quarter_turn(m: &DMat3) -> Option<[(usize, bool); 3]> {
 
 /// The stretch settings in the new axes, `m` their directions in the current ones: permuted on a
 /// quarter turn, the default on an oblique rotation, where they mean nothing.
-fn turned_behavior(b: &Behavior, m: &DMat3) -> Behavior {
+pub(crate) fn turned_behavior(b: &Behavior, m: &DMat3) -> Behavior {
     let Some(turn) = quarter_turn(m) else {
         return Behavior { no_stretch: StretchMask(b.no_stretch.0 & !0b111), cutters: None };
     };

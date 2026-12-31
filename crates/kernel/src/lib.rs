@@ -98,7 +98,7 @@ pub use mesh_export::{MeshExport, MeshFormat};
 pub use names::STEEPEST;
 pub use polyhedron::{PolyFace, Polyhedron};
 pub use shared::{KernelHandle, SharedKernel};
-pub use skp::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart, SkpTexture};
+pub use skp::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart, SkpTexture, ocl_flag};
 pub use skp_export::{SkpExport, SkpImage, SkpRelease, SkpUnits};
 pub use slab::{Bound, SLAB_CUT, SLAB_SOURCE, SlabNames};
 pub use snaps::{Join, Plane, SnapCurve, SnapEdge, Snaps};

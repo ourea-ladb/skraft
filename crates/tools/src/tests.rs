@@ -4705,16 +4705,6 @@ fn a_skp_file_is_imported_into_the_context_in_one_step() {
     assert!(e.document().root_module().children().is_empty());
 }
 
-/// The layers OpenCutList glues up along another axis than the blue one are left out, and said.
-#[test]
-fn a_skp_file_s_layers_left_out_are_said() {
-    let mut e = top_editor(Document::new());
-    e.import("ocl-parts.skp".into(), include_bytes!("../../kernel/tests/fixtures/ocl-parts.skp").to_vec());
-    let last = e.take_notices().into_iter().last().map(|n| (n.kind, n.title, n.detail));
-    let title = "1 pièce importée en une seule couche".to_owned();
-    assert_eq!(last, Some((NoticeKind::Warning, title, Some("Épaisseur hors de l'axe bleu : Pied".to_owned()))));
-}
-
 #[test]
 fn the_selection_drawn_follows_what_it_hangs_on() {
     // Kept from frame to frame, the selection's marks and boxes are worked out again whenever

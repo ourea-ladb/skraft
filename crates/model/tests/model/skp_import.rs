@@ -156,10 +156,13 @@ fn opencutlist_types_put_materials_where_they_go() {
         v.sort_by_key(|p| item(p.material).map(|(n, _)| n.to_owned()));
         v
     };
+    // `normal` in the model, where every instance stands as its definition was drawn.
     let face = |p: &skraft_model::Part, normal: DVec3, covering: bool| {
+        let id = doc.components().find(|c| c.as_part().is_some_and(|q| std::ptr::eq(q, p))).unwrap().id;
+        let placed = doc.root_module().children().iter().find(|o| o.component == id).unwrap().transform;
         let planes: Vec<_> = p.shape().planes().collect();
         let slots = if covering { &p.coverings } else { &p.faces };
-        let (_, m) = slots.iter().find(|(f, _)| (planes[**f as usize].normal - normal).length() < 1e-6).unwrap();
+        let (_, m) = slots.iter().find(|(f, _)| (placed.transform_vector3(planes[**f as usize].normal) - normal).length() < 1e-6).unwrap();
         item(Some(*m)).unwrap()
     };
     let (generic, solid, sheet, profile, edge, veneer, coat) = (
@@ -228,7 +231,8 @@ fn hidden_faces_close_their_solids_hidden_strays_are_left_out() {
 /// `ocl-parts.skp` and `ocl-parts-2017.skp`, `cabinet.skp` written by skpwright (as releases 2026
 /// and 2017) with OpenCutList's attributes on two definitions, their axes not locked: « Planche »
 /// (600 × 300 × 18) with 50 mm in length, 20 in width, three layers, symmetrical; « Pied »
-/// (10 × 10 × 50, its length along its blue axis) with 30 mm in length and two layers.
+/// (10 × 10 × 50, its length along its blue axis) with 30 mm in length and two layers. Read by its
+/// sizes, « Pied » has its axes turned; nothing moves.
 #[test]
 fn opencutlist_cutting_options_come_on_their_parts() {
     let files: [&[u8]; 2] = [
@@ -236,7 +240,7 @@ fn opencutlist_cutting_options_come_on_their_parts() {
         include_bytes!("../../../kernel/tests/fixtures/ocl-parts-2017.skp"),
     ];
     for bytes in files {
-        let (doc, report) = import(bytes);
+        let (doc, _) = import(bytes);
         let parts = |name: &str| -> Vec<_> {
             let named = doc.components().filter(|c| c.name.starts_with(name));
             named.filter_map(|c| c.as_part().map(|p| (p.allowances.to_array(), p.layers, c.symmetric))).collect()
@@ -245,9 +249,15 @@ fn opencutlist_cutting_options_come_on_their_parts() {
         let boards = parts("Planche");
         assert!(boards.len() > 1, "{boards:?}");
         assert!(boards.iter().all(|p| *p == ([50.0, 20.0, 0.0], 3, true)), "{boards:?}");
-        // Its length is along the blue axis: the allowance goes there, the layers do not.
-        assert_eq!(parts("Pied"), [([0.0, 0.0, 30.0], 1, false)]);
-        assert_eq!(report.layers_left, ["Pied"]);
+        assert_eq!(parts("Pied"), [([30.0, 0.0, 0.0], 2, false)]);
+        let leg = doc.components().find(|c| c.name == "Pied").unwrap();
+        let (lo, hi) = leg.as_part().unwrap().shape().bounds().unwrap();
+        assert!((hi - lo - DVec3::new(50.0, 10.0, 10.0)).length() < 1e-6, "{lo} {hi}");
+        let base = doc.components().find(|c| c.name == "Socle").unwrap().as_module().unwrap();
+        let o = base.children().iter().find(|o| o.component == leg.id).unwrap();
+        let (a, b) = (o.transform.transform_point3(lo), o.transform.transform_point3(hi));
+        assert!((a.max(b) - DVec3::new(10.0, 10.0, 150.0)).length() < 1e-6 && (a.min(b) - DVec3::Z * 100.0).length() < 1e-6, "{a} {b}");
+        assert!(o.transform.matrix3.determinant() > 0.0);
         assert_eq!(parts("Socle").len(), 1);
         assert_eq!(parts("Socle")[0], ([0.0; 3], 1, false));
     }

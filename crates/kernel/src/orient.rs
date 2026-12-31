@@ -39,6 +39,16 @@ pub fn axes_on(faces: &[(DVec3, f64)], edges: &[(DVec3, f64)], points: &[DVec3])
     Some(signed_axes(points, x, z))
 }
 
+/// The axes of a shape read by the size of its box `lo`..`hi`, in its current ones, as
+/// OpenCutList's list reads it (`Size3d`): red along the largest side, green the next, blue the
+/// smallest, equal ones in the order of the current axes. None when they already are.
+pub fn axes_by_size(lo: DVec3, hi: DVec3) -> Option<DMat3> {
+    let size = (hi - lo).to_array().map(|s| (s * 1e3).round() as i64);
+    let mut order = [0, 1, 2];
+    order.sort_by_key(|&k| std::cmp::Reverse(size[k]));
+    (order != [0, 1, 2]).then(|| signed_axes(&crate::box_corners(lo, hi), DVec3::AXES[order[0]], DVec3::AXES[order[2]]))
+}
+
 /// The direct frame on the directions `x` and `z`, their signs towards the shape's `points`. Y
 /// follows from them, so of the four choices the one the weights rank first; a symmetric shape
 /// keeps the directions given.
@@ -63,4 +73,25 @@ pub fn signed_axes(points: &[DVec3], x: DVec3, z: DVec3) -> DMat3 {
 fn offset(points: &[DVec3], axis: DVec3) -> f64 {
     let (lo, hi) = points.iter().map(|p| p.dot(axis)).fold((f64::MAX, f64::MIN), |(l, h), d| (l.min(d), h.max(d)));
     if points.is_empty() || (hi - lo).abs() < 1e-9 { 0.0 } else { (lo + hi) / (hi - lo) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Red on the largest side, blue on the smallest, a direct frame; sorted, or equal to the
+    /// rounding, nothing to turn.
+    #[test]
+    fn axes_read_by_the_sizes_of_a_box() {
+        let at = |s: [f64; 3]| axes_by_size(DVec3::ZERO, DVec3::from_array(s));
+        assert_eq!(at([600.0, 300.0, 18.0]), None);
+        assert_eq!(at([300.0, 300.0 + 1e-9, 300.0]), None);
+        for s in [[300.0, 600.0, 18.0], [18.0, 300.0, 600.0], [18.0, 600.0, 300.0], [600.0, 18.0, 300.0], [300.0, 18.0, 600.0]] {
+            let m = at(s).unwrap();
+            assert_eq!((m.transpose() * DVec3::from_array(s)).abs(), DVec3::new(600.0, 300.0, 18.0), "{s:?}");
+            assert_eq!(m.determinant(), 1.0, "{s:?}");
+        }
+        // Equal sides keep the order of the axes: the width stays green before blue.
+        assert_eq!(at([10.0, 10.0, 50.0]).unwrap().y_axis.abs(), DVec3::X);
+    }
 }
