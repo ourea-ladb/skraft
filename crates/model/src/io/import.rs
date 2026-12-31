@@ -38,14 +38,6 @@ impl Imported {
             Imported::Skp(r) => r.hidden,
         }
     }
-
-    /// The names of the parts whose layers were left out ([`ImportReport::layers_left`]).
-    pub fn layers_left(&self) -> &[String] {
-        match self {
-            Imported::Step(_) => &[],
-            Imported::Skp(r) => &r.layers_left,
-        }
-    }
 }
 
 /// Why an imported file brings nothing in.

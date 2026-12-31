@@ -20,7 +20,7 @@ use crate::document::{
     Allowance2, Allowance3, AtStd, Behavior, ComponentKind, ComponentOccurrence, CoveringSpec, Density, Document, Family, Id, MAX_LAYERS,
     MassUnit, Material, MaterialKind, MaterialSpec, Module, Per, Price, Rated, Rates, Std, StretchMask, TypeSpec,
 };
-use skraft_kernel::SkpImport;
+use skraft_kernel::{SkpChild, SkpImport, ocl_flag};
 
 /// How many of the slowest builds the report keeps.
 const SLOWEST: usize = 15;
@@ -68,36 +68,14 @@ fn ocl_length(ocl: &[(String, String)], key: &str) -> f64 {
     ocl_measure(ocl_text(ocl, key)).unwrap_or(0.0).max(0.0)
 }
 
-fn ocl_flag(ocl: &[(String, String)], key: &str) -> bool {
-    matches!(ocl_text(ocl, key), "1" | "true")
+/// The allowances OpenCutList's attributes give.
+fn ocl_allowances(ocl: &[(String, String)]) -> Allowance3 {
+    ["length_increase", "width_increase", "thickness_increase"].map(|key| ocl_length(ocl, key)).into()
 }
 
-/// What OpenCutList's attributes of a definition give its part of `dims` (mm, along its red,
-/// green and blue axes), docs/io/skp-import.md#parts-cutting-options.
-struct OclPart {
-    allowances: Allowance3,
-    /// None: several layers over another axis than the blue one.
-    layers: Option<u32>,
-    symmetric: bool,
-}
-
-fn ocl_part(ocl: &[(String, String)], dims: [f64; 3]) -> OclPart {
-    // The axes OpenCutList takes as the length, the width and the thickness: the part's own
-    // where they are locked, else by size, the largest first (equal ones in the axes' order).
-    let mut axes = [0, 1, 2];
-    if !ocl_flag(ocl, "orientation_locked_on_axis") {
-        axes.sort_by_key(|&a| std::cmp::Reverse((dims[a] * 1e3).round() as i64));
-    }
-    let mut allowances = [0.0; 3];
-    for (axis, key) in axes.into_iter().zip(["length_increase", "width_increase", "thickness_increase"]) {
-        allowances[axis] = ocl_length(ocl, key);
-    }
-    let layers = ocl_text(ocl, "thickness_layer_count").parse::<f64>().map_or(1, |n| (n as u32).clamp(1, MAX_LAYERS));
-    OclPart {
-        allowances: allowances.into(),
-        layers: (layers == 1 || axes[2] == 2).then_some(layers),
-        symmetric: ocl_flag(ocl, "symmetrical"),
-    }
+/// The layers a part is glued up from.
+fn ocl_layers(ocl: &[(String, String)]) -> u32 {
+    ocl_text(ocl, "thickness_layer_count").parse::<f64>().map_or(1, |n| (n as u32).clamp(1, MAX_LAYERS))
 }
 
 /// What OpenCutList's attributes give the type `kind` (docs/io/skp-import.md#materials): its
@@ -119,12 +97,10 @@ fn ocl_spec(kind: MaterialKind, ocl: &[(String, String)]) -> Option<TypeSpec> {
             .collect()
     };
     let directed = ocl_flag(ocl, "grained");
-    let three =
-        || Allowance3 { length: length("length_increase"), width: length("width_increase"), thickness: length("thickness_increase") };
     let two = || Allowance2 { length: length("length_increase"), width: length("width_increase") };
     let spec = match kind {
         MaterialKind::Solid => {
-            TypeSpec::Material(MaterialSpec::Solid { thicknesses: lengths("std_thicknesses"), allowances: three(), directed })
+            TypeSpec::Material(MaterialSpec::Solid { thicknesses: lengths("std_thicknesses"), allowances: ocl_allowances(ocl), directed })
         }
         MaterialKind::Sheet => TypeSpec::Material(MaterialSpec::Sheet {
             thicknesses: lengths("std_thicknesses"),
@@ -290,9 +266,6 @@ pub struct ImportReport {
     pub painted: usize,
     /// Definitions (at a given scale) whose faces gave no solid, with the reason.
     pub excluded: Vec<(String, String)>,
-    /// Parts OpenCutList glues up from layers over another axis than their blue one: they come
-    /// as one layer.
-    pub layers_left: Vec<String>,
     /// Occurrences that come hidden (hidden in SketchUp, or on a hidden tag).
     pub hidden: usize,
     /// Instances dropped: hidden by an excluded part (a module emptied by it) or naming
@@ -338,7 +311,6 @@ impl Document {
         times.sort_by_key(|t| std::cmp::Reverse(t.0));
         times.truncate(SLOWEST);
         report.slowest = times;
-        let mut layers_left: Vec<Id> = Vec::new();
         let mut part_ids: Vec<Option<Id>> = Vec::with_capacity(skp.parts.len());
         for p in &skp.parts {
             match &p.solid {
@@ -357,17 +329,13 @@ impl Document {
                         };
                     }
                     // Its own cutting options, as OpenCutList has them.
-                    let dims = solid.vertex_bounds().map_or([0.0; 3], |(min, max)| (max - min).to_array());
-                    let own = ocl_part(p.definition.map_or(&[], |d| &skp.definitions[d].ocl), dims);
-                    part.allowances = own.allowances;
-                    part.layers = own.layers.unwrap_or(1);
+                    let ocl: &[_] = p.definition.map_or(&[], |d| &skp.definitions[d].ocl);
+                    part.allowances = ocl_allowances(ocl);
+                    part.layers = ocl_layers(ocl);
                     let id = doc.insert_component(&name, named_def(p.definition), ComponentKind::Part(part));
-                    if own.layers.is_none() {
-                        layers_left.push(id);
-                    }
                     let component = doc.component_mut(id)?;
-                    component.behavior = behavior(p.definition);
-                    component.symmetric = own.symmetric;
+                    component.behavior = crate::axes::turned_behavior(&behavior(p.definition), &p.axes);
+                    component.symmetric = ocl_flag(ocl, "symmetrical");
                     part_ids.push(Some(id));
                 }
                 Err(why) => {
@@ -376,6 +344,12 @@ impl Document {
                 }
             }
         }
+        // A part stands by its own axes, a module by its definition's.
+        let part_axes = |p: usize| DAffine3::from_mat3(skp.parts[p].axes);
+        let placed = |c: &SkpChild| match skp.nodes[c.node].part {
+            Some(p) if skp.nodes[c.node].children.is_empty() => c.transform * part_axes(p),
+            _ => c.transform,
+        };
         // Nodes come children first (the kernel numbers a node after those it places): one
         // pass bottom-up. A node is its part alone when it has no children, else a module.
         let mut component_of: Vec<Option<Id>> = vec![None; skp.nodes.len()];
@@ -386,21 +360,21 @@ impl Document {
                 continue;
             }
             let node = &skp.nodes[n];
-            let part = node.part.and_then(|p| part_ids[p]);
+            let part = node.part.and_then(|p| Some((part_ids[p]?, part_axes(p))));
             let mut occurrences = Vec::new();
-            if let Some(p) = part
+            if let Some((p, axes)) = part
                 && !node.children.is_empty()
             {
-                occurrences.push((p, DAffine3::IDENTITY, String::new(), None, false));
+                occurrences.push((p, axes, String::new(), None, false));
             }
             for c in &node.children {
                 match component_of[c.node] {
-                    Some(id) => occurrences.push((id, c.transform, c.name.clone(), c.material, c.hidden)),
+                    Some(id) => occurrences.push((id, placed(c), c.name.clone(), c.material, c.hidden)),
                     None => report.dropped_instances += 1,
                 }
             }
             component_of[n] = if node.children.is_empty() {
-                part
+                part.map(|(p, _)| p)
             } else if occurrences.is_empty() {
                 None
             } else {
@@ -426,8 +400,8 @@ impl Document {
         let root_node = &skp.nodes[skp.root];
         let mut top = Vec::new();
         let mut top_paints = Vec::new();
-        if let Some(p) = root_node.part.and_then(|p| part_ids[p]) {
-            top.push(ComponentOccurrence::new(Id(0), p, DAffine3::IDENTITY));
+        if let Some(p) = root_node.part.and_then(|p| Some((part_ids[p]?, part_axes(p)))) {
+            top.push(ComponentOccurrence::new(Id(0), p.0, p.1));
         }
         for c in &root_node.children {
             match component_of[c.node] {
@@ -437,7 +411,7 @@ impl Document {
                     top.push(ComponentOccurrence {
                         name: c.name.clone(),
                         hidden: c.hidden,
-                        ..ComponentOccurrence::new(Id(0), component, c.transform)
+                        ..ComponentOccurrence::new(Id(0), component, placed(c))
                     });
                 }
                 None => report.dropped_instances += 1,
@@ -477,7 +451,6 @@ impl Document {
         report.occurrences = doc.components.values().filter_map(|c| c.as_module()).map(|a| a.children().len()).sum();
         report.placed_parts = doc.placed_parts().len();
         doc.settle_names(None);
-        report.layers_left = layers_left.iter().filter_map(|id| doc.components.get(id)).map(|c| c.name.clone()).collect();
         report.assemble = t.elapsed();
         Ok((doc, report))
     }
@@ -491,37 +464,16 @@ mod tests {
         pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
     }
 
-    /// The options follow the axes OpenCutList reads the part along.
     #[test]
-    fn opencutlist_part_options_on_the_axes_it_reads() {
-        let options = |locked: &str, layers: &str| {
-            attributes(&[
-                ("length_increase", "50 mm"),
-                ("width_increase", "20mm"),
-                ("thickness_increase", "-3 mm"),
-                ("thickness_layer_count", layers),
-                ("orientation_locked_on_axis", locked),
-                ("symmetrical", "1"),
-            ])
+    fn opencutlist_part_options_read() {
+        let options = |layers: &str| {
+            let keys = [("length_increase", "50 mm"), ("width_increase", "20mm"), ("thickness_increase", "-3 mm")];
+            attributes(&[&keys[..], &[("thickness_layer_count", layers)]].concat())
         };
-        let lying = [600.0, 300.0, 18.0];
-        let read = |locked, layers, dims| {
-            let o = ocl_part(&options(locked, layers), dims);
-            (o.allowances.to_array(), o.layers)
-        };
-        assert_eq!(read("0", "3", lying), ([50.0, 20.0, 0.0], Some(3)));
-        // Its length along the green axis: the allowances turn with it, the layers stay.
-        assert_eq!(read("0", "3", [300.0, 600.0, 18.0]), ([20.0, 50.0, 0.0], Some(3)));
-        // Its thickness along the red axis: no layers there, unless its axes are locked.
-        assert_eq!(read("0", "3", [18.0, 300.0, 600.0]), ([0.0, 20.0, 50.0], None));
-        assert_eq!(read("0", "1", [18.0, 300.0, 600.0]), ([0.0, 20.0, 50.0], Some(1)));
-        assert_eq!(read("1", "3", [18.0, 300.0, 600.0]), ([50.0, 20.0, 0.0], Some(3)));
-        // Equal sizes keep the axes' order, to the rounding.
-        assert_eq!(read("0", "3", [300.0, 300.0 + 1e-9, 18.0]), ([50.0, 20.0, 0.0], Some(3)));
-        assert_eq!((read("0", "0", lying).1, read("0", "900", lying).1, read("0", "x", lying).1), (Some(1), Some(100), Some(1)));
-        let none = ocl_part(&[], lying);
-        assert_eq!((none.allowances.to_array(), none.layers, none.symmetric), ([0.0; 3], Some(1), false));
-        assert!(ocl_part(&options("0", "1"), lying).symmetric);
+        assert_eq!(ocl_allowances(&options("3")).to_array(), [50.0, 20.0, 0.0]);
+        assert_eq!(ocl_allowances(&[]).to_array(), [0.0; 3]);
+        assert_eq!(["3", "0", "900", "x"].map(|n| ocl_layers(&options(n))), [3, 1, 100, 1]);
+        assert_eq!(ocl_layers(&[]), 1);
     }
 
     /// As `ocl-materials.skp`'s materials hold them (crates/kernel/tests/fixtures).

@@ -17,7 +17,7 @@
 
 use std::time::Duration;
 
-use glam::DAffine3;
+use glam::{DAffine3, DMat3};
 use serde::{Deserialize, Serialize};
 
 use crate::Solid;
@@ -110,6 +110,10 @@ pub struct SkpChild {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SkpPart {
     pub definition: Option<usize>,
+    /// From the axes it is built in to its definition's: a quarter turn where OpenCutList reads
+    /// it by its sizes (docs/io/skp-import.md#axes), else the identity.
+    #[serde(default)]
+    pub axes: DMat3,
     /// Its node places instances too: the part is named apart from the assembly.
     pub loose: bool,
     pub faces: usize,
@@ -122,6 +126,11 @@ pub struct SkpPart {
     pub time: Duration,
 }
 
+/// Is OpenCutList's attribute `key` a true boolean?
+pub fn ocl_flag(ocl: &[(String, String)], key: &str) -> bool {
+    ocl.iter().any(|(k, v)| k == key && matches!(v.trim(), "1" | "true"))
+}
+
 #[cfg(feature = "engine")]
 pub(crate) mod read {
     use std::collections::HashMap;
@@ -130,10 +139,11 @@ pub(crate) mod read {
     use glam::{DAffine3, DMat3, DVec3};
     use skpwright::{DefinitionKind, Model, Owner};
 
-    use super::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart, SkpTexture};
+    use super::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart, SkpTexture, ocl_flag};
     use solidcore_record::brep::Loop;
 
     use crate::disjoint::DisjointSets;
+    use crate::orient::axes_by_size;
     use crate::polyhedron::untangled;
     use crate::{Error, PolyFace, Polyhedron, Progress, Result, Solid};
 
@@ -219,11 +229,25 @@ pub(crate) mod read {
         out.parts = crate::engine::parallel_map(&plan.parts, |r| {
             let entities = r.definition.map_or(&source.root, |d| &source.entities[d]);
             let t = Clock::start();
-            let poly = polyhedron(entities, r.scale);
+            let mut poly = polyhedron(entities, r.scale);
+            // Built in its final axes, it stays a plain part, at no cost.
+            let locked = r.definition.is_some_and(|d| ocl_flag(&out.definitions[d].ocl, "orientation_locked_on_axis"));
+            let turned = if locked { None } else { bounds(&poly.vertices).and_then(|(lo, hi)| axes_by_size(lo, hi)) };
+            if let Some(axes) = turned {
+                turn(&mut poly, axes.transpose());
+            }
             let solid = Solid::from_polyhedron(&poly).map_err(|e| e.to_string());
             let painted = solid.as_ref().map(|s| painted(entities, &poly, s)).unwrap_or_default();
             report(Progress::Bodies { done: done.fetch_add(1, Ordering::Relaxed) + 1, total });
-            SkpPart { definition: r.definition, loose: r.loose, faces: entities.faces.len(), solid, painted, time: t.elapsed() }
+            SkpPart {
+                definition: r.definition,
+                axes: turned.unwrap_or(DMat3::IDENTITY),
+                loose: r.loose,
+                faces: entities.faces.len(),
+                solid,
+                painted,
+                time: t.elapsed(),
+            }
         });
         // Cancelled: the solids left were refused at once; the job fails.
         if solidcore_ops::cancel::is_cancelled() {
@@ -599,6 +623,18 @@ pub(crate) mod read {
             let n = self.nodes.len() - 1;
             self.memo.insert((definition, key(&a)), n);
             n
+        }
+    }
+
+    fn bounds(points: &[DVec3]) -> Option<(DVec3, DVec3)> {
+        let first = *points.first()?;
+        Some(points.iter().fold((first, first), |(lo, hi), p| (lo.min(*p), hi.max(*p))))
+    }
+
+    /// `poly` turned by the rotation `m`.
+    fn turn(poly: &mut Polyhedron, m: DMat3) {
+        for v in poly.vertices.iter_mut().chain(poly.faces.iter_mut().map(|f| &mut f.normal)) {
+            *v = m * *v;
         }
     }
 

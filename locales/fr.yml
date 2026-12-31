@@ -2005,10 +2005,6 @@ notice:
   import_excluded: "%{count} corps non solide ignoré"
   import_excluded_plural: "%{count} corps non solides ignorés"
   import_excluded_detail: "Seuls les solides fermés sont importés."
-  # Parts in several layers in OpenCutList, their thickness not along their blue axis.
-  import_layers_left: "%{count} pièce importée en une seule couche"
-  import_layers_left_plural: "%{count} pièces importées en une seule couche"
-  import_layers_left_detail: "Épaisseur hors de l'axe bleu : %{names}"
   import_empty: "%{file} : aucun solide à importer"
   import_failed: "Import de %{file} impossible"
   import_cancelled: "Import de %{file} annulé"

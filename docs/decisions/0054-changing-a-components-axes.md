@@ -1,6 +1,7 @@
 # Changing a component's axes: one operation, dimensions read on the axes
 
-- Status: accepted (2026-11-23; « Retourner » dropped as designed, 2026-11-24)
+- Status: accepted (2026-11-23; « Retourner » dropped as designed, 2026-11-24; amended for `.skp` files by
+  [0108](0108-skp-parts-take-opencutlist-s-axes.md))
 - Design: [A part's axes](../model/data-model.md#a-parts-axes),
   [Bodies placed in the part's axes](../model/bodies.md#bodies-placed-in-the-parts-axes)
 - Interaction after OpenCutList's SmartAxes (`ruby/tool/smart_axes_tool.rb`)
