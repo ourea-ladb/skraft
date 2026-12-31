@@ -74,7 +74,7 @@
       "call": "tool.input", "params": { "inputs": [{ "shift": true }, { "hover": { "at": [120, 0, 0] } }] } },
     { "call": "tool.state", "params": { "preview": true }, "language": "fr", "expect": { "/preview/tip": "Décaler le contour" } },
     { "call": "tool.state", "params": { "preview": true }, "language": "en", "expect": { "/preview/tip": "Offset the outline" } },
-    { "call": "tool.state", "params": { "preview": true }, "language": "de", "expect": { "/preview/tip": "Umriss versetzen" } },
+    { "call": "tool.state", "params": { "preview": true }, "language": "de", "expect": { "/preview/tip": "Kontur versetzen" } },
     { "note": "The side taken and pulled out: the whole outline follows, its fillet growing.",
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [120, 0, 0] } }, { "hover": { "at": [120, -20, 0] } }] } },
     { "call": "tool.state", "language": "fr", "expect": { "/vcb/label": "Décalage" } },

@@ -27,12 +27,16 @@ Jedes Teil hat eine Zeile, egal wie viele Kopien es davon gibt. Die beiden Seite
 stehen also in einer einzigen Zeile, mit einer 2 in der Spalte “Anz.”. Die Tabelle hat folgende
 Spalten:
 
-<!-- src: 7d6134f2326c -->
+<!-- src: 2190876ece5e -->
 - “Name”: der Name des Teils.
-- “Anz.”: wie oft das Teil im Modell platziert ist. Ausgeblendete Teile werden nicht mitgezählt.
+- “Anz.”: wie oft das Teil im Modell platziert ist. Ausgeblendete Teile werden nicht mitgezählt. Bei
+  einem Teil [aus mehreren Lagen](#ein-teil-aus-mehreren-lagen-verleimen) ist es die Anzahl der
+  Stücke, die zuzuschneiden sind.
 - “Länge”, “Breite”, “Dicke”: die Maße des Teils entlang seiner roten, grünen und blauen Achse.
-- “Länge roh”, “Breite roh”: die Rohmaße des Teils, also seine Maße einschließlich Übermaß. Diese
-  fett gedruckten Spalten erscheinen, wenn für das Material Übermaße festgelegt sind.
+- “Roh” und “Fertig” stehen über den Maßen, sobald ein Teil der Gruppe ein
+  [Übermaß](#übermaß-für-ein-teil-hinzufügen) hat. “Roh” sind die Maße für den Zuschnitt
+  einschließlich Übermaß, “Fertig” die Maße des fertigen Teils. Ein Rohmaß ist fett gedruckt, wenn
+  es vom Maß des fertigen Teils abweicht.
 
 <!-- src: 463b856f4cc1 -->
 Wie ein Teil oder ein Modul gezählt wird, hängt von seiner “Herkunft” ab. Sie lässt sich in [seinem
@@ -47,17 +51,58 @@ Dialog](#ein-teil-ändern) oder in den “Elementinfos” angeben:
   Gruppe fehlt es ebenfalls.
 - “Vorhanden”: Es gibt keine Zeile, zum Beispiel für eine Wand oder ein Gerät, das schon da ist.
 
-<!-- src: ccb897e7bc1d -->
+<!-- src: b02f9147f1e1 -->
 Ein Teil, das mit der “Symmetrie” von [Entlang Linie kopieren](copy-line.md) oder mit
 [Spiegeln](flip.md) gespiegelt wurde, gilt als anderes Teil. Die linke Seite eines Korpus lässt sich
 nämlich nicht mehr als rechte verwenden, sobald sie eine Nut oder nur an einer Kante ein Kantenband
-hat. Die gespiegelten Instanzen erhalten deshalb eine eigene Zeile mit eigenem Buchstaben. Der Name
+hat. Die gespiegelten Instanzen erhalten deshalb eine eigene Zeile mit eigener Nummer. Der Name
 bleibt derselbe, ein blaues Symbol dahinter kennzeichnet sie. Ist ein Teil mit seinem Spiegelbild
 identisch, in [seinem Dialog](#ein-teil-ändern) “Symmetrisch” ankreuzen, sodass alle Instanzen in
 einer einzigen Zeile stehen. Dasselbe gilt für gekaufte Artikel.
 
 <!-- src: 0444e8316f46 -->
 ![Eine Korpusseite und ihre gespiegelte Kopie in zwei Zeilen, die zweite mit Symbol gekennzeichnet](../images/de/parts-09-mirrored.png)
+
+<!-- src: 4e3900aeb9c2 -->
+### Gebogene Teile
+
+<!-- src: ab3bd265d8d8 -->
+Ein Teil, das aus einer Platte gebogen ist, zählt als die Platte, die dafür zuzuschneiden ist.
+Länge, Breite und Dicke sind die Maße der flachen Platte vor dem Biegen. So steht das Teil in
+derselben Gruppe wie die anderen Teile gleicher Dicke und in deren [Schnittplan](#schnittplan). Ein
+blaues Symbol hinter dem Namen kennzeichnet es. Wenn Sie den Mauszeiger darauf bewegen, steht dort,
+wie viel Platz das gebogene Teil einnimmt. Welches Maß die Länge ist, bestimmen weiterhin die Achsen
+des Teils. [Neu ausrichten](reorient.md) vertauscht Länge und Breite.
+
+<!-- src: 5982dc9094e0 -->
+![Eine gebogene und eine gerade Platte, beide 19 mm dick; die Maße der gebogenen Platte sind die der flachen](../images/de/parts-19-bent.png)
+
+<!-- src: 7631b9b2c2b6 -->
+Die Länge wird in der Mitte der Dicke gemessen, wie es für ein Teil aus einer einzigen Platte
+richtig ist. Besteht das Teil aus mehreren dünnen Platten, die über einer Form verleimt werden, die
+[Anzahl der Lagen](#ein-teil-aus-mehreren-lagen-verleimen) angeben. Bei einer Platte, die auf der
+Rückseite genutet ist, die Länge mit einem [Übermaß](#übermaß-für-ein-teil-hinzufügen) korrigieren.
+
+<!-- src: 57cbc047a676 -->
+Im Schnittplan ist das Teil mit demselben Symbol gekennzeichnet und flach mit seinen Ausschnitten
+gezeichnet, ebenso in den [DXF- und SVG-Dateien](#den-schnittplan-als-dxf-oder-svg-exportieren):
+
+<!-- src: dd8d306f8cbe -->
+- **Durchgezogen** ist, was sich vor dem Biegen in der flachen Platte ausführen lässt: eine Bohrung
+  senkrecht zur Oberfläche oder eine Nut, die der Biegung folgt.
+- **Schraffiert oder gestrichelt** ist, was nach dem Biegen ausgeführt oder nachgearbeitet wird.
+  Eine Öffnung, die gerade durch die gebogene Platte geschnitten ist, hat in der flachen Platte
+  keine senkrechten Kanten. Sie wird an der engsten Stelle gezeichnet, damit genug Holz zum
+  Nacharbeiten bleibt. Eine gerade Nut in der Biegung ist nicht überall gleich tief, und Enden, die
+  nicht senkrecht zur Oberfläche stehen, müssen nachgeschnitten werden.
+
+<!-- src: 6fc1725dd38d -->
+![Eine gebogene Platte und ihr Schnittplan: Die Bohrung ist durchgezogen, die Öffnung, die Nut und die Enden sind schraffiert](../images/de/parts-20-bent-shapes.png)
+
+<!-- src: f17b3ccb1927 -->
+In zwei Fällen gelten die Maße des umschließenden Quaders: bei einem Teil aus Massivholz, das aus
+dem Vollen gearbeitet ist, und bei einer Platte, die Skraft nicht abwickeln kann, zum Beispiel einem
+Kegel oder einem geschlossenen Rohr. Bei einer solchen Platte weist das Symbol darauf hin.
 
 <!-- src: 5c273eaac9a3 -->
 ## Gruppen
@@ -176,16 +221,16 @@ Platten gibt es nur ein Miniaturbild, mit ihrer Anzahl (“×2”) in der Ecke. 
 stehen Nummer und Ausbeute. Alle Miniaturbilder haben denselben Maßstab, ebenso alle großen
 Zeichnungen. So ist auf einen Blick zu sehen, dass ein Rest kleiner ist als eine Platte.
 
-<!-- src: 016f1c382a76 -->
+<!-- src: 9ef6f0991dff -->
 In der großen Darstellung stehen die Maße der Platte außen an den beiden Seiten, die am Ursprung
 zusammentreffen. Unter der Platte stehen ihr Format und ihre Ausbeute, danach die Tabelle “Teile”
 mit der jeweiligen Anzahl auf dieser Platte. Ein kleines Kreuz markiert den Ursprung, ein
-gepunkteter Rahmen die Fläche innerhalb des Besäumrands. Jedes Teil hat die Farbe seines
-Buchstabens, wie sie auch in der Spalte “Nr.” neben dem Buchstaben zu sehen ist. Seine Rohmaße
-stehen an den Kanten auf der Seite des Ursprungs, jeweils an dem Ende, das vom Ursprung weiter
-entfernt ist. Sie sind rot, wenn ein Übermaß darin enthalten ist. Die behaltenen Reste sind
-schraffiert und bemaßt. Bewegen Sie den Mauszeiger auf eine Zeile der Tabelle, werden die
-zugehörigen Teile auf der Platte und in der 3D-Ansicht hervorgehoben.
+gepunkteter Rahmen die Fläche innerhalb des Besäumrands. Jedes Teil hat die Farbe seiner Nummer, wie
+sie auch in der Spalte “Nr.” zu sehen ist. Seine Rohmaße stehen an den Kanten auf der Seite des
+Ursprungs, jeweils an dem Ende, das vom Ursprung weiter entfernt ist. Sie sind fett gedruckt, wenn
+ein Übermaß darin enthalten ist. Die behaltenen Reste sind schraffiert und bemaßt. Bewegen Sie den
+Mauszeiger auf eine Zeile der Tabelle, werden die zugehörigen Teile auf der Platte und in der
+3D-Ansicht hervorgehoben.
 
 <!-- src: 182d7e110646 -->
 Die Schnittfugen sind so breit gezeichnet, wie das Sägeblatt dick ist. Gibt es einen “Besäumrand”,
@@ -227,6 +272,19 @@ Registerkarte “Konfiguration” unter “Anzeige”:
 <!-- src: 1f88fb9c3035 -->
 ![Ein Winkel und ein gebohrtes Brett, jeweils in ihrem Zuschnittrechteck gezeichnet](../images/de/parts-15-shapes.png)
 
+<!-- src: 8b31fadea801 -->
+Was ein Werkzeug von oben nicht in einer einzigen Tiefe ausarbeiten kann, ist **schraffiert und
+gestrichelt umrandet**: eine Schräge, eine Senkung, eine Abrundung, eine Nut oder eine Bohrung in
+einer Schmalfläche. Bewegen Sie den Mauszeiger auf das Teil, erklärt ein Hinweis diese Schraffuren
+und nennt ihre Tiefen. Er weist auch darauf hin, wenn das Teil “Auch auf der anderen Seite
+bearbeitet, hier nicht gezeichnet” ist. “Rückseite” zeigt dann diese Bearbeitungen.
+
+<!-- src: 063abc98b91d -->
+Ein rotes Dreieck in der Ecke eines Teils kennzeichnet eine unvollständige Zeichnung. Entweder
+konnte ein Bereich der Form nicht gelesen werden, oder es sind nach dem Verleimen der
+[Lagen](#ein-teil-aus-mehreren-lagen-verleimen) noch Bearbeitungen auszuführen. Der Hinweis nennt
+den Grund. Diese Bearbeitungen in der 3D-Ansicht prüfen.
+
 <!-- src: d414ce2ab1ea -->
 Diese Einstellung wirkt sich nur auf die Zeichnung aus, am Bildschirm, im Druck und in den [DXF- und
 SVG-Dateien](#den-schnittplan-als-dxf-oder-svg-exportieren). Für die Platzierung der Teile zählt
@@ -241,12 +299,12 @@ In der Titelleiste des Schnittplans stehen das Druckersymbol (“Schnittplan dru
 Exportsymbol (“Schnittplan exportieren”), dessen Menü den Eintrag “PDF” enthält. Beide Befehle
 öffnen zuerst einen Dialog mit folgenden Einstellungen:
 
-<!-- src: b8b37953d7c9 -->
+<!-- src: 51a83e77d799 -->
 - “Papier”: A4, A3 oder Letter.
 - “Ausrichtung”: Im “Querformat” werden die Platten und Stangen am größten dargestellt. Das
   “Hochformat” lässt mehr Platz für die Liste der Teile.
-- “Farben”: Mit “Farben” hat jedes Teil wie am Bildschirm die Farbe seines Buchstabens. Mit
-  “Schwarzweiß” werden nur die Konturen der Teile gedruckt, was Tinte spart.
+- “Farben”: Mit “Farben” hat jedes Teil wie am Bildschirm die Farbe seiner Nummer. Mit “Schwarzweiß”
+  werden nur die Konturen der Teile gedruckt, was Tinte spart.
 
 <!-- src: cc87a255b2f4 -->
 Voreingestellt ist A4 quer in Farbe, bei Dokumenten in Zoll Letter. Danach übernimmt der Dialog
@@ -262,15 +320,16 @@ die Einheit. Unten auf jeder Seite stehen das Dokument und die Seitenzahl. Die e
 mit einer Zeile Kennzahlen: Ausbeute, verwendete Formate, behaltene Reste, Schnitte und Anzahl der
 Teile. Falls es welche gibt, folgen in Rot “Nicht platzierte Teile”.
 
-<!-- src: 57353c7563c0 -->
+<!-- src: 2e5ef5718098 -->
 Danach kommen die Platten oder Stangen. Jede hat einen eigenen Rahmen und ist wie am Bildschirm
 gezeichnet: Die Maße sind nach dem Ursprung angeordnet, die Schnittfugen sind eingezeichnet, und die
 ersten Schnitte sind rosa, falls der Schnittplan sie hervorhebt. Oben im Rahmen steht die laufende
 Nummer mit der Gesamtzahl (“3 / 4”). Gleiche Platten werden nur einmal gedruckt, mit gemeinsamer
 Nummer (“1 … 2 / 4”) und ihrer Anzahl in der Ecke (“× 2”). Die Tabelle der Teile steht im Querformat
-neben der Zeichnung, im Hochformat darunter. Unten im Rahmen steht die Ausbeute. Eine Platte nimmt
-eine ganze Seite ein, Stangen stehen untereinander, solange der Platz reicht. Alle haben denselben
-Maßstab.
+neben der Zeichnung, im Hochformat darunter. Unten im Rahmen steht die Ausbeute. Falls nötig, wird
+dort auch erklärt, was die Schraffuren und das Dreieck bedeuten und welche Teile auch auf der
+anderen Seite bearbeitet sind. Eine Platte nimmt eine ganze Seite ein, Stangen stehen untereinander,
+solange der Platz reicht. Alle haben denselben Maßstab.
 
 <!-- src: 48220dc13a58 -->
 Die Seiten sind für die Werkstatt gedacht: schwarze Tinte auf weißem Grund, keine grauen Flächen und
@@ -291,9 +350,9 @@ Bearbeitungen.
 <!-- src: 57dd50cba16f -->
    ![Das Menü des Exportsymbols: “PDF”, “DXF” und “SVG”](../images/de/parts-16-export-menu.png)
 
-<!-- src: 616d4d4120b4 -->
+<!-- src: 47b592d5cc84 -->
 2. Festlegen, was die Dateien enthalten sollen und auf welchen Layern und in welchen Farben. Der
-   Dialog ist derselbe wie beim [Export eines Teils](export-flat.md#layer), mit den
+   Dialog ist derselbe wie beim [Export eines Teils](export-flat.md#alle-optionen), mit den
    Einstellungen und Voreinstellungen des gewählten Formats.
 
 <!-- src: 9163fb448b4f -->
@@ -318,19 +377,24 @@ Gegenüber dem Export eines Teils hat die Tabelle drei zusätzliche Zeilen:
 | “Reste” | Die behaltenen Reste | `REST` |
 | “Schnitte” | Die Sägeschnitte, jeweils als Mittellinie | `SCHNITT` |
 
-<!-- src: a803663b1c6a -->
+<!-- src: 7723b3fc7712 -->
 “Reste”, “Schnitte” und “Text” sind standardmäßig ausgeschaltet. Als Text eines Teils dient hier
-sein Buchstabe im Schnittplan.
+seine Nummer im Schnittplan.
 
-<!-- src: c6be0c69fd8f -->
+<!-- src: 46ac6de40501 -->
 - **Die exportierte Seite** ist die unter [Formen der Teile](#formen-der-teile) gewählte. Mit
   “Rechteck” werden die Teile ohne ihre Form und ohne ihre Bearbeitungen exportiert.
-- **“Berechnete Zugabe”**: legt fest, wie weit eine Nut oder Tasche, die nur bis zum Rand gezeichnet
-  ist, über den Rand hinaus verlängert wird. Mehr als der Abstand zwischen den Teilen ist nicht
-  möglich, damit das Nachbarteil nicht angeschnitten wird.
+- **“Berechnete Zugabe”**: legt fest, wie weit eine Nut, eine Tasche oder ein Ausschnitt, die nur
+  bis zum Rand gezeichnet sind, über den Rand hinaus verlängert werden. Mehr als der Abstand
+  zwischen den Teilen ist nicht möglich, damit das Nachbarteil nicht angeschnitten wird.
+- **Eine Bearbeitung, die weiter als der Abstand hinausgezeichnet ist**, endet aus demselben Grund
+  dort. Nur eine Bohrung bleibt ganz.
 - **Der Nullpunkt der Datei** liegt an der linken unteren Ecke der Platte.
+- **Was im Schnittplan schraffiert ist**, liegt auf dem Layer “Relief”, getrennt von dem, was flach
+  geschnitten wird.
 - “Zu prüfende Dateien” erscheint, wenn Teile auf der anderen Seite bearbeitet sind, wenn eine
-  Zugabe breiter ist als der Abstand oder wenn eine Form nicht gelesen werden konnte.
+  Bearbeitung am Abstand endet, wenn eine Bohrung darüber hinausragt oder wenn eine Form ganz oder
+  teilweise nicht gelesen werden konnte.
 - Schnittpläne von Stangen lassen sich nur als PDF exportieren.
 
 <!-- src: 1abdbc9323f3 -->
@@ -354,18 +418,41 @@ die größten zuerst. Verglichen werden die Maße so, wie sie angezeigt werden: 
 ganze Millimeter an, gilt eine Dicke von 18,0004 als 18. Teile ohne Material und danach die zu
 kaufenden Artikel stehen immer am Schluss.
 
-<!-- src: 83f60d49972d -->
-Die Buchstaben der Teile folgen dieser Reihenfolge: A ist das erste Teil seiner Gruppe, in der
-Liste, im Druck und in den Schnittplänen. Ein Klick auf einen Spaltentitel sortiert die Liste nicht.
+<!-- src: 128576ce596c -->
+Ein Klick auf einen Spaltentitel sortiert die Liste nicht.
 
-<!-- src: e91c40db7606 -->
-“Anwenden” übernimmt die Sortierung für das Dokument. Sie wird mit dem Dokument gespeichert, zählt
-aber nicht als Änderung, die sich rückgängig machen lässt. Unter “Voreinstellungen” lassen sich
-Sortierungen speichern und wieder abrufen. Für neue Dokumente gilt die Sortierung unter “Meine
-Standardwerte”.
+<!-- src: 977212211d19 -->
+“Anwenden” übernimmt die Optionen für das Dokument. Sie werden mit ihm gespeichert, und “Rückgängig”
+stellt die vorherigen wieder her. Unter “Voreinstellungen” lassen sich Optionen speichern und wieder
+abrufen. Für ein Dokument, dessen Optionen nie eingestellt wurden, gelten “Meine Standardwerte”.
 
 <!-- src: 241da4898a11 -->
 ![Die Optionen der Liste mit der Sortierung der Gruppen und der Teile](../images/de/parts-03-sort.png)
+
+<!-- src: 82e9df471657 -->
+## Teile nummerieren
+
+<!-- src: 3d41ef5174ea -->
+Die Spalte “Nr.” gibt jedem Teil eine Nummer, die aus Buchstaben oder Ziffern besteht. Sie ist in
+der Liste, im Druck und in den Schnittplänen dieselbe. Die Nummern folgen der Sortierung. Sie werden
+in den “Optionen” auf der Registerkarte “Nummerierung” eingestellt:
+
+<!-- src: 5f69533cb203 -->
+- “Nummern”: “Buchstaben” (A, B, C…, dann AA, AB) oder “Ziffern” (1, 2, 3…).
+- “Reihenfolge”: Bei “Nach Gruppe” beginnt jede Gruppe wieder von vorne, bei “Fortlaufend” gibt es
+  eine einzige Folge für die ganze Liste.
+
+<!-- src: 623881eb16cd -->
+![Die Registerkarte “Nummerierung”: Ziffern in einer einzigen Folge](../images/de/parts-18-numbering.png)
+
+<!-- src: 2b18e830a850 -->
+Bei der Nummerierung nach Gruppe können zwei Teile aus verschiedenen Materialien dieselbe Nummer
+haben, zum Beispiel A. Bei fortlaufender Nummerierung hat jede Zeile ihre eigene Nummer und in den
+Schnittplänen ihre eigene Farbe.
+
+<!-- src: 8b87aee98d1d -->
+Wenn Sie ein Teil hinzufügen oder seine Maße ändern, können sich die Nummern der folgenden Teile
+verschieben.
 
 <!-- src: b35549cdb125 -->
 ## Liste einer Auswahl
@@ -393,13 +480,12 @@ Liste aus: Die “Übersicht”, die Summen, der Druck und die Schnittpläne ber
 gefundenen Teile. Darauf weist eine Zeile am Anfang der Liste hin. Esc oder das Kreuz am Ende des
 Feldes löscht die Suche.
 
-<!-- src: 5ae9d2d86fe7 -->
-Auch bei einer Auswahl oder einer Suche behält jedes Teil den Buchstaben, den es in der Liste des
-ganzen Modells hat. In den Schnittplänen stehen also dieselben Buchstaben wie in der vollständigen
-Liste.
+<!-- src: 4e57c4151009 -->
+Auch bei einer Auswahl oder einer Suche behält jedes Teil die Nummer, die es in der Liste des ganzen
+Modells hat. In den Schnittplänen stehen also dieselben Nummern wie in der vollständigen Liste.
 
-<!-- src: 57c1eca5d359 -->
-![Die Suche nach "Teil#2": Die Liste zeigt nur noch dieses Teil, weiterhin mit dem Buchstaben B](../images/de/parts-11-search.png)
+<!-- src: abc6cda7242e -->
+![Die Suche nach "Teil#2": Die Liste zeigt nur noch dieses Teil, weiterhin mit der Nummer B](../images/de/parts-11-search.png)
 
 <!-- src: d24356072132 -->
 ## Teile markieren
@@ -450,6 +536,122 @@ Teile (“Schnittplan · Material 1 / 18 · 2 markierte Teile”).
 <!-- src: b5e6d32b9c48 -->
 Eine neue Suche oder eine andere Auswahl in der Ansicht hebt alle Markierungen auf, denn markieren
 lassen sich nur Teile, die in der Liste zu sehen sind.
+
+<!-- src: d8428e759139 -->
+## Zeichnung erstellen
+
+<!-- src: a75c6be4b86d -->
+Das Blattsymbol in der Titelleiste der Liste bereitet ein Blatt mit den Teilen der Liste vor. Die
+Schaltfläche “Zeichnung erstellen” einer Gruppe, neben ihrem “Schnittplan”, berücksichtigt nur diese
+Gruppe.
+
+<!-- src: e159aef22085 -->
+![Die Einstellungen der Zeichnung](../images/de/layout-01-box.png)
+
+<!-- src: fd8e8c53f561 -->
+- “Teile”: “Das ganze Modell”, die angezeigten Teile oder die markierten Teile. Diese Wahl erscheint
+  nur, wenn die Liste nicht alle Teile zeigt oder wenn Teile markiert sind.
+- “Ansichten”: “Isometrisch”, “Drei Ansichten” oder “Drei Ansichten und isometrisch”.
+- “Maße”, bei drei Ansichten: “Gesamtmaße”, “Gesamtmaße und Bearbeitungen” (siehe
+  [unten](#bearbeitungen-bemaßen)) oder “Keine”. Die isometrische Ansicht wird nicht bemaßt.
+- “Positionsnummern”: “An jeder Instanz”, “Eine pro Teil” oder “Keine”.
+- “Stückliste”: “Eine Tabelle”, “Eine Tabelle pro Gruppe” oder “Keine”.
+
+<!-- src: 963f0ba5f8f7 -->
+Unter “Blatt”:
+
+<!-- src: 92c67e9428be -->
+- “Blätter”: “Nur eines” oder [eines pro Teil](#ein-blatt-pro-teil).
+- “Titel”: der Name des Blatts, der oben auf dem Blatt steht. Für ein Blatt ohne Titel das Feld
+  leeren.
+- “Präsentation”, wenn das Dokument schon eine hat: die Präsentation, zu der das Blatt hinzukommt,
+  oder “Neue Präsentation”.
+- “Format” und “Ausrichtung”: das Papier.
+
+<!-- src: a914bf95e311 -->
+Der Dialog merkt sich die letzten Einstellungen, auch das Papier. Die Einstellungen für ein Blatt
+mit mehreren Teilen und für ein Blatt mit nur einem Teil bleiben getrennt gespeichert. Oben unter
+“Voreinstellungen” lassen sich weitere unter einem Namen speichern.
+
+<!-- src: 9d0b9b9e1a51 -->
+“Zeichnung erstellen” erzeugt das Blatt und öffnet es im Arbeitsbereich “Zeichnung”. Die Ansichten
+sind so groß wie möglich und haben einen genormten Maßstab. Die Nummern sind die der Liste.
+
+<!-- src: 58069a57ed37 -->
+![Das fertige Blatt mit Titel, Ansicht, Positionsnummern und Stückliste](../images/de/layout-02-sheet.png)
+
+<!-- src: 07474270c5b6 -->
+Danach lässt sich alles wie auf jedem anderen Blatt ändern: [die Ansicht
+drehen](drawing.md#eine-ansicht-einstellen), [ihre Teile
+auseinanderziehen](drawing.md#explosionsdarstellung), eine Positionsnummer oder ein Maß verschieben,
+die Spalten wählen.
+
+<!-- src: e0b8d45f9f3d -->
+Das Blatt einer ganzen Gruppe folgt dem Modell: Ein Teil, das zur Gruppe hinzukommt, erscheint auch
+auf dem Blatt. Sind Teile der Gruppe markiert oder zeigt die Liste nur einen Teil der Gruppe, etwa
+bei einer Auswahl in der Ansicht oder einer Suche, enthält das Blatt nur diese Teile, und es kommen
+keine weiteren hinzu. Der Dialog weist darauf hin.
+
+<!-- src: 9f9c3fdcc2c8 -->
+### Ein Blatt pro Teil
+
+<!-- src: cf177f847d93 -->
+Für die Werkstatt unter “Blätter” die Option “Eines pro Teil” wählen. Jedes Teil erhält ein eigenes
+Blatt mit seinem Namen. Es zeigt das Teil von oben, von der Seite und von vorne sowie isometrisch,
+mit Länge, Breite und Dicke. Dazu kommt die Zeile der Stückliste mit der herzustellenden Anzahl.
+
+<!-- src: 5cddec03daea -->
+![Das Blatt der Deckplatte: drei bemaßte Ansichten und eine isometrische Ansicht](../images/de/layout-05-part.png)
+
+<!-- src: a71e7d3c5142 -->
+Die Blätter folgen der Reihenfolge der Liste und lassen sich in einem einzigen Schritt rückgängig
+machen. Gekaufte Artikel erhalten kein Blatt.
+
+<!-- src: 04cdf7c16d90 -->
+Ist nur ein Teil markiert oder in der Ansicht ausgewählt, entsteht dasselbe Blatt, ohne dass etwas
+einzustellen ist.
+
+<!-- src: fc46819cba50 -->
+Die Maße verhalten sich wie von Hand gesetzte Maße. Sie lassen sich verschieben oder löschen und
+werden aktualisiert, wenn sich das Teil ändert. Hat eine Form an ihrem äußersten Punkt weder einen
+Eckpunkt noch eine kreisförmige Kante, wie eine Kugel, wird dieses Maß nicht gesetzt.
+
+<!-- src: e2e04ec3e560 -->
+### Bearbeitungen bemaßen
+
+<!-- src: 53163cae647b -->
+Um ein Teil nach seinem Blatt zu bohren oder zu nuten, unter “Maße” die Option “Gesamtmaße und
+Bearbeitungen” wählen.
+
+<!-- src: 65bd2d9f125e -->
+![“Gesamtmaße und Bearbeitungen” in den Einstellungen](../images/de/machinings-01-box.png)
+
+<!-- src: e56a52685ab4 -->
+![Eine Platte mit Bohrungen und Nut, deren Bearbeitungen bemaßt sind](../images/de/machinings-02-sheet.png)
+
+<!-- src: 8d4597442012 -->
+Zusätzlich zu Länge, Breite und Dicke gibt das Blatt dann Folgendes an:
+
+<!-- src: 60f80b8d20b5 -->
+- **wo** die Bohrungen, Nuten, Taschen und Ausklinkungen liegen, als [steigende
+  Bemaßung](annotate.md#steigende-bemaßung) ab der linken unteren Ecke;
+- **welche Bohrungen eine Reihe bilden**: Mindestens drei Bohrungen in einer Linie und mit gleichem
+  Abstand werden gemeinsam bemaßt, zum Beispiel "7 × 32 = 224";
+- **worum es sich handelt**, nur einmal für jede Art von Bearbeitung: "8 × Ø5, 12 tief".
+
+<!-- src: 8931af0104fa -->
+Bohrungen in den Schmalflächen werden in den Seitenansichten bemaßt. Eine rechteckige Ausklinkung
+oder Öffnung hat keinen Text, stattdessen sind ihre Seiten bemaßt.
+
+<!-- src: 7d69b306a16a -->
+Gut zu wissen:
+
+<!-- src: fa55029e3acd -->
+- Nur ein Blatt mit einem einzigen Teil enthält diese Maße. Um für jedes Teil ein solches Blatt zu
+  erhalten, zusätzlich “Eines pro Teil” wählen.
+- Kommt später eine Bohrung hinzu, ändert sich die angegebene Anzahl, nicht aber die steigende
+  Bemaßung. Diese von Hand ändern oder das Blatt neu erstellen.
+- Eine Form, die Skraft nicht erkennt, zum Beispiel eine abgerundete Ausklinkung, wird nicht bemaßt.
 
 <!-- src: cce9cd385772 -->
 ## Liste drucken
@@ -505,11 +707,77 @@ Darunter stehen folgende Felder:
   mit den anderen zusammengezählt.
 - “Beschreibung” und “URL”, beide optional: was das Teil ist und woher es stammt.
 
-<!-- src: 479ab77383ed -->
-Hat das Teil Eigenschaften, gibt es zusätzlich die Seite “Eigenschaften”. Solange der Dialog
-geöffnet ist, ändert sich am Teil nichts. “OK” wendet alle Änderungen auf einmal an, und sie lassen
-sich in einem einzigen Schritt rückgängig machen. “Abbrechen” oder Esc verwirft sie. Module haben
-denselben Dialog, jedoch ohne Material und Oberflächenbehandlung.
+<!-- src: 6f0924d72ba8 -->
+Die Seite “Schnittparameter” kommt hinzu, wenn das Teil aus Massivholz, einer Platte oder einer
+Stange besteht (siehe [unten](#schnittparameter)). Hat das Teil Eigenschaften, gibt es außerdem die
+Seite “Eigenschaften”. Der Dialog öffnet sich auf der zuletzt gewählten Seite. Solange er geöffnet
+ist, ändert sich am Teil nichts. “OK” wendet alle Änderungen auf einmal an, und sie lassen sich in
+einem einzigen Schritt rückgängig machen. “Abbrechen” oder Esc verwirft sie. Module haben denselben
+Dialog, jedoch ohne Material und Oberflächenbehandlung.
 
 <!-- src: 1c5734002111 -->
 ![Der Dialog eines Bodens mit 3D-Ansicht, Name und Material](../images/de/parts-08-box.png)
+
+<!-- src: e5766dd90c43 -->
+## Schnittparameter
+
+<!-- src: 81ae0ddddfbe -->
+Ein Teil wird nicht immer in seinen fertigen Maßen zugeschnitten. Manchmal wird es etwas größer
+gesägt und danach auf Maß gebracht oder aus mehreren Stücken verleimt. Das Teil in seinen fertigen
+Maßen zeichnen und den Zuschnitt in seinem Dialog auf der Seite “Schnittparameter” angeben. Das
+Modell ändert sich nicht. Nur die Liste und der Schnittplan berücksichtigen diese Angaben.
+
+<!-- src: b781ba0b0f91 -->
+![Die Schnittparameter einer 36 mm dicken Deckplatte: zwei Lagen und 20 mm Übermaß in der Länge](../images/de/parts-21-cutting-options.png)
+
+<!-- src: 0daa2c978eae -->
+![In der Liste ergibt die Deckplatte zwei 18 mm dicke Stücke in derselben Gruppe wie die Seiten](../images/de/parts-22-cutting-list.png)
+
+<!-- src: b4e8135b5915 -->
+### Übermaß für ein Teil hinzufügen
+
+<!-- src: 395964a43715 -->
+“Längenübermaß”, “Breitenübermaß” und bei Massivholz “Dickenübermaß” bestehen aus zwei Werten, die
+zusammengezählt werden:
+
+<!-- src: a8f53737e29b -->
+- **“Material”**: das Übermaß aller Teile aus diesem Material. Der Stift öffnet den [Dialog des
+  Materials](materials.md#schnittparameter), in dem es sich ändern lässt.
+- **“Teil”**: was nur für dieses Teil hinzukommt.
+
+<!-- src: ff7c2a6ce736 -->
+In der Liste kennzeichnet ein blaues Symbol vor dem Rohmaß ein eigenes Übermaß des Teils. Wenn Sie
+den Mauszeiger darauf bewegen, erscheinen die Einzelheiten. Ist das Quadrat in der Mitte des Symbols
+ausgefüllt, kommt auch vom Material ein Übermaß hinzu.
+
+<!-- src: 61f79e30dd2d -->
+Es erscheinen nur die Maße, die geschnitten werden. Die Dicke einer Platte und der Querschnitt einer
+Stange haben kein Übermaß.
+
+<!-- src: 45d36593938d -->
+### Ein Teil aus mehreren Lagen verleimen
+
+<!-- src: 2c82026916db -->
+Für eine 36 mm dicke Deckplatte aus zwei 18 mm dicken Platten die Deckplatte 36 mm dick zeichnen und
+unter “Anzahl der Lagen” den Wert `2` eingeben. Die Liste gibt dann an, was zuzuschneiden ist:
+
+<!-- src: 0f8554175797 -->
+- **Die Dicke ist die einer Lage.** Das Teil steht in der Gruppe der 18 mm dicken Platten.
+- **“Anz.” zählt die Stücke**: 2 für eine Deckplatte, 4 für zwei. Ein blaues Sternchen weist darauf
+  hin, dass diese Zahl berechnet ist. Wenn Sie den Mauszeiger darauf bewegen, erscheint die
+  Rechnung.
+- **Die Übermaße kommen zu jedem Stück hinzu.**
+
+<!-- src: 78c9e8c93523 -->
+Dasselbe Symbol wie im Dialog kennzeichnet das Teil hinter seinem Namen und im Schnittplan.
+
+<!-- src: 87c49a0ebc15 -->
+**Ein gebogenes Teil** lässt sich so aus mehreren dünnen Lagen herstellen, die über einer Form
+verleimt werden. Die äußerste Lage der Biegung ist die längste. Alle Lagen werden in dieser Länge
+zugeschnitten und nach dem Verleimen bündig geschnitten.
+
+<!-- src: d2835944be16 -->
+**Im Schnittplan und in seinen Dateien** hat ein Stück nur die Ausschnitte, die durch das ganze Teil
+gehen. Eine Nut oder Bohrung, die nicht ganz durchgeht, wird erst nach dem Verleimen der Lagen
+ausgeführt. Ein rotes Dreieck weist darauf hin. Die Lagen eines gebogenen Teils sind einfache
+Rechtecke.

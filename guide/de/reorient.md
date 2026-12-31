@@ -84,8 +84,10 @@ Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen
 
-<!-- src: 3cef0498e32e -->
+<!-- src: c045f3f27e96 -->
 - Ein Modul lässt sich genauso neu ausrichten wie ein Teil.
+- Eine [gebogene Platte](parts.md#gebogene-teile) wird wie in der Liste flach betrachtet: Ihre
+  Fläche ist die der Platte, auch wenn sie auf ihrer Schmalfläche steht.
 - “Das Teil hat bereits diese Achsen”: Der Klick würde nichts ändern.
 - “Auf eine ebene Fläche zeigen”: Im Modus “Anpassen” ist die Fläche unter dem Mauszeiger gekrümmt.
 - “3 Instanzen mit derselben Definition werden geändert”: Das Teil hat weitere Instanzen, die sich

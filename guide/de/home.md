@@ -26,9 +26,10 @@ Handbuch erklärt jeden Befehl Schritt für Schritt, mit Bildern aus der Anwendu
 <!-- src: 2828f0203595 -->
 ## Arbeitsbereiche
 
-<!-- src: cd16e26b603a -->
+<!-- src: 8e222179e693 -->
 - “Modellierung”: Teile zeichnen, umgestalten und zusammenbauen. Die Werkzeuge sind wie im Menüband
-  geordnet: [Bauen](cuboid.md), [Zusammenstellen](bodies.md), [Prüfen](measure.md).
+  geordnet: [Bauen](cuboid.md), [Zusammenstellen](bodies.md), [Prüfen](measure.md),
+  [Exportieren](export-flat.md).
 - “Stückliste”: [die Teile zählen](parts.md), mit Material und Maßen.
 - “Zeichnung”: [Blätter zum Drucken](drawing.md) mit Ansichten des Modells, Schriftfeld und Maßen.
 

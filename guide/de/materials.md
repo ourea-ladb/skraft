@@ -118,8 +118,10 @@ Einstellungen des Modells festgelegt.
 <!-- src: 5f52e69e3c74 -->
 ### Schnittparameter
 
-<!-- src: d2d324ff7c12 -->
-**Übermaße** geben an, wie viel jedem Maß eines Teils für den Zuschnitt hinzugefügt wird.
+<!-- src: 8050d574d403 -->
+**Übermaße** geben an, wie viel jedem Maß eines Teils für den Zuschnitt hinzugefügt wird. Ein
+einzelnes Teil kann ein [zusätzliches eigenes Übermaß](parts.md#übermaß-für-ein-teil-hinzufügen)
+haben.
 
 <!-- src: b0abb0b21385 -->
 ## Darstellung
@@ -136,6 +138,50 @@ Richtung verläuft, die andere entfernt es. Bei einem Material mit **Faserrichtu
 unter dem Bild, wie die Faser auf den Teilen verläuft, nämlich in Längsrichtung. Das Bild so drehen,
 dass seine eigene Faser dem Pfeil folgt. Die **Tatsächliche Größe** (Breite x Höhe) gibt an, welche
 Fläche das Bild auf den Teilen bedeckt.
+
+<!-- src: 1156a3d89de8 -->
+### Wo das Material geschnitten ist
+
+<!-- src: 838280bf6a5c -->
+Eine Platte und Massivholz können dort, wo sie geschnitten sind, anders aussehen. Zunächst ist
+nichts Besonderes eingestellt: Ein Schnitt sieht aus wie der Rest des Teils.
+
+<!-- src: 0eb251bde31b -->
+![Eine melaminbeschichtete Spanplatte, eine Sperrholzplatte und ein Stück Massivholz](../images/de/materials-04-cuts.png)
+
+<!-- src: c3f1180d4f6d -->
+- Der “Kern” einer Platte ist an ihren Schmalflächen und in ihren Nuten, Taschen und Bohrungen zu
+  sehen: “Spanplatte”, “MDF” oder “Sperrholz”. Ein Kantenband verdeckt ihn. So ist auf einen Blick
+  zu erkennen, welche Kanten noch ein Kantenband brauchen.
+- Das “Hirnholz” von Massivholz ist dort zu sehen, wo die Faser durchtrennt ist: an den Enden, an
+  einer Gehrung, in einer Bohrung. “Jahresringe” zeigt dort die Jahresringe.
+
+<!-- src: 84bf675ee50f -->
+“Anderer” beginnt mit einer einfachen Farbe. Sie lässt sich ändern oder durch ein eigenes Bild
+ersetzen. Farbe, Textur und “Tatsächliche Größe” werden wie bei der Oberfläche eingestellt. Das Bild
+wiederholt sich in dieser Größe.
+
+<!-- src: a06077aa8bb8 -->
+![Der Kern einer Platte, unter ihrer Darstellung](../images/de/materials-03-core.png)
+
+<!-- src: ffea171e3e68 -->
+Mit einem Bild erscheint eine weitere Zeile:
+
+<!-- src: e6b1846a69ae -->
+- **Taschenböden**, bei einer Platte: “Textur” zeigt das Bild auch am Grund der Taschen und Nuten.
+  Das passt zu einem einheitlichen Kern wie dem einer Spanplatte. “Mittlere Farbe” zeigt dort eine
+  einheitliche Farbe, was zu den Schichten von Sperrholz passt.
+- **Farbton**, bei Massivholz: Bei “Aus der Oberfläche” übernehmen die Jahresringe die Farbe des
+  Holzes, etwas dunkler, und ändern sich mit ihr. “Aus dem Bild” lässt das Bild unverändert, zum
+  Beispiel für ein echtes Foto.
+
+<!-- src: b7a7d79a2d37 -->
+Auch eine gebogene Platte zeigt ihren Kern, an ihren Schmalflächen und in ihren Ausschnitten. Die
+Schichten von Sperrholz werden dabei nicht gezeichnet: Die Schmalflächen haben die mittlere Farbe
+des Kerns.
+
+<!-- src: 0faa31d06725 -->
+### Schichten
 
 <!-- src: e63fd43d5bb6 -->
 Eine Schicht hat außerdem einen **Modus** (“Deckend” oder “Tönend”) und eine **Intensität**.

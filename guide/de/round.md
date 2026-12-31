@@ -18,9 +18,9 @@ ist standardmäßig nicht belegt.
 <!-- src: 67afbde02475 -->
    ![“Abrunden” in der Gruppe “Umgestalten” des Menübands](../images/de/round-01-tool.png)
 
-<!-- src: 1d7a0aea0520 -->
+<!-- src: 8c01c5275ebc -->
 2. Die Kanten anklicken, die abgerundet werden sollen, hier die beiden langen Oberkanten einer
-   Tischplatte. Ein Doppelklick auf eine Kante wählt auch alle Kanten aus, die sie ohne Knick
+   Tischplatte. Ein Klick wählt auch die Kanten aus, die die angeklickte Kante ohne Knick
    fortsetzen.
 3. Den Radius eingeben, hier `6`, und mit der Eingabetaste bestätigen. Das Ergebnis ist als Vorschau
    zu sehen, bevor es angewendet wird.
@@ -34,12 +34,23 @@ ist standardmäßig nicht belegt.
 <!-- src: 011a85f97a85 -->
    ![Die Tischplatte mit abgerundeten Kanten](../images/de/round-03-rounded.png)
 
-<!-- src: a4d9354c79d5 -->
+<!-- src: 5b5b4c78171c -->
+Bei einer Tischplatte mit abgerundeten Ecken genügt so ein einziger Klick für den ganzen oberen
+Rand. Wenn Sie den Mauszeiger auf eine Kante bewegen, leuchten alle Kanten auf, die ein Klick
+auswählen würde. Um nur eine einzige Kante auszuwählen oder aus der Auswahl zu entfernen, sie bei
+gedrückter Umschalttaste anklicken.
+
+<!-- src: 127467dd935a -->
+![Der ganze Rand leuchtet auf, wenn der Mauszeiger auf einer seiner Kanten steht](../images/de/round-05-tangent.png)
+
+<!-- src: 0ed191c370a4 -->
 Alle ausgewählten Kanten müssen zum selben Teil gehören oder, in einem geöffneten Teil, zum selben
 Körper. Die Abrundung lässt sich später ändern. Öffnen Sie dazu das Teil: In den Elementinfos der
 Abrundung können Sie den Radius ändern oder über “Bearbeiten” andere Kanten auswählen. Ein
 Doppelklick auf die Abrundung bietet außerdem “Abrundung bearbeiten” an sowie “Körper … bearbeiten”,
-um an den abgerundeten Körper selbst zu gelangen.
+um an den abgerundeten Körper selbst zu gelangen. Während der Bearbeitung übernimmt ein Klick
+außerhalb des gestrichelten Rahmens oder die Eingabetaste die Änderungen und schließt die Abrundung.
+Esc verwirft sie.
 
 <!-- src: e3dc5f58c997 -->
 Sollen die Kanten wieder scharf werden, das Teil öffnen, mit der rechten Maustaste auf die Abrundung
@@ -72,9 +83,9 @@ für die nächste Verwendung gespeichert.
 3. **“Geltungsbereich”: “Nur diese”**: Nur die angeklickte Instanz ändert sich. Sie wird zu einem
    eigenen Teil.
 
-<!-- src: cd8a6e484f82 -->
-Hat ein Teil nur eine Instanz, wird der “Geltungsbereich” nicht angezeigt. In einem geöffneten Teil
-gilt der Geltungsbereich, der in der linken Karte für dieses Teil eingestellt ist.
+<!-- src: 57504a587714 -->
+Hat ein Teil nur eine Instanz, ist der “Geltungsbereich” ausgegraut. In einem geöffneten Teil gilt
+der Geltungsbereich, der in der linken Karte für dieses Teil eingestellt ist.
 
 <!-- src: 033ee144f2c9 -->
 ## Tasten
@@ -82,14 +93,16 @@ gilt der Geltungsbereich, der in der linken Karte für dieses Teil eingestellt i
 <!-- src: f727f17f62bf -->
 Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 
-<!-- src: 230f15bd925e -->
+<!-- src: e5ff17cc03fe -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
-| Kanten auswählen | Klick | Eine Kante hinzufügen oder eine bereits ausgewählte Kante entfernen |
-| Kanten auswählen | Doppelklick | Die Kante und alle Kanten auswählen, die sie ohne Knick fortsetzen |
+| Kanten auswählen | Klick | Eine Kante und die Kanten, die sie fortsetzen, hinzufügen oder, wenn sie bereits ausgewählt sind, entfernen |
+| Kanten auswählen | Umschalt + Klick | Eine einzige Kante hinzufügen oder entfernen |
 | Kanten auswählen | Cmd kurz drücken | Den “Geltungsbereich” auf “Nur diese” umschalten und zurück |
 | Kanten auswählen | Eingabe | Die Abrundung anwenden |
 | Kanten auswählen | Esc | Die Auswahl aller Kanten aufheben |
+| Abrundung bearbeiten | Eingabe, Klick außerhalb des Rahmens | Die Änderungen übernehmen |
+| Abrundung bearbeiten | Esc | Die Änderungen verwerfen |
 
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen

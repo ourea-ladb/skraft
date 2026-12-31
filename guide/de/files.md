@@ -19,14 +19,17 @@ Skraft-Logo anklicken oder in der [“Befehlspalette”](palette.md) “Startsei
 <!-- src: ec068d16be2e -->
 ![Das Menü “Datei”](../images/de/files-02-menu.png)
 
-<!-- src: 0b80b4b83e8e -->
+<!-- src: 904ff26175fe -->
 - “Neu” öffnet ein leeres Dokument in einem neuen Tab.
 - “Öffnen” öffnet eine Skraft-Datei (`.skraft`).
 - “Importieren” öffnet eine STEP-Datei, ein Format, das CAD-Programme lesen, oder eine
   SketchUp-Datei (`.skp`) mit ihren Modulen. Was in SketchUp direkt oder über seinen Tag
   ausgeblendet ist, ist auch in Skraft zunächst ausgeblendet. Es lässt sich im “Navigator”
   einblenden (siehe [Die Ansicht](view.md)). Solange es ausgeblendet ist, wird es in der
-  “Stückliste” nicht mitgezählt.
+  “Stückliste” nicht mitgezählt. Übermaße, die Anzahl der Lagen und die Einstellung “Symmetrisch”,
+  die ein Teil in OpenCutList erhalten hat, werden übernommen. Wie in OpenCutList wird das größte
+  Maß eines Teils zu seiner Länge und das kleinste zu seiner Dicke, außer wenn seine Achsen dort
+  gesperrt sind. Mit “Neu ausrichten” lässt sich das danach ändern.
 - “Speichern” und “Speichern unter” speichern das Dokument in einer `.skraft`-Datei.
 - “Tab schließen” schließt das Dokument. Enthält es nicht gespeicherte Änderungen, bietet Skraft an,
   sie zu speichern.

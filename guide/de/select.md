@@ -80,13 +80,14 @@ die nächste Verwendung gespeichert. Sie gilt für alle Werkzeuge, mit denen Tei
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen
 
-<!-- src: c7b8f0425508 -->
+<!-- src: 9e9e2f88db54 -->
 - Liegt eine Hilfslinie nahe am Mauszeiger, wird sie ausgewählt und nicht das Teil darunter.
 - In einem geöffneten Teil lassen sich auf dieselbe Weise, mit einem Klick oder einem Rechteck,
   dessen Körper auswählen, Rohlinge ebenso wie Bearbeitungen ([Gruppieren und Gruppierung
   auflösen](bodies.md)).
 - “Alles auswählen” (⌘A) wählt alles aus, was sich auf der geöffneten Ebene befindet
-  ([Bearbeiten](editing.md)).
+  ([Bearbeiten](editing.md)). Der Befehl befindet sich auch im Menü der Gruppe “Auswahl”, das sich
+  mit einem Klick auf ihren Namen unter den Schaltflächen öffnet.
 - Wird die Option “Auswahl” geändert, wird die aktuelle Auswahl aufgehoben.
 
 <!-- src: 77c43a270dc4 -->

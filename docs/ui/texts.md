@@ -137,12 +137,20 @@ OpenCutList does. The guide's German follows [Writing German](../german.md).
 | Dimensions de débit | Cutting Dimensions | Rohmaße (n. pl.) | O G |
 | Épaisseur brute | Rough Thickness | Rohdicke (f.) | G |
 | Surcote | Allowance | Übermaß (n.) | O G |
+| Débit, capable (colonnes) | Cut, finished | Roh, Fertig | — |
+| Couche (d'une pièce collée) | Layer (of a glued-up part) | Lage (f.) | O |
+| Pièce cintrée | Bent part | Gebogenes Teil (n.) | — |
+| Âme | Core | Kern (m.) | — |
+| Bois de bout | End grain | Hirnholz (n.) | — |
+| Cernes | Growth rings | Jahresringe (m. pl.) | — |
 | Calepinage | Cutting Diagram | Schnittplan (m.) | O G |
 | Chute (d'un calepinage) | Offcut | Verschnitt (m.) | O G |
 | Chute gardée, à débiter | Offcut kept, in stock | Rest (m.) | O G |
 | Contour | Outline | Kontur (f.) | O |
 | Perçage, perçage borgne, traversant | Bore, blind bore, through bore | Bohrung (f.), Sackloch (n.), Durchgangsloch (n.) | O (Bohrung) |
 | Poche | Pocket | Tasche (f.) | — |
+| Feuillure | Rabbet | Falz (m.) | — |
+| Encoche | Notch | Ausklinkung (f.) | — |
 | Découpe | Cutout | Ausschnitt (m.) | — |
 | Débord (d'un usinage) | Overflow | Zugabe (f.) | O (Bearbeitungszugabe) |
 | Calque | Layer | Layer (m.) | O |
@@ -153,7 +161,17 @@ OpenCutList does. The guide's German follows [Writing German](../german.md).
 | Feuille | Sheet | Blatt (n.) | — |
 | Cartouche | Title Block | Schriftfeld (n.) | — |
 | Vue | View | Ansicht (f.) | O |
+| Orienter une vue | Orient a view | Ausrichten | — |
+| Vue éclatée, éclaté | Exploded view, Explode | Explosionsdarstellung (f.), Explosion (f.) | O |
+| Repères (d'une vue) | Part Marks | Positionsnummern (f. pl.) | — |
+| Repère (d'une pièce dans la liste) | Mark | Nummer (f.) | — |
+| Nomenclature | Parts List (on a sheet) | Stückliste (f.) | — |
+| Mettre en plan | Lay Out | Zeichnung erstellen | — |
 | Cote, coter | Dimension | Maß (n.), Bemaßen | — |
+| Cotes cumulées | Running Dimensions | Steigende Bemaßung (f.) | — |
+| Annotation | Note | Hinweistext (m.) | — |
+| Encombrement | Overall dimensions | Gesamtmaße (n. pl.) | — |
+| Traits d'axe | Center lines | Mittellinien (f. pl.) | — |
 | Échelle | Scale | Maßstab (m.) | O |
 | Plan de coupe (de la vue) | Section Plane | Schnittebene (f.) | — |
 | Guide | Guide | Hilfslinie (f.) | — |
