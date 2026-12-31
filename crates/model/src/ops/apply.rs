@@ -1005,6 +1005,13 @@ impl Document {
                 self.component_mut(*component)?.symmetric = *symmetric;
                 Ok(Outcome::default())
             }
+            Operation::SetAllowances { part, allowances } => {
+                if !allowances.is_valid() {
+                    return Err(Error::Invalid(Refusal::BadAllowance));
+                }
+                self.part_mut(*part)?.allowances = *allowances;
+                Ok(Outcome::default())
+            }
             Operation::SetComponentNotes { component, description, url } => {
                 let c = self.component_mut(*component)?;
                 c.description = description.trim().to_owned();

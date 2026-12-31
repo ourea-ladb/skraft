@@ -44,6 +44,8 @@ pub(super) enum Tool<'a> {
     Insert { tip: &'a str },
     /// « ↗ » opening `url` in the browser, shown while it is not empty.
     Link { url: &'a str, tip: &'a str },
+    /// A pencil: what is shown is set elsewhere, opened there (the caller's, on its response).
+    Edit { tip: &'a str },
 }
 
 /// Which tool a response is a [`Shown`]'s.
@@ -57,6 +59,7 @@ pub(super) enum ToolKind {
     List,
     Insert,
     Link,
+    Edit,
 }
 
 impl Tool<'_> {
@@ -70,6 +73,7 @@ impl Tool<'_> {
             Tool::List => ToolKind::List,
             Tool::Insert { .. } => ToolKind::Insert,
             Tool::Link { .. } => ToolKind::Link,
+            Tool::Edit { .. } => ToolKind::Edit,
         }
     }
 }
@@ -85,6 +89,8 @@ pub(super) struct TextInput<'a> {
     lit: bool,
     bad: bool,
     hovered: bool,
+    /// Not typed in: its ground the card's, its outline as at rest.
+    fixed: bool,
     /// Its height: a line's, or more for lines (its tools at its top).
     height: f32,
     left: Vec<Tool<'a>>,
@@ -121,6 +127,7 @@ impl<'a> TextInput<'a> {
             lit: false,
             bad: false,
             hovered: false,
+            fixed: false,
             height: OPTION_HEIGHT,
             left: Vec::new(),
             right: Vec::new(),
@@ -147,6 +154,12 @@ impl<'a> TextInput<'a> {
 
     pub(super) fn bad(mut self, bad: bool) -> Self {
         self.bad = bad;
+        self
+    }
+
+    /// Shown, not typed in.
+    pub(super) fn fixed(mut self) -> Self {
+        self.fixed = true;
         self
     }
 
@@ -178,13 +191,14 @@ impl<'a> TextInput<'a> {
         let v = ui.visuals().clone();
         // Faded with its card while it is translucent (the option bar's), its text not.
         let alpha = crate::kit::style::fill_alpha(ui);
-        let mut stroke = field_stroke(&v, self.focused, self.lit, self.hovered || frame.hovered());
+        let mut stroke = field_stroke(&v, self.focused, self.lit, !self.fixed && (self.hovered || frame.hovered()));
         if self.bad {
             stroke.color = v.error_fg_color;
         }
         let stroke = faded(stroke, alpha);
         let radius = v.widgets.inactive.corner_radius;
-        ui.painter().rect_filled(rect, radius, v.extreme_bg_color.gamma_multiply(alpha));
+        let ground = if self.fixed { v.widgets.inactive.weak_bg_fill } else { v.extreme_bg_color };
+        ui.painter().rect_filled(rect, radius, ground.gamma_multiply(alpha));
 
         // The tools' places, from the edges inwards.
         let font = egui::TextStyle::Body.resolve(ui.style());
@@ -205,7 +219,7 @@ impl<'a> TextInput<'a> {
                     );
                     (at, TOOL_MARGIN + at.width())
                 }
-                Tool::Clear { .. } | Tool::Chevron | Tool::List | Tool::Insert { .. } | Tool::Link { .. } => {
+                Tool::Clear { .. } | Tool::Chevron | Tool::List | Tool::Insert { .. } | Tool::Link { .. } | Tool::Edit { .. } => {
                     let at =
                         egui::Rect::from_min_size(egui::pos2(left + TOOL_MARGIN, rect.top() + TOOL_MARGIN), egui::Vec2::splat(TOOL_SIDE));
                     (at, TOOL_MARGIN + TOOL_SIDE)
@@ -302,6 +316,16 @@ impl<'a> TextInput<'a> {
                         handles::publish(|| format!("{name}:insert"), at);
                     }
                     tools.push((ToolKind::Insert, r.on_hover_text(tip)));
+                }
+                Tool::Edit { tip } => {
+                    let r = ui.interact(at, key, egui::Sense::CLICK).on_hover_cursor(egui::CursorIcon::PointingHand);
+                    let ink = if r.hovered() { v.text_color() } else { v.weak_text_color() };
+                    let icon = egui::Rect::from_center_size(at.center(), egui::Vec2::splat(14.0));
+                    egui::Image::new(crate::kit::icons::EDIT).tint(ink).paint_at(ui, icon);
+                    if let Some(name) = &self.handle {
+                        handles::publish(|| format!("{name}:edit"), at);
+                    }
+                    tools.push((ToolKind::Edit, r.on_hover_text(tip)));
                 }
                 Tool::Link { url, tip } => {
                     if url.is_empty() {

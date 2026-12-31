@@ -41,7 +41,7 @@ impl Document {
             self.generators.retain(|x| !gone.contains(&x.id));
             self.consumed_by(generator, part);
             let p = self.part_mut(part)?;
-            *p = Part { material: p.material, finish: p.finish, ..(*g.source).clone() };
+            *p = Part { material: p.material, finish: p.finish, allowances: p.allowances, ..(*g.source).clone() };
             if !crate::document::is_identity(&axes) {
                 p.children.iter_mut().for_each(|b| b.placement = axes * b.placement);
                 self.recompute(part, None, solver)?;
@@ -64,10 +64,10 @@ impl Document {
         self.components.retain(|id, _| !made.contains(id));
         let from = Component { named: g.named, ..from.ok_or(Error::NotFound(generator))? };
         let content = (*g.source).clone();
-        let (material, finish) = (content.material, content.finish);
+        let (material, finish, allowances) = (content.material, content.finish, content.allowances);
         let part = self.piece_of(&from, &g.name, content)?;
         let p = self.part_mut(part)?;
-        (p.material, p.finish) = (material, finish);
+        (p.material, p.finish, p.allowances) = (material, finish, allowances);
         self.consumed_by(generator, part);
 
         let mut created = Vec::new();

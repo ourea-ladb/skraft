@@ -11,7 +11,7 @@ use skraft_kernel::names::FaceMap;
 
 use crate::Error;
 
-use super::{Body, BodyOccurrence, Family, Id, Seen, Sign, is_identity, name_base, numbered_name};
+use super::{Allowance3, Body, BodyOccurrence, Family, Id, Seen, Sign, is_identity, name_base, numbered_name};
 
 /// A part: the union of its positive body occurrences minus the union of its negative ones, every
 /// occurrence placed in the part's own axes (docs/model/data-model.md, docs/model/bodies.md). An
@@ -46,6 +46,11 @@ pub struct Part {
     /// What the part looks like, a finish, over its material.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finish: Option<Id>,
+    /// What is added to it to cut it, on top of its material's allowances: only where its
+    /// material takes one ([`MaterialSpec::takes_allowance`](super::MaterialSpec::takes_allowance),
+    /// docs/ui/parts-list.md#allowances).
+    #[serde(default, skip_serializing_if = "Allowance3::is_zero")]
+    pub allowances: Allowance3,
     /// The veneers and edges of single faces of the shape, by their index in its record. A
     /// boolean renumbers faces: an index may then name another face, or none (ignored).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -74,6 +79,7 @@ impl Part {
             face_names_of: 0,
             material: None,
             finish: None,
+            allowances: Allowance3::default(),
             coverings: BTreeMap::new(),
             faces: BTreeMap::new(),
         }
@@ -216,6 +222,7 @@ impl Part {
             face_names_of: g.faces_of,
             material: self.material,
             finish: self.finish,
+            allowances: self.allowances,
             coverings: BTreeMap::new(),
             faces: BTreeMap::new(),
         };

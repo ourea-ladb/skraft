@@ -14,7 +14,7 @@ use skraft_kernel::{Bent, Solid};
 
 use serde::{Deserialize, Serialize};
 
-use crate::document::{ComponentKind, Document, EntityPath, Fit, Id, Listed, MaterialSpec, Spec, Std, StdDim};
+use crate::document::{Allowance3, ComponentKind, Document, EntityPath, Fit, Id, Listed, MaterialSpec, Spec, Std, StdDim};
 use crate::{FastMap, GroupPick, PartsGroup, Source, Subject, Units};
 
 /// The parts list's options, the document's (docs/ui/parts-list.md#sorting): how it sorts its
@@ -168,6 +168,10 @@ pub struct Row {
     /// Length, width, thickness (along its axes), a bent sheet's laid flat ([`Row::bent`]); none
     /// while its shape is not known yet.
     pub dims: Option<[f64; 3]>,
+    /// What is added to its length, width and thickness to cut it (mm), its material's
+    /// allowances and its own, and its own among them: zero where its material takes none.
+    pub cut: Allowance3,
+    pub own_cut: Allowance3,
     /// Its occurrences, from the root, in the model's order.
     pub paths: Vec<EntityPath>,
     /// Those counted without being there: a part seen by itself is one of several ([`shown`]).
@@ -202,6 +206,16 @@ impl Row {
 
     pub fn quantity(&self) -> usize {
         self.paths.len() + self.elsewhere
+    }
+
+    /// Its length and width as cut, its allowances added; none while its size is not known yet.
+    pub fn cut_size(&self) -> Option<[f64; 2]> {
+        self.dims.map(|[l, w, _]| [l + self.cut.length, w + self.cut.width])
+    }
+
+    /// Is it cut larger than it is, along its length and along its width?
+    pub fn cut_larger(&self) -> [bool; 2] {
+        [self.cut.length != 0.0, self.cut.width != 0.0]
     }
 
     /// Its number as written: on the list, its print and the diagrams.
@@ -262,6 +276,10 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
             let bent = shape.and_then(|s| s.known_bent()).zip(stands);
             let laid = bent.and_then(|(b, _)| b.size());
             let dims = laid.or(stands);
+            let (cut, own_cut) = match &c.kind {
+                ComponentKind::Part(p) => cut_of(doc, material, p.allowances),
+                ComponentKind::Module(_) => Default::default(),
+            };
             let suspect = !article && dims.is_some_and(|d| d[2] > d[1] + PRECISION);
             out.push(Row {
                 component: c.id,
@@ -271,6 +289,8 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
                 material_name,
                 article,
                 dims,
+                cut,
+                own_cut,
                 paths: Vec::new(),
                 elsewhere: 0,
                 suspect,
@@ -284,6 +304,16 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
         out[i].paths.push(listed.path);
     }
     out
+}
+
+/// What is added to a part in `material` to cut it: the material's allowances and the part's
+/// `own` where the material takes one, and the part's among them (docs/ui/parts-list.md#allowances).
+fn cut_of(doc: &Document, material: Option<Id>, own: Allowance3) -> (Allowance3, Allowance3) {
+    let spec = material.and_then(|m| doc.material(m).ok()).map(|m| &m.spec);
+    let Some(Spec::Material { kind, .. }) = spec else { return Default::default() };
+    let (its, own, takes) = (kind.allowances().to_array(), own.to_array(), kind.takes_allowance());
+    let own = [0, 1, 2].map(|k| if takes[k] { own[k] } else { 0.0 });
+    ([0, 1, 2].map(|k| its[k] + own[k]).into(), own.into())
 }
 
 /// Is `material` a sheet's? What is bent in it is one sheet; solid wood is cut out of its box.
@@ -340,9 +370,6 @@ pub enum Category {
 pub struct Group {
     pub kind: GroupKind,
     pub category: Category,
-    /// What is added along a part's length and width to cut it (mm): its material's
-    /// allowances, none when it has none.
-    pub cut: Option<[f64; 2]>,
     pub rows: Vec<Row>,
     /// What it takes, its stock's measure, at the cutting dimensions (the parts and their
     /// allowances, as OpenCutList's cutting totals): a sheet's area, solid wood's volume (at its
@@ -365,6 +392,11 @@ impl Group {
     pub fn quantity(&self) -> usize {
         self.rows.iter().map(Row::quantity).sum()
     }
+
+    /// Is one of its parts cut larger than it is, along its length or its width?
+    pub fn cut_larger(&self) -> bool {
+        self.rows.iter().any(|r| r.cut_larger().contains(&true))
+    }
 }
 
 /// `rows` grouped by material and standard dimension, in the order their first rows come (the
@@ -378,7 +410,7 @@ pub fn groups(doc: &Document, rows: Vec<Row>, tolerance: f64) -> Vec<Group> {
         let kind = match (row.article, spec) {
             (true, _) => GroupKind::Bought,
             (false, Some((m, Spec::Material { kind, .. }))) => {
-                let (dim, fit) = row.dims.map_or((StdDim::None, Fit::Standard), |d| kind.standard(d, tolerance));
+                let (dim, fit) = row.dims.map_or((StdDim::None, Fit::Standard), |d| kind.standard(d, row.own_cut, tolerance));
                 GroupKind::Material { material: row.material.unwrap_or(Id(0)), name: m.name.clone(), dim, fit }
             }
             _ => GroupKind::None,
@@ -390,8 +422,8 @@ pub fn groups(doc: &Document, rows: Vec<Row>, tolerance: f64) -> Vec<Group> {
             }
             (a, b) => a == b,
         };
-        let (category, cut) = category_of(spec.map(|(_, s)| s), row.article);
-        let share = share_of(spec.map(|(_, s)| s), &kind, cut, &row, tolerance);
+        let category = category_of(spec.map(|(_, s)| s), row.article);
+        let share = share_of(spec.map(|(_, s)| s), &kind, &row, tolerance);
         match out.iter_mut().find(|g| same(&g.kind)) {
             Some(g) => {
                 g.total = add(g.total, share.total);
@@ -399,7 +431,7 @@ pub fn groups(doc: &Document, rows: Vec<Row>, tolerance: f64) -> Vec<Group> {
                 g.cost = sum(g.cost, share.cost);
                 g.rows.push(row);
             }
-            None => out.push(Group { kind, category, cut, rows: vec![row], total: share.total, mass: share.mass, cost: share.cost }),
+            None => out.push(Group { kind, category, rows: vec![row], total: share.total, mass: share.mass, cost: share.cost }),
         }
     }
     for g in &mut out {
@@ -570,15 +602,14 @@ pub fn keep_numbers(groups: &mut [Group], whole: &[Group]) {
     }
 }
 
-/// A group's category and allowances (length, width), from its material's type.
-fn category_of(spec: Option<&Spec>, article: bool) -> (Category, Option<[f64; 2]>) {
-    let given = |l: f64, w: f64| (l != 0.0 || w != 0.0).then_some([l, w]);
+/// A group's category, from its material's type.
+fn category_of(spec: Option<&Spec>, article: bool) -> Category {
     match spec {
-        _ if article => (Category::Bought, None),
-        Some(Spec::Material { kind: MaterialSpec::Solid { allowances: a, .. }, .. }) => (Category::Solid, given(a.length, a.width)),
-        Some(Spec::Material { kind: MaterialSpec::Sheet { allowances: a, .. }, .. }) => (Category::Sheet, given(a.length, a.width)),
-        Some(Spec::Material { kind: MaterialSpec::Profile { allowance, .. }, .. }) => (Category::Profile, given(*allowance, 0.0)),
-        _ => (Category::Generic, None),
+        _ if article => Category::Bought,
+        Some(Spec::Material { kind: MaterialSpec::Solid { .. }, .. }) => Category::Solid,
+        Some(Spec::Material { kind: MaterialSpec::Sheet { .. }, .. }) => Category::Sheet,
+        Some(Spec::Material { kind: MaterialSpec::Profile { .. }, .. }) => Category::Profile,
+        _ => Category::Generic,
     }
 }
 
@@ -598,17 +629,17 @@ struct Share {
 }
 
 /// A row's share of its group's totals, its occurrences' (docs/decisions/0064-material-standards-and-parts-list-groups.md):
-/// the stock they take at their cutting dimensions (`cut`: the allowances along their length
-/// and width) — a sheet's area at its thickness, solid wood's volume at its rough thickness, a
+/// the stock they take at their cutting dimensions ([`Row::cut_size`]) — a sheet's area at its thickness, solid wood's volume at its rough thickness, a
 /// profile's length at its section, a generic part's own volume —, its mass and cost from the
 /// material's densities and prices at the group's standard, the stock's dimensions bringing
 /// each to a value per mm³ (a sheet's first format, a profile's first length, a generic part
 /// its own box: a price per piece is a price per part).
-fn share_of(spec: Option<&Spec>, kind: &GroupKind, cut: Option<[f64; 2]>, row: &Row, tolerance: f64) -> Share {
+fn share_of(spec: Option<&Spec>, kind: &GroupKind, row: &Row, tolerance: f64) -> Share {
     let none = Share { total: None, mass: None, cost: None };
-    let (Some([l, w, t]), Some(Spec::Material { kind: material, rates, .. })) = (row.dims, spec) else { return none };
+    let (Some([l, w, t]), Some([cl, cw]), Some(Spec::Material { kind: material, rates, .. })) = (row.dims, row.cut_size(), spec) else {
+        return none;
+    };
     let n = row.quantity() as f64;
-    let [cl, cw] = cut.map_or([l, w], |[a, b]| [l + a, w + b]);
     let std = match kind {
         GroupKind::Material { dim, .. } => *dim,
         _ => StdDim::None,
@@ -900,6 +931,60 @@ mod tests {
         );
         assert!(groups[2].rows[0].suspect, "its thickness, 45, past its width, 40");
     }
+
+    /// A part's own allowance adds to its material's, where the material takes one, and counts
+    /// in what is cut, its rough thickness and its group's total (docs/ui/parts-list.md#allowances).
+    #[test]
+    fn a_part_s_own_allowance_adds_to_its_material_s() {
+        let mut h = History::new(Document::new());
+        let root = h.document().root();
+        let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(800.0, 300.0, 22.0) };
+        let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+        let o = h.apply(op).unwrap().created[0];
+        let part = h.document().module(root).unwrap().child(o).unwrap().component;
+        let paint = |h: &mut History, kind: MaterialSpec| {
+            let spec = Some(TypeSpec::Material(kind));
+            let material = h.apply(Operation::AddMaterial { name: "M".into(), color: [1, 2, 3], kind: None, spec }).unwrap().material;
+            h.apply(Operation::PaintPart { part, layer: crate::Family::Material, material }).unwrap();
+        };
+        let group = |h: &History| groups(h.document(), rows(h.document(), |s| s.vertex_bounds()), 0.5).remove(0);
+        let own = Allowance3 { length: 30.0, width: 10.0, thickness: 6.0 };
+
+        // Without material nothing is cut; the allowance is kept for when one is given.
+        h.apply(Operation::SetAllowances { part, allowances: own }).unwrap();
+        assert_eq!((group(&h).rows[0].cut, group(&h).cut_larger()), (Allowance3::default(), false));
+
+        let its = Allowance3 { length: 50.0, width: 5.0, thickness: 5.0 };
+        paint(&mut h, MaterialSpec::Solid { thicknesses: vec![27.0, 35.0], allowances: its, directed: true });
+        let g = group(&h);
+        assert_eq!((g.rows[0].cut.to_array(), g.rows[0].own_cut), ([80.0, 15.0, 11.0], own));
+        assert_eq!(g.rows[0].cut_size(), Some([880.0, 315.0]));
+        assert!(matches!(g.kind, GroupKind::Material { dim: StdDim::Thickness(35.0), .. }), "22 + 5 + 6: past 27");
+        assert_eq!(g.total, Some(Total::Volume(880.0 * 315.0 * 35.0)));
+
+        // A sheet is bought at its thickness; a profile, at its section.
+        let sheet = MaterialSpec::Sheet { thicknesses: vec![22.0], formats: vec![], allowances: Allowance2::default(), directed: false };
+        paint(&mut h, sheet);
+        let g = group(&h);
+        assert_eq!((g.rows[0].cut.to_array(), g.cut_larger()), ([30.0, 10.0, 0.0], true));
+        assert!(matches!(g.kind, GroupKind::Material { dim: StdDim::Thickness(22.0), .. }));
+        paint(&mut h, MaterialSpec::Profile { sections: vec![], lengths: vec![], allowance: 50.0 });
+        assert_eq!(group(&h).rows[0].cut.to_array(), [80.0, 0.0, 0.0]);
+
+        // Never negative; not a module's.
+        let bad = Operation::SetAllowances { part, allowances: Allowance3 { width: -1.0, ..own } };
+        assert!(matches!(h.apply(bad), Err(crate::Error::Invalid(crate::Refusal::BadAllowance))));
+        assert!(h.apply(Operation::SetAllowances { part: root, allowances: own }).is_err());
+        // A copy of its own keeps it.
+        let place =
+            Operation::PlaceOccurrence { context: root, component: part, transform: glam::DAffine3::from_translation(DVec3::Y * 900.0) };
+        let occurrence = h.apply(place).unwrap().created[0];
+        h.apply(Operation::MakeUnique { context: root, occurrence }).unwrap();
+        let copy = h.document().module(root).unwrap().child(occurrence).unwrap().component;
+        assert_ne!(copy, part);
+        assert_eq!(h.document().part(copy).unwrap().allowances, own);
+    }
+
     /// Bent in a sheet, a part counts as the sheet laid flat; in solid wood, as its box
     /// (docs/ui/parts-list.md#bent-parts).
     #[test]

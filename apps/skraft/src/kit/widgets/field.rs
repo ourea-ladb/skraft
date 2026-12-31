@@ -231,6 +231,25 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
     (shown, cleared)
 }
 
+/// A value set elsewhere, `width` wide, looking as a number's field not typed in: `text` to the
+/// right with its `unit`, faint; with `edit` (its tip), a pencil. Whether it was clicked, to open
+/// where the value is set.
+pub(super) fn fixed_field(ui: &mut egui::Ui, id: egui::Id, text: &str, unit: &str, width: f32, edit: Option<&str>, handle: &str) -> bool {
+    let mut input = TextInput::new(id, width).fixed().handle(Some(handle.to_owned()));
+    if let Some(tip) = edit {
+        input = input.right(Tool::Edit { tip });
+    }
+    let shown = input.show(ui, |ui, at| {
+        let text = if unit.is_empty() { text.to_owned() } else { format!("{text} {unit}") };
+        let at = at.translate(egui::vec2(0.0, -super::button::TEXT_RISE));
+        let layout = egui::Layout::right_to_left(egui::Align::Center);
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(at).layout(layout));
+        let ink = child.visuals().weak_text_color();
+        child.add(egui::Label::new(egui::RichText::new(text).color(ink)).selectable(false).truncate());
+    });
+    shown.clicked(ToolKind::Edit)
+}
+
 /// The key, under a field's id, telling a modal box that Enter is the field's (a new line).
 pub(super) const MULTILINE: &str = "multiline";
 /// The room above and under a field's lines (points).

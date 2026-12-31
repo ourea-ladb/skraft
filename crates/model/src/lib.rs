@@ -144,6 +144,8 @@ pub enum Refusal {
     /// A type's value that is not one: a standard length not positive, an allowance negative
     /// (docs/decisions/0064-material-standards-and-parts-list-groups.md).
     BadMaterialSpec,
+    /// An allowance of a part that is not one: negative (docs/ui/parts-list.md#allowances).
+    BadAllowance,
     /// A texture given to a finish, which has its colour alone
     /// (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
     FinishTexture,
@@ -353,6 +355,7 @@ impl std::fmt::Display for Refusal {
             Refusal::NoSuchFace => t!("error.model.no_such_face"),
             Refusal::MaterialLayer => t!("error.model.material_layer"),
             Refusal::BadMaterialSpec => t!("error.model.bad_material_spec"),
+            Refusal::BadAllowance => t!("error.model.bad_allowance"),
             Refusal::FinishTexture => t!("error.model.finish_texture"),
             Refusal::NoCore => t!("error.model.no_core"),
             Refusal::NoBodies => t!("error.model.no_bodies"),

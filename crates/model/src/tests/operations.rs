@@ -267,6 +267,10 @@ fn samples() -> Vec<Sample> {
             Operation::SetSymmetric { component: part_of(h, a), symmetric: true }
         },
         |h| {
+            let a = board(h);
+            Operation::SetAllowances { part: part_of(h, a), allowances: Allowance3 { length: 30.0, ..Default::default() } }
+        },
+        |h| {
             let mut settings = h.document().settings().clone();
             settings.display.grid = !settings.display.grid;
             Operation::SetSettings(settings)

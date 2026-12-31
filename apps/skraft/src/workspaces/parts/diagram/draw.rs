@@ -198,8 +198,8 @@ fn overlap(a: Rect, b: Rect) -> bool {
     a.intersect(b).is_positive()
 }
 
-/// A rectangle's dimensions, `texts` along x and y with whether each is a cutting dimension
-/// (in the error's colour), within `r`, kept clear of `label` (the part's letter). Dropped
+/// A rectangle's dimensions, `texts` along x and y with whether each is larger than the
+/// part's own (in bold), within `r`, kept clear of `label` (the part's letter). Dropped
 /// when they do not fit.
 pub(super) fn dimensions(
     c: &mut dyn Canvas,
@@ -211,12 +211,11 @@ pub(super) fn dimensions(
     origin: Origin,
 ) {
     let [(x_text, x_cut), (y_text, y_cut)] = texts;
-    let x_font = FontId::proportional(fit(x_text, r.width() - 2.0 * PAD, r.height() - 2.0 * PAD, DIM_MAX * look.dims, DIM_MIN * look.dims));
-    let y_font = FontId::proportional(fit(y_text, r.height() - 2.0 * PAD, r.width() - 2.0 * PAD, DIM_MAX * look.dims, DIM_MIN * look.dims));
-    let x_color = if x_cut { look.error } else { ink };
-    let y_color = if y_cut { look.error } else { ink };
-    let gx = c.layout(x_text.to_owned(), x_font, x_color);
-    let gy = c.layout(y_text.to_owned(), y_font, y_color);
+    let font = |size: f32, cut: bool| if cut { crate::kit::style::semibold(size) } else { FontId::proportional(size) };
+    let x_font = fit(x_text, r.width() - 2.0 * PAD, r.height() - 2.0 * PAD, DIM_MAX * look.dims, DIM_MIN * look.dims);
+    let y_font = fit(y_text, r.height() - 2.0 * PAD, r.width() - 2.0 * PAD, DIM_MAX * look.dims, DIM_MIN * look.dims);
+    let gx = c.layout(x_text.to_owned(), font(x_font, x_cut), ink);
+    let gy = c.layout(y_text.to_owned(), font(y_font, y_cut), ink);
     // Placed by their ink, not their line's box: as far from both edges of their corner.
     let (ix, iy) = (ink_of(&gx), ink_of(&gy));
     let (bx, by) = dim_spots(r, ix.size(), iy.size(), origin);
@@ -224,13 +223,13 @@ pub(super) fn dimensions(
     let show_x = within(bx, r) && clear(bx);
     let show_y = within(by, r) && clear(by) && !(show_x && overlap(bx, by));
     if show_x {
-        c.galley(bx.min - ix.min.to_vec2(), gx, x_color, 0.0);
+        c.galley(bx.min - ix.min.to_vec2(), gx, ink, 0.0);
     }
     if show_y {
         // Turned a quarter, read upwards: a point (u, v) of the text goes to (v, −u) from where
         // it is drawn, its ink's start at the spot's bottom.
         let at = pos2(by.left() - iy.top(), by.bottom() + iy.left());
-        c.galley(at, gy, y_color, -std::f32::consts::FRAC_PI_2);
+        c.galley(at, gy, ink, -std::f32::consts::FRAC_PI_2);
     }
 }
 

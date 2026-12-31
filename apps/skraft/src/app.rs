@@ -719,8 +719,9 @@ impl eframe::App for SkraftApp {
         self.print_cutting_dialog(&ctx, frame);
         self.parts_options_dialog(&ctx);
         self.lay_out_dialog(&ctx);
-        self.material_dialog(&ctx);
+        // First: a key closing the material's box opened over it is not its own too.
         self.component_dialog(&ctx);
+        self.material_dialog(&ctx);
         self.imprint_dialog(&ctx);
         self.view_picker_dialog(&ctx);
         for a in actions {

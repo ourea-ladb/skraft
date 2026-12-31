@@ -12,8 +12,8 @@ use std::collections::BTreeMap;
 
 use crate::clipboard::BodyFragment;
 use crate::document::{
-    Behavior, BlendMode, Core, Document, EntityPath, Family, GuideShape, Id, MaterialKind, Rates, Sign, Source, StdDim, Texture, TypeSpec,
-    identity, is_identity,
+    Allowance3, Behavior, BlendMode, Core, Document, EntityPath, Family, GuideShape, Id, MaterialKind, Rates, Sign, Source, StdDim,
+    Texture, TypeSpec, identity, is_identity,
 };
 use crate::drawing::{Border, Container, DrawnSheet, ElementKind, FieldOn, Paper, Projection};
 use crate::io::assets::Asset;
@@ -485,6 +485,10 @@ pub enum Operation {
     /// Whether a part or a module is its own mirror image: the parts list then counts its
     /// mirrored occurrences with the others (docs/ui/parts-list.md#rows).
     SetSymmetric { component: Id, symmetric: bool },
+    /// What is added to a part to cut it, on top of its material's allowances
+    /// (docs/ui/parts-list.md#allowances); never the model. Changes in a row to one part undo
+    /// in one go.
+    SetAllowances { part: Id, allowances: Allowance3 },
     /// Sets a part's or a module's description and URL, each optional (empty: none); changes
     /// in a row to one component undo in one go
     /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
@@ -862,6 +866,7 @@ impl Operation {
             Operation::SetBehavior { .. } => t!("operation.stretch_behavior"),
             Operation::SetSource { .. } => t!("operation.set_source"),
             Operation::SetSymmetric { .. } => t!("operation.set_symmetric"),
+            Operation::SetAllowances { .. } => t!("operation.set_allowances"),
             Operation::SetComponentNotes { .. } => t!("operation.set_component_notes"),
             Operation::SetProfile { .. } => t!("operation.set_profile"),
             Operation::Blend { blend: Blend::Round, .. } => t!("operation.round"),
@@ -940,6 +945,7 @@ impl Operation {
             (Operation::EditMaterial { material: a, .. }, Operation::EditMaterial { material: b, .. }) => a == b,
             (Operation::SetMaterialNotes { material: a, .. }, Operation::SetMaterialNotes { material: b, .. }) => a == b,
             (Operation::SetComponentNotes { component: a, .. }, Operation::SetComponentNotes { component: b, .. }) => a == b,
+            (Operation::SetAllowances { part: a, .. }, Operation::SetAllowances { part: b, .. }) => a == b,
             (Operation::SetCoat { material: a, .. }, Operation::SetCoat { material: b, .. }) => a == b,
             (Operation::SetMaterialSpec { material: a, .. }, Operation::SetMaterialSpec { material: b, .. }) => a == b,
             (Operation::SetMaterialRates { material: a, .. }, Operation::SetMaterialRates { material: b, .. }) => a == b,

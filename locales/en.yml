@@ -583,6 +583,12 @@ component_box:
   scope_parts_plural: "the %{count} checked parts"
   mixed: "Multiple values"
   bad_name: "The name is empty or already used by another component"
+  # The two columns of the allowances: its material's, set there, then its own.
+  allowance_material: "Material"
+  allowance_part: "Part"
+  allowance_edit: "Edit the allowance in the material"
+  allowance_tip: "Extra size added to the part for cutting, on top of the allowance of its material"
+  allowance_thickness_tip: "Added to the thickness of the part, on top of the allowance of its material, before the rough thickness is chosen"
   view:
     iso: "Iso View"
     top: "Top View"
@@ -1319,8 +1325,13 @@ parts_list:
   column:
     number: "No."
     name: "Name"
-    cut_length: "Cut length"
-    cut_width: "Cut width"
+    # Titles over the dimensions, what is cut and what the part measures, when both are there;
+    # the headers under them, short.
+    cut: "Cut"
+    own: "Finished"
+    length_short: "Length"
+    width_short: "Width"
+    thickness_short: "Thick."
     length: "Length"
     width: "Width"
     thickness: "Thickness"
@@ -1419,11 +1430,16 @@ parts_list:
   summary_total: "Total"
   summary_column:
     group: "Material / Dimensions"
+    # Over the totals: they include the allowances.
+    cut: "Σ Cut"
     area: "Area (%{unit})"
     volume: "Volume (%{unit})"
     length: "Length (%{unit})"
     mass: "Mass (kg)"
     cost: "Cost (%{currency})"
+  # On a cutting dimension the part has an allowance of its own for.
+  allowance_both_tip: "Allowances: material %{material} + part %{part}"
+  allowance_part_tip: "Allowance of the part: %{part}"
   suspect_tip: "This part is thicker than it is wide. Check its axes (Reorient)"
   # A row of a part bent from a sheet; %{dims}: its box as it stands, « 435 x 81 x 500 ».
   bent_tip: "This part is bent. Its dimensions are those of the flat sheet, developed at mid-thickness. Once bent, it fits in %{dims}"
@@ -2880,6 +2896,7 @@ operation:
   set_source: "Source"
   # A part or a module declared its own mirror image (docs/ui/parts-list.md#rows).
   set_symmetric: "Symmetry"
+  set_allowances: "Part Allowances"
   set_component_notes: "Description"
   set_profile: "Edit Profile"
   round: "Round"
@@ -3057,6 +3074,7 @@ error:
     no_such_face: "this face does not exist"
     material_layer: "this material cannot be used there"
     bad_material_spec: "a standard dimension must be positive and an allowance cannot be negative"
+    bad_allowance: "an allowance cannot be negative"
     finish_texture: "a finish has no texture, only a color"
     no_core: "only a sheet or solid wood can look different where it is cut"
     no_bodies: "no bodies were given"

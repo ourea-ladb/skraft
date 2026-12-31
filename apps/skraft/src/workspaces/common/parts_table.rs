@@ -10,11 +10,11 @@ use skraft_tools::Editor;
 use crate::kit::paper::{Mark, Table, TableCell};
 
 /// A group's columns, as OpenCutList's per type: a sheet's thickness and a profile's section are
-/// its title's; the cutting dimensions (with the allowances) before the part's, when it has
-/// allowances; a bought item counted alone.
+/// its title's; the cutting dimensions (with the allowances) before the part's, when one of
+/// its parts has allowances; a bought item counted alone.
 pub(crate) fn columns(g: &Group) -> Vec<Column> {
     let mut out = vec![Column::Number, Column::Name, Column::Quantity];
-    let cut = g.cut.is_some();
+    let cut = g.cut_larger();
     match g.category {
         Category::Bought => {}
         Category::Solid | Category::Sheet => {
@@ -37,6 +37,21 @@ pub(crate) fn columns(g: &Group) -> Vec<Column> {
     out
 }
 
+/// The titles over the columns `cols`, each with the columns under it: what is cut and what the
+/// part measures, told apart when both are there (OpenCutList's « Débit », « Capable »); none
+/// else.
+pub(crate) fn spans(cols: &[Column]) -> Vec<(std::ops::Range<usize>, String)> {
+    let of = |cut: bool| {
+        let is = |c: &Column| c.dim().is_some_and(|(_, with)| with == cut);
+        let first = cols.iter().position(is)?;
+        Some(first..cols.iter().rposition(is)? + 1)
+    };
+    match (of(true), of(false)) {
+        (Some(cut), Some(own)) => vec![(cut, t!("parts_list.column.cut")), (own, t!("parts_list.column.own"))],
+        _ => Vec::new(),
+    }
+}
+
 /// A standard dimension as shown: `18`, `45 x 70`.
 pub(crate) fn dim_text(dim: StdDim, units: &Units) -> Option<String> {
     match dim {
@@ -56,7 +71,7 @@ pub(crate) enum Column {
     Quantity,
     /// Its group's: on a sheet's table alone, a block's being its title's.
     Material,
-    /// The dimensions to cut: the part's and its material's allowances.
+    /// The dimensions to cut: the part's, its material's allowances and its own added.
     CutLength,
     CutWidth,
     Length,
@@ -71,21 +86,38 @@ impl Column {
             Column::Name => t!("parts_list.column.name"),
             Column::Quantity => t!("parts_list.column.quantity"),
             Column::Material => t!("parts_list.column.material"),
-            Column::CutLength => t!("parts_list.column.cut_length"),
-            Column::CutWidth => t!("parts_list.column.cut_width"),
-            Column::Length => t!("parts_list.column.length"),
-            Column::Width => t!("parts_list.column.width"),
+            Column::CutLength | Column::Length => t!("parts_list.column.length"),
+            Column::CutWidth | Column::Width => t!("parts_list.column.width"),
             Column::Thickness => t!("parts_list.column.thickness"),
         }
     }
 
-    /// Its header: a length's says the unit when the document shows it.
-    pub(crate) fn header(self, units: &Units) -> String {
-        match self {
-            Column::Number | Column::Name | Column::Quantity | Column::Material => self.label(),
-            _ if units.symbol => t!("parts_list.column.with_unit", name = self.label(), unit = units.length.symbol()),
+    /// Its header, short under a title ([`spans`]): a length's says the unit when the document
+    /// shows it.
+    pub(crate) fn header(self, titled: bool, units: &Units) -> String {
+        let name = match self.dim() {
+            Some((0, _)) if titled => t!("parts_list.column.length_short"),
+            Some((1, _)) if titled => t!("parts_list.column.width_short"),
+            Some(_) if titled => t!("parts_list.column.thickness_short"),
             _ => self.label(),
+        };
+        match self.dim() {
+            Some(_) if units.symbol => t!("parts_list.column.with_unit", name = name, unit = units.length.symbol()),
+            _ => name,
         }
+    }
+
+    /// What adds to what it shows of `row` when the part has an allowance of its own there: its
+    /// material's (0: none), then its own.
+    pub(crate) fn own_allowance(self, row: &Row) -> Option<[f64; 2]> {
+        let (k, _) = self.dim().filter(|(_, cut)| *cut)?;
+        let (all, own) = (row.cut.to_array()[k], row.own_cut.to_array()[k]);
+        (own > 0.0).then_some([all - own, own])
+    }
+
+    /// Is what it shows of `row` a cutting dimension larger than the part's own?
+    pub(crate) fn larger(self, row: &Row) -> bool {
+        self.dim().is_some_and(|(k, cut)| cut && row.cut_larger().get(k) == Some(&true))
     }
 
     pub(crate) fn numeric(self) -> bool {
@@ -104,11 +136,12 @@ impl Column {
         }
     }
 
-    /// The cell of `row`, of group `g`, whose allowances are added for a cutting dimension.
+    /// The cell of `row`, of group `g`, its allowances added for a cutting dimension.
     pub(crate) fn cell(self, g: &Group, row: &Row, units: &Units) -> String {
         match self.dim() {
             Some((k, with)) => {
-                row.dims.map_or_else(|| "—".to_owned(), |d| units.number(d[k] + if with { g.cut.map_or(0.0, |c| c[k]) } else { 0.0 }))
+                let shown = if with { row.cut_size().map(|d| d[k]) } else { row.dims.map(|d| d[k]) };
+                shown.map_or_else(|| "—".to_owned(), |d| units.number(d))
             }
             None if self == Column::Quantity => row.quantity().to_string(),
             None if self == Column::Number => row.number_text(),
@@ -199,7 +232,8 @@ pub(crate) fn rows_table(g: &Group, units: &Units) -> Table {
 }
 
 /// A table of `rows`, each with its group, under the columns `cols`: a part's number in bold, a
-/// mirrored or bent part's mark at its name's end, the name's column taking the room left.
+/// mirrored or bent part's mark at its name's end, a cutting dimension larger than its own in bold, marked when the
+/// part has an allowance of its own, the name's column taking the room left.
 pub(crate) fn table_of<'a>(rows: impl Iterator<Item = (&'a Group, &'a Row)>, cols: &[Column], units: &Units) -> Table {
     let cell = |g: &Group, r: &Row, c: Column| {
         let text = c.cell(g, r, units);
@@ -209,12 +243,18 @@ pub(crate) fn table_of<'a>(rows: impl Iterator<Item = (&'a Group, &'a Row)>, col
                 let marks = [r.mirrored.then_some(Mark::Mirror), r.bent.map(|_| Mark::Bent)];
                 TableCell { marks: marks.into_iter().flatten().collect(), ..TableCell::new(text) }
             }
+            _ if c.larger(r) => {
+                let marks = c.own_allowance(r).map(|[its, _]| Mark::Allowance { material: its > 0.0 });
+                TableCell { marks: marks.into_iter().collect(), ..TableCell::strong(text) }
+            }
             _ => TableCell::new(text),
         }
     };
+    let spans = spans(cols);
     Table {
         title: None,
-        headers: cols.iter().map(|c| c.header(units)).collect(),
+        headers: cols.iter().map(|c| c.header(!spans.is_empty(), units)).collect(),
+        spans,
         rows: rows.map(|(g, r)| cols.iter().map(|c| cell(g, r, *c)).collect()).collect(),
         align: cols
             .iter()

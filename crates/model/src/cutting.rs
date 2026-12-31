@@ -386,7 +386,6 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
     let GroupKind::Material { material, dim, .. } = &group.kind else { return Err(NoDiagram::NotCut) };
     let Ok(m) = doc.material(*material) else { return Err(NoDiagram::NotCut) };
     let Spec::Material { kind, rates, .. } = &m.spec else { return Err(NoDiagram::NotCut) };
-    let cut = group.cut.unwrap_or([0.0, 0.0]);
     // A format's price per piece, in hundredths: its price per mm³ at the key times its volume.
     let cents = |key: Std, then: Std, stock: [f64; 3]| -> Option<Cost> {
         let per = rates.price_per_mm3(key, Some(then), tolerance, stock.map(Some))?;
@@ -398,9 +397,9 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
         (MaterialSpec::Sheet { formats, directed, .. }, StdDim::Thickness(t), Problem::Guillotine | Problem::Rectangle) => {
             let mut items = Vec::new();
             for (k, r) in group.rows.iter().enumerate() {
-                let [l, w, _] = r.dims.ok_or(NoDiagram::Pending)?;
+                let [l, w] = r.cut_size().ok_or(NoDiagram::Pending)?;
                 let copies = r.quantity() as u32;
-                items.push(RectItem { length: tenths(l + cut[0]), width: tenths(w + cut[1]), copies, rotate: !directed });
+                items.push(RectItem { length: tenths(l), width: tenths(w), copies, rotate: !directed });
                 rows.push(k);
             }
             let mut stock: Vec<SheetStock> = formats
@@ -465,8 +464,8 @@ pub fn instance(doc: &Document, group: &Group, settings: &CuttingSettings, toler
         (MaterialSpec::Profile { .. } | MaterialSpec::Sheet { .. }, _, Problem::Bars) => {
             let mut items = Vec::new();
             for (k, r) in group.rows.iter().enumerate() {
-                let [l, _, _] = r.dims.ok_or(NoDiagram::Pending)?;
-                items.push(LinearItem { length: tenths(l + cut[0]), copies: r.quantity() as u32 });
+                let [l, _] = r.cut_size().ok_or(NoDiagram::Pending)?;
+                items.push(LinearItem { length: tenths(l), copies: r.quantity() as u32 });
                 rows.push(k);
             }
             let mut stock: Vec<LinearStock> = match (kind, *dim) {

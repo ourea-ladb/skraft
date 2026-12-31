@@ -1348,7 +1348,6 @@ impl Bins for Sheets {
     fn paint(&self, c: &mut dyn Canvas, look: &Look, frame: &Frame, ctx: &Ctx, k: usize, lit: Lit) {
         let units = ctx.units;
         let origin = ctx.settings.origin;
-        let cut = ctx.group.cut.unwrap_or([0.0, 0.0]);
         draw::trim_frame(c, look, frame, self.margin);
         // The kept offcuts, hatched, their sizes.
         for o in self.kept.iter().flatten().filter(|o| o.sheet == k) {
@@ -1369,7 +1368,8 @@ impl Bins for Sheets {
             }
             let at = draw::label(c, look, r, &row.number_text());
             // Along the screen's x, its length, or its width when turned.
-            let (x_cut, y_cut) = if p.turned { (cut[1] != 0.0, cut[0] != 0.0) } else { (cut[0] != 0.0, cut[1] != 0.0) };
+            let [along, across] = row.cut_larger();
+            let (x_cut, y_cut) = if p.turned { (across, along) } else { (along, across) };
             let (x_text, y_text) = (dim(units, l), dim(units, w));
             draw::dimensions(c, look, r, [(&x_text, x_cut), (&y_text, y_cut)], Some(at), look.ink, origin);
             if p.turned {
@@ -1515,12 +1515,13 @@ impl Bins for Bars {
 
     fn paint(&self, c: &mut dyn Canvas, look: &Look, frame: &Frame, ctx: &Ctx, k: usize, lit: Lit) {
         let units = ctx.units;
-        let cut = ctx.group.cut.unwrap_or([0.0, 0.0]);
         let rect = frame.rect;
         draw::trim_frame(c, look, frame, self.instance.margin);
         // A length under its rectangle, when it fits.
-        let under = |c: &mut dyn Canvas, r: egui::Rect, text: String, color: egui::Color32| {
-            let galley = c.layout(text, egui::FontId::proportional(10.0 * look.dims), color);
+        let under = |c: &mut dyn Canvas, r: egui::Rect, text: String, cut: bool, color: egui::Color32| {
+            let size = 10.0 * look.dims;
+            let font = if cut { crate::kit::style::semibold(size) } else { egui::FontId::proportional(size) };
+            let galley = c.layout(text, font, color);
             if galley.size().x <= r.width() {
                 c.galley(egui::pos2(r.center().x - galley.size().x / 2.0, rect.bottom() + 2.0), galley, color, 0.0);
             }
@@ -1528,7 +1529,7 @@ impl Bins for Bars {
         for o in self.kept.iter().filter(|o| o.bar == k) {
             let r = frame.rect(o.offset, 0, o.length, 0);
             draw::hatch(c, r, look.weak, look.line);
-            under(c, r, dim(units, o.length), look.weak);
+            under(c, r, dim(units, o.length), false, look.weak);
         }
         for (j, p) in self.solution.bins[k].layout.iter().enumerate() {
             let length = self.instance.items[p.item].length;
@@ -1540,7 +1541,7 @@ impl Bins for Bars {
                 draw::lit(c, look, r);
             }
             draw::label(c, look, r, &row.number_text());
-            under(c, r, dim(units, length), if cut[0] != 0.0 { look.error } else { look.ink });
+            under(c, r, dim(units, length), row.cut_larger()[0], look.ink);
         }
         paint_kerfs(c, look, frame, &self.kerfs(k), false, false, lit.cut);
     }

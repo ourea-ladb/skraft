@@ -3,7 +3,7 @@
 
 use glam::{DMat3, DVec2, DVec3};
 use serde_json::{Value, json};
-use skraft_model::{Asset, Core, Id, Material, Operation, PlacedPart};
+use skraft_model::{Allowance3, Asset, Core, Id, Material, Operation, PlacedPart};
 use skraft_tools::texture::LookSlot;
 use skraft_tools::{Editor, Key, Modifiers, OptionValue, PilotPoint, Projection, StandardView, ToolInput, ToolKind};
 
@@ -207,6 +207,7 @@ fn components(e: &Editor) -> Answer {
                 "description": c.description,
                 "url": c.url,
                 "symmetric": c.symmetric,
+                "allowances": c.as_part().map(|p| p.allowances),
                 "count": count.unwrap_or(0),
                 "unused": count.is_none(),
             })
@@ -320,8 +321,8 @@ fn component_edit(e: &mut Editor, p: &ComponentEditParams) -> Outcome {
         ops.push(Operation::RenameComponent { component, name: name.clone() });
     }
     if p.description.is_some() || p.url.is_some() {
-        let description = p.description.clone().unwrap_or(c.description);
-        let url = p.url.clone().unwrap_or(c.url);
+        let description = p.description.clone().unwrap_or_else(|| c.description.clone());
+        let url = p.url.clone().unwrap_or_else(|| c.url.clone());
         ops.push(Operation::SetComponentNotes { component, description, url });
     }
     if let Some(source) = p.source {
@@ -329,6 +330,18 @@ fn component_edit(e: &mut Editor, p: &ComponentEditParams) -> Outcome {
     }
     if let Some(symmetric) = p.symmetric {
         ops.push(Operation::SetSymmetric { component, symmetric });
+    }
+    if let Some(a) = p.allowances {
+        let Some(part) = c.as_part() else {
+            return Err(Error::Failed(format!("component {} is a module: only a part has allowances", p.component)));
+        };
+        let own = part.allowances;
+        let allowances = Allowance3 {
+            length: a.length.unwrap_or(own.length),
+            width: a.width.unwrap_or(own.width),
+            thickness: a.thickness.unwrap_or(own.thickness),
+        };
+        ops.push(Operation::SetAllowances { part: component, allowances });
     }
     apply_all(e, "model.components.edit", ops)?;
     let c = e.document().component(component).map_err(|err| Error::Failed(err.to_string()))?;
@@ -339,6 +352,7 @@ fn component_edit(e: &mut Editor, p: &ComponentEditParams) -> Outcome {
         "url": c.url,
         "source": c.source,
         "symmetric": c.symmetric,
+        "allowances": c.as_part().map(|p| p.allowances),
     })))
 }
 
@@ -1706,6 +1720,9 @@ mod tests {
         );
         let url = json_of(&mut e, "model.components.edit", json!({ "component": component, "url": "https://example.org" }));
         assert_eq!((url["description"].clone(), url["url"].clone()), (json!("Chêne massif"), json!("https://example.org")));
+        let own = json_of(&mut e, "model.components.edit", json!({ "component": component, "allowances": { "length": 30.0 } }));
+        assert_eq!(own["allowances"], json!({ "length": 30.0, "width": 0.0, "thickness": 0.0 }));
+        assert!(failed(&mut e, "model.components.edit", json!({ "component": component, "allowances": { "width": -1.0 } })));
         assert!(failed(&mut e, "model.components.edit", json!({ "component": component, "name": " " })));
         assert!(failed(&mut e, "model.components.edit", json!({ "component": 999, "name": "x" })));
         assert!(bad(&mut e, "model.components.edit", json!({ "component": component })), "nothing to change");
