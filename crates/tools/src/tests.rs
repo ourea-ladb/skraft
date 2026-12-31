@@ -9607,6 +9607,53 @@ fn round_tool_takes_the_edges_running_on() {
     assert_eq!(edges_previewed(&e), 0);
 }
 
+/// Issue #80: a round's border has nothing to round. It neither lights nor is taken, on a part
+/// or in a node opened, and does not hide the sharp edge beside it.
+#[test]
+fn round_tool_passes_over_a_round_s_borders() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
+    let path = EntityPath::root(a);
+    // The top's edge along y = 0: its round meets the top along y = 15,
+    // out of the bottom edge's aperture.
+    round_edges(&mut e, &path, 15.0, vec![DVec3::new(100.0, 0.0, 20.0)]);
+    e.camera.set_standard_view(
+        StandardView::Top,
+        glam::DMat3::IDENTITY,
+        Some((DVec3::ZERO, DVec3::new(200.0, 100.0, 20.0))),
+        crate::camera::ViewArea::full(e.viewport_size()),
+    );
+    let border = DVec3::new(100.0, 15.0, 20.0);
+    let passed_over = |e: &mut Editor| {
+        let before = edges_previewed(e);
+        for shift in [false, true] {
+            e.set_shift(shift);
+            click(e, border);
+            assert_eq!(edges_previewed(e), before, "shift: {shift}, {:?}", e.preview().blend.map(|p| p.op));
+        }
+        e.set_shift(false);
+    };
+    for tool in [ToolKind::Round, ToolKind::Chamfer] {
+        e.set_tool(tool);
+        passed_over(&mut e);
+        // Right on the border, the sharp edge along x = 200 within the aperture.
+        let near = px(&e, DVec3::new(200.0, 15.0, 20.0)) - DVec2::new(3.0, 0.0);
+        e.input(ToolInput::Click { px: near, mods: Modifiers::default() });
+        assert!(edges_previewed(&e) > 0, "{tool:?}: the sharp edge beside the border");
+        e.set_tool(ToolKind::Select);
+    }
+    // A second round around the first, opened: its children's result has the same border.
+    round_edges(&mut e, &path, 2.0, vec![DVec3::new(100.0, 100.0, 20.0)]);
+    e.enter(a);
+    let node = e.document().resolve_part(&path).unwrap().1.children[0].id;
+    e.edit_blend(node);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 50.0, 20.0)) });
+    e.poll();
+    passed_over(&mut e);
+    click(&mut e, DVec3::new(0.0, 50.0, 20.0));
+    assert!(matches!(e.preview().blend.map(|p| p.op), Some(Operation::SetBlend { picks, .. }) if picks.len() > 1));
+}
+
 /// From straight above, the bottom's edges lie under the top's: the top's are taken.
 #[test]
 fn round_tool_seen_from_above_takes_the_top_s_edges() {

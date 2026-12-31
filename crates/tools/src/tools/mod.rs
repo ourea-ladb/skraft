@@ -1187,7 +1187,7 @@ impl Cx<'_> {
     /// (no vertex, no tracked point): a straight edge seen within the aperture, else a guide
     /// line, else an axis as drawn ([`Curve::Segment`], [`Curve::Guide`], [`Curve::Axis`]).
     pub fn straight_at(&self, px: DVec2) -> Option<Curve> {
-        if let Some(e) = infer::edge_at(self.scene, self.camera, self.size, px, &|_| true, &|_| true) {
+        if let Some(e) = infer::edge_at(self.scene, self.camera, self.size, px, &|_| true, &|_| true, &|_| true) {
             return (e.drawn.len() == 2).then(|| Curve::Segment(e.drawn[0], e.drawn[1]));
         }
         if let Some(g) = self.nearest_guide(px, |_| true) {

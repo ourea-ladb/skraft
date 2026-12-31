@@ -590,6 +590,10 @@ fn apply_blend(
             let why = match e {
                 solidcore_ops::Error::TooLarge { size, .. } => NodeRefusal::TooLarge { size: Some(size) },
                 solidcore_ops::Error::NoRoom => NodeRefusal::TooLarge { size: None },
+                solidcore_ops::Error::EdgeNotBlendable {
+                    reason: solidcore_ops::Unblendable::Smooth | solidcore_ops::Unblendable::Tangent,
+                    ..
+                } => NodeRefusal::Smooth,
                 e => NodeRefusal::Kernel(e.to_string()),
             };
             return refused(body, taken, why);

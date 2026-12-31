@@ -19,6 +19,9 @@ SketchUp): the interaction is Skraft's.
   bodies (each body's own, as its recipe is shown); else the edges of the parts' shapes. A
   linked body's are never taken (they follow its source, [Links](../model/bodies.md#links)):
   with no other edge there, the cursor `select-refused` and a tip naming its source.
+  An edge whose faces are tangent (a round's border) is passed over, with or without Shift, as
+  if it were not there (`SnapEdge::blendable`): it has nothing to round, and the sharp edge
+  beside it is taken instead. **Why** nothing said over it: a rounded part is full of them.
   Of edges one under the other (a board's top and bottom ones, from straight above), the one
   nearest the eye.
 - **A click** takes the edge with its **tangent chain**, or lets them go when all are taken

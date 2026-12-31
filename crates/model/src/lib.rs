@@ -316,6 +316,7 @@ pub fn blend_refusal(r: &kernel::names::NodeRefusal) -> String {
         R::NoEdge => t!("error.model.blend_no_edge"),
         R::TooLarge { size: Some(size) } => t!("error.model.blend_too_large", size = props::plain(*size, 2)),
         R::TooLarge { size: None } => t!("error.model.blend_no_room"),
+        R::Smooth => t!("error.model.blend_smooth"),
         R::Kernel(e) => t!("error.model.blend_failed", error = e),
         R::LostFaces(names) => skraft_i18n::tp!("error.model.taper_lost", names.len()),
         R::NoFace => t!("error.model.taper_no_face"),

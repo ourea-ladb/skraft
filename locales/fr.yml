@@ -3366,6 +3366,8 @@ error:
     # The largest size that builds, in mm.
     blend_too_large: "trop grand : %{size} mm au plus"
     blend_no_room: "trop grand pour ces faces"
+    # An edge whose two faces are tangent: nothing to round.
+    blend_smooth: "les faces d'une arête s'y rejoignent déjà sans cassure"
     blend_failed: "le noyau ne le construit pas : %{error}"
     taper_lost: "%{count} face n'existe plus"
     taper_lost_plural: "%{count} faces n'existent plus"
