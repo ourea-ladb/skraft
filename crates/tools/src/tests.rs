@@ -6003,14 +6003,14 @@ fn profile_side_offsets_the_whole_outline_while_shift_is_held() {
     e.input(ToolInput::Vcb("10".into()));
     let b = blank_profile(&e, id);
     assert_eq!(b.profile.iter().map(|c| c.id).collect::<Vec<_>>(), ids);
-    let has = |x: f64, y: f64, r: f64| b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(x, y)) < 1e-6 && c.fillet == r);
+    let has = |x: f64, y: f64, r: f64| b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(x, y)) < 1e-6 && (c.fillet - r).abs() < 1e-6);
     assert!(has(-10.0, -10.0, 0.0) && has(610.0, -10.0, 0.0) && has(610.0, 310.0, 30.0) && has(-10.0, 310.0, 0.0), "{b:?}");
     // Moved in, 10 typed: inward (the way the move went), back to where it was.
     click(&mut e, DVec3::new(150.0, -10.0, 18.0));
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, 100.0, 18.0)) });
     e.input(ToolInput::Vcb("10".into()));
     let b = blank_profile(&e, id);
-    assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(600.0, 300.0)) < 1e-6 && c.fillet == 20.0), "{b:?}");
+    assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(600.0, 300.0)) < 1e-6 && (c.fillet - 20.0).abs() < 1e-6), "{b:?}");
     // Inward past the middle: refused, nothing changed.
     click(&mut e, DVec3::new(150.0, 0.0, 18.0));
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, 100.0, 18.0)) });

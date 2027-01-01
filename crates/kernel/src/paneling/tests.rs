@@ -610,17 +610,16 @@ fn rounds_are_offset_as_their_neighbours() {
     // A rounded rectangle offset by d: its area.
     let area = |d: f64| (600.0 + 2.0 * d) * (400.0 + 2.0 * d) - (4.0 - PI) * (80.0 + d).powi(2);
     for thickness in [18.0, -18.0] {
-        let all = exact(&source, thickness, Joint::Flat);
+        // The mesh's order hangs on the last digits of its points: the top first, the bottom last.
+        let all = exact_in(&source, thickness, Joint::Flat, |n| -n.z.round() as i32);
         assert_eq!(all.len(), 6);
         let d = thickness;
-        // Which of top and bottom comes first is the mesh's order: the first one runs through,
-        // flush; the last butts, offset.
+        // The first runs through, flush; the last butts, offset.
         let (top, bottom) = (facing(&all, DVec3::Z), facing(&all, -DVec3::Z));
         let (tv, bv) = (top.volume().unwrap(), bottom.volume().unwrap());
         let (flush, offset) = (area(0.0) * 18.0, area(d) * 18.0);
-        let (first, last) = if (tv - flush).abs() < (bv - flush).abs() { (tv, bv) } else { (bv, tv) };
-        close(first, flush, &format!("{thickness}: the panel running through"));
-        close(last, offset, &format!("{thickness}: the panel butting"));
+        close(tv, flush, &format!("{thickness}: the panel running through"));
+        close(bv, offset, &format!("{thickness}: the panel butting"));
         // Four sides, four rounds, two levels.
         assert_eq!(top.record().faces.len(), 10, "{thickness}");
         assert_eq!(bottom.record().faces.len(), 10, "{thickness}");

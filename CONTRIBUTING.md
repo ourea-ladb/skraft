@@ -19,7 +19,7 @@ Linux, install `libwayland-dev` and `libxkbcommon-dev` first.
 ```sh
 cargo run --bin skraft           # the desktop app, from the debug build
 cargo build --workspace
-cargo test --workspace
+cargo nextest run --workspace
 scripts/build-web.sh             # the browser version, into dist/web
 ```
 
@@ -32,8 +32,11 @@ A pull request must pass these checks, which CI runs on Linux:
 ```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
+cargo nextest run --workspace --locked
 ```
+
+The tests run under [cargo-nextest](https://nexte.st), which gives each one its own process. Under
+`cargo test`, tests that share a process can disturb each other and fail.
 
 The off-screen rendering tests skip themselves on a machine without a GPU.
 
