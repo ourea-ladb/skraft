@@ -73,6 +73,9 @@ pub struct SkraftApp {
     toasts: Toasts,
     /// The interface's zoom, shown a moment when it changes.
     zoom_label: crate::window::zoom_label::ZoomLabel,
+    /// The window's title as last sent: sending it asks egui for a frame.
+    #[cfg(not(target_arch = "wasm32"))]
+    shown_title: Option<String>,
     /// The zoom egui was last seen or set at (`None`: not yet, the preference's goes first).
     zoom_applied: Option<f32>,
     /// The dialog naming a part just made (docs/tools/quick-tools.md).
@@ -417,6 +420,8 @@ impl SkraftApp {
             inbox: Inbox::default(),
             toasts,
             zoom_label: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            shown_title: None,
             zoom_applied: None,
             keymap: Keymap::new(&prefs.shortcuts),
             panel_drag: None,
